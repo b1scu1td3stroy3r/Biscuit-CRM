@@ -227,7 +227,7 @@ export default function FinanceDesk({
         <body>
           <div class="header">
             <h1 style="margin: 0; font-size: 22px;">${title}</h1>
-            <div class="meta">From Biscuit's ledger, for management use. Not reviewed by an accountant. Generated ${new Date().toLocaleDateString(locale())}</div>
+            <div class="meta">From Biscuit CRM's ledger, for management use. Not reviewed by an accountant. Generated ${new Date().toLocaleDateString(locale())}</div>
           </div>
           ${
             isPnl
@@ -397,7 +397,7 @@ export default function FinanceDesk({
     const owed = leaving ? await leaveCashAccounting(undefined, true) : null;
     const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
     const outstanding = owed && (owed.invoices || owed.bills)
-      ? `\n\nLeaving cash accounting means counting the VAT on what's still unpaid. Biscuit will add this to your ledger today: ${homeSign()}${owed.salesVat.toFixed(2)} VAT on ${count(owed.invoices, 'unpaid sales invoice')}, and ${homeSign()}${owed.purchaseVat.toFixed(2)} to reclaim on ${count(owed.bills, 'unpaid supplier bill')}. HMRC can let you spread the sales part over 6 months: ask your accountant before switching if you need that.`
+      ? `\n\nLeaving cash accounting means counting the VAT on what's still unpaid. Biscuit CRM will add this to your ledger today: ${homeSign()}${owed.salesVat.toFixed(2)} VAT on ${count(owed.invoices, 'unpaid sales invoice')}, and ${homeSign()}${owed.purchaseVat.toFixed(2)} to reclaim on ${count(owed.bills, 'unpaid supplier bill')}. HMRC can let you spread the sales part over 6 months: ask your accountant before switching if you need that.`
       : '';
     const ok = window.confirm(
       `Use ${basis === 'invoice' ? 'Standard Accrual (invoice basis: VAT when invoices are issued)' : 'the Cash Accounting Scheme (cash basis: VAT when money moves)'}?${outstanding}\n\nEntries already in the ledger are not changed. Only switch at the start of a VAT period, and check with your accountant: the cash accounting scheme has eligibility rules.`
@@ -889,7 +889,7 @@ export default function FinanceDesk({
   // Export HMRC MTD 9-Box VAT Return
   const handleExportMtdReturn = (boxValues: any) => {
     const csvRows = [
-      ['VAT return figures from Biscuit. Not sent to HMRC'],
+      ['VAT return figures from Biscuit CRM. Not sent to HMRC'],
       ['VAT Registration Number (VRN)', hmrcSettings.vrn],
       ['Accounting Scheme', hmrcSettings.accountingScheme],
       ['Quarter', `${taxQuarter} ${new Date().getFullYear()}`],
@@ -1976,7 +1976,7 @@ export default function FinanceDesk({
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 2</td>
-                      <td className="py-3 px-4 font-sans text-slate-200">VAT due on goods bought from the EU into Northern Ireland. Biscuit doesn’t work this out</td>
+                      <td className="py-3 px-4 font-sans text-slate-200">VAT due on goods bought from the EU into Northern Ireland. Biscuit CRM doesn’t work this out</td>
                       <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{boxValues.box2.toFixed(2)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40 bg-slate-950/40">
@@ -2006,12 +2006,12 @@ export default function FinanceDesk({
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 8</td>
-                      <td className="py-3 px-4 font-sans text-slate-200">Goods sold from Northern Ireland to the EU, without VAT. Biscuit doesn’t work this out</td>
+                      <td className="py-3 px-4 font-sans text-slate-200">Goods sold from Northern Ireland to the EU, without VAT. Biscuit CRM doesn’t work this out</td>
                       <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{boxValues.box8.toFixed(2)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 9</td>
-                      <td className="py-3 px-4 font-sans text-slate-200">Goods bought from the EU into Northern Ireland, without VAT. Biscuit doesn’t work this out</td>
+                      <td className="py-3 px-4 font-sans text-slate-200">Goods bought from the EU into Northern Ireland, without VAT. Biscuit CRM doesn’t work this out</td>
                       <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{boxValues.box9.toFixed(2)}</td>
                     </tr>
                   </tbody>
@@ -2086,7 +2086,7 @@ export default function FinanceDesk({
                   <HeartHandshake className="w-4 h-4 text-rose-400" /> Gifts to claim on
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Biscuit doesn’t send claims yet. Export the list, claim through HMRC’s Charities Online, then mark each gift as submitted.
+                  Biscuit CRM doesn’t send claims yet. Export the list, claim through HMRC’s Charities Online, then mark each gift as submitted.
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -2383,7 +2383,7 @@ export default function FinanceDesk({
               </div>
 
               {isForeign(payingTransaction) && <label className="block space-y-1 text-xs text-slate-300">What left your bank ({homeUnit()})<input type="number" step="0.01" min="0.01" required value={paidGBP} onChange={(e) => setPaidGBP(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400" /><span className="block text-slate-400">The supplier is owed {formatMoney(payingTransaction.foreignAmount ?? 0, payingTransaction.currency!)}. It was {homeSign()}{payingTransaction.grossAmount.toFixed(2)} at the bill’s rate, and any difference is recorded as an exchange gain or loss.</span></label>}
-              <p className="text-[11px] text-slate-400">Biscuit doesn&apos;t send money. Pay the supplier from your bank or card first, then record it here.</p>
+              <p className="text-[11px] text-slate-400">Biscuit CRM doesn&apos;t send money. Pay the supplier from your bank or card first, then record it here.</p>
 
               {payMethod === 'Bank Transfer' ? (
                 <div className="space-y-3">

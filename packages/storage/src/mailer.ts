@@ -131,7 +131,7 @@ export async function sendMail(m: OutgoingMail, fetchImpl: typeof fetch = fetch)
   checkMail(m);
   const status = await mailStatus();
   if (!status.provider) throw new Error('Sign in with Google or Microsoft to send email.');
-  if (!status.canSend) throw new Error('Allow Biscuit to send email first (Settings → Email sending).');
+  if (!status.canSend) throw new Error('Allow Biscuit CRM to send email first (Settings → Email sending).');
 
   if (status.provider === 'google') {
     const s = await ensureGoogleSession();

@@ -81,7 +81,7 @@ export async function pushToEnterpriseCloud(
       return res.ok;
     }
   } catch (err) {
-    console.error('Biscuit Sync Error:', err);
+    console.error('Biscuit CRM Sync Error:', err);
     return false;
   }
 

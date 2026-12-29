@@ -20,7 +20,7 @@ export async function setReferrer(contactId: number, from: { id?: number; name?:
     if (from.id === contactId) throw new Error('They can’t have sent themselves.');
     if (given(c)) throw new Error('The reward has already been given. Undo that first, in Marketing → Referrals.');
     const who = from.id != null ? await db.contacts.get(from.id) : undefined;
-    if (from.id != null && (!who || who.isDeleted)) throw new Error('That customer isn’t in Biscuit any more.');
+    if (from.id != null && (!who || who.isDeleted)) throw new Error('That customer isn’t in Biscuit CRM any more.');
     const name = who ? who.company || who.name : tidy(from.name);
     // The name is kept as well, so it still says who if their record goes.
     // syncRefs: a customer team sync was still waiting for, who isn't the answer any more.

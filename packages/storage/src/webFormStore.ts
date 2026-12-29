@@ -87,7 +87,7 @@ export async function askRelay(s: RelaySettings, path: string, init: RequestInit
   try {
     res = await fetchImpl(`${relayBase(s)}${path}`, { ...init, headers: { Authorization: `Bearer ${s.pullToken}`, 'Content-Type': 'application/json' } });
   } catch {
-    throw new Error('Biscuit couldn’t reach your relay. Check you’re online, then try again.');
+    throw new Error('Biscuit CRM couldn’t reach your relay. Check you’re online, then try again.');
   }
   if (res.ok) return res.json().catch(() => ({}));
   const why = (await res.json().catch(() => ({})))?.error;

@@ -137,11 +137,11 @@ export default function BackupEncryption({ hasGoogle, onBinReadable }: { hasGoog
 
       {step === 'prove' && (
         <form onSubmit={prove} aria-label="Test it" className="space-y-3">
-          <p><strong className="text-slate-100">3 of 3.</strong> Now type them both back. Biscuit makes a test backup and opens it with each one before it switches anything on.</p>
+          <p><strong className="text-slate-100">3 of 3.</strong> Now type them both back. Biscuit CRM makes a test backup and opens it with each one before it switches anything on.</p>
           <Secret name="Your passphrase" value={pass} onChange={setPass} focus />
           <Secret name="Your recovery key, from your copy" value={typedKey} onChange={setTypedKey} />
           {hasGoogle && <label className="flex items-start gap-2"><input type="checkbox" checked={keepSheet} onChange={(e) => setKeepSheet(e.target.checked)} className="mt-0.5" /> Keep copying customers to the Google Sheet. It’s readable by anyone who can open your Drive, so leave this off unless you use it.</label>}
-          <p className="rounded-lg border border-rose-500/40 bg-rose-500/5 p-2 text-rose-100"><strong>If you lose both, nobody can open these backups.</strong> Not Biscuit, not Google, not Microsoft. There’s no reset.</p>
+          <p className="rounded-lg border border-rose-500/40 bg-rose-500/5 p-2 text-rose-100"><strong>If you lose both, nobody can open these backups.</strong> Not Biscuit CRM, not Google, not Microsoft. There’s no reset.</p>
           <div className="flex flex-wrap gap-2">
             <button disabled={busy || !pass || !typedKey} className={main}>{busy ? 'Testing…' : 'Test and turn on'}</button>
             <button type="button" onClick={() => setStep('save')} className={plain}>Show the recovery key again</button>

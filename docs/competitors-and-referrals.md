@@ -2,13 +2,13 @@
 
 ## Competitors
 
-**On a customer's panel**, under **Up against**, add whoever else they're talking to. It shows for open leads and for anyone with a quote to answer. You can add any name; Biscuit suggests ones already used.
+**On a customer's panel**, under **Up against**, add whoever else they're talking to. It shows for open leads and for anyone with a quote to answer. You can add any name; Biscuit CRM suggests ones already used.
 
 **Notes.** In **Management → Business set-up → Competitors**, a director can write what to say when each one comes up. The notes show on a customer's panel when that competitor is listed there. With team sync on, the whole team gets them. Stick to what you can back up: what's written about another business could be read by anyone who can open the shared space.
 
 **When a quote is answered**, it keeps a copy of who was listed, and the customer's list is cleared. If they still have another quote to answer, the list stays. If you revise a quote they turned down, the list comes back.
 
-**When a quote is turned down**, Biscuit asks why, and who they chose. You can fill it in later by opening the quote.
+**When a quote is turned down**, Biscuit CRM asks why, and who they chose. You can fill it in later by opening the quote.
 
 ### Won and lost
 
@@ -32,4 +32,4 @@
 - **Reward given…** records what it was worth, how, and who recorded it. Enter 0 if you're not giving one.
 - What's due follows the reward set now. Changing it changes every reward still due, but not ones already given.
 
-**It's a note, not a payment.** Biscuit doesn't send the reward or put it in your accounts, so record what it cost in Finance too.
+**It's a note, not a payment.** Biscuit CRM doesn't send the reward or put it in your accounts, so record what it cost in Finance too.

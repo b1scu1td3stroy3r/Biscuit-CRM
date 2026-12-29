@@ -389,7 +389,7 @@ export function actionProblem(a: QuickAction, lists: QuickList[], others: QuickA
     const k = nameKey(q.label);
     if (!k) return 'Every question needs a name.';
     if (WORDS.has(k) || ['if', 'else', 'end', 'stop'].includes(k) || Object.hasOwn(FUNCTIONS, k)) return `“${q.label}” can’t be the name of a question.`;
-    if (Object.hasOwn(FACT_KINDS, k)) return `Biscuit already fills in “${factLabel(k)}”, so call the question something else.`;
+    if (Object.hasOwn(FACT_KINDS, k)) return `Biscuit CRM already fills in “${factLabel(k)}”, so call the question something else.`;
     if (seen.has(k)) return `Two questions are called ${q.label}.`;
     seen.add(k);
     if (q.type === 'choice' && !(q.options ?? []).length) return `Add some answers for ${q.label}.`;

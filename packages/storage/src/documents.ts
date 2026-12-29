@@ -86,7 +86,7 @@ export function readFile(b: Uint8Array, name: string, by: string, now = new Date
   if (!b.length) throw new Error('That file is empty.');
   if (b.length > MAX_BYTES) throw new Error('That file is over 1.5 MB. Keep it in your own Drive, OneDrive or folder, and add a link to it instead.');
   const kind = kindOf(b, name);
-  if (!kind) throw new Error('Biscuit keeps PDFs, pictures, Word, Excel, PowerPoint, OpenDocument, CSV and plain text, without macros. For anything else, add a link.');
+  if (!kind) throw new Error('Biscuit CRM keeps PDFs, pictures, Word, Excel, PowerPoint, OpenDocument, CSV and plain text, without macros. For anything else, add a link.');
   return { info: { id: newRecordId(), name: fileName(name), kind, size: b.length, at: now, by }, data: toBase64(b) };
 }
 

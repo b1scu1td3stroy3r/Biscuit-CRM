@@ -41,7 +41,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent: number
       continue;
     }
     sent++;
-    await db.auditLogs.add({ timestamp: now.toISOString(), actor: 'Biscuit (automatic)', action: 'INVOICE_REMINDER_SENT', entityId: inv.number, details: `${stage} for ${inv.number} to ${inv.customerEmail}`, synced: false } as any).catch(() => {});
+    await db.auditLogs.add({ timestamp: now.toISOString(), actor: 'Biscuit CRM (automatic)', action: 'INVOICE_REMINDER_SENT', entityId: inv.number, details: `${stage} for ${inv.number} to ${inv.customerEmail}`, synced: false } as any).catch(() => {});
   }
   return { sent, failed };
 }

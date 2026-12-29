@@ -63,7 +63,7 @@ const bare = (s: string) => s.replace(/[[\]{}"“”]/g, '').replace(/\s+/g, ' '
 export function usable(on: OwnOn, book: Book, not?: string): Usable[] {
   const mine: Usable[] = [...book.own.filter((f) => f.on === on && !f.off).map((f) => ({ id: f.id, label: bare(f.label), kind: KIND[f.type] })), ...book.worked.filter((w) => w.on === on && w.id !== not).map((w) => ({ id: w.id, label: bare(w.label), kind: kindOf(w.type) }))].filter((x) => x.label);
   const taken = new Set(mine.map((x) => x.label.toLowerCase()));
-  return [...mine, ...FACTS[on].map((f) => ({ id: f.id, label: taken.has(f.label.toLowerCase()) ? `Biscuit’s ${f.label.toLowerCase()}` : f.label, kind: f.kind }))];
+  return [...mine, ...FACTS[on].map((f) => ({ id: f.id, label: taken.has(f.label.toLowerCase()) ? `Biscuit CRM’s ${f.label.toLowerCase()}` : f.label, kind: f.kind }))];
 }
 const NAMES = /["“”][^"“”]*["“”]|\[([^[\]]*)\]/g, IDS = /["“”][^"“”]*["“”]|\{([A-Za-z0-9]+)\}/g;
 /** What someone typed, with [names] swapped for IDs. A name that isn't one is left as it is. */
@@ -99,7 +99,7 @@ function tokens(sum: string): Token[] {
     if (!m) {
       const rest = s.slice(at).trim(), name = /^\[([^\]]*)\]?/.exec(rest);
       if (name) throw new Wrong(name[0].endsWith(']') ? `There’s no field here called ${name[1].trim() || 'that'}. Pick one from the list.` : 'A name is missing its closing ].');
-      throw new Wrong(/^["“”]/.test(rest) ? 'Some words are missing their closing quote mark.' : `Biscuit can’t read “${rest.slice(0, 12)}”.`);
+      throw new Wrong(/^["“”]/.test(rest) ? 'Some words are missing their closing quote mark.' : `Biscuit CRM can’t read “${rest.slice(0, 12)}”.`);
     }
     at = TOKEN.lastIndex;
     out.push(m[1] !== undefined ? { k: 'number', v: m[1] } : m[2] !== undefined ? { k: 'text', v: m[2] } : m[3] ? { k: 'ref', v: m[3] } : m[4] ? { k: 'word', v: m[4].toLowerCase() } : { k: 'sign', v: ({ '×': '*', '÷': '/', '−': '-', '!=': '<>' } as Record<string, string>)[m[5]] ?? m[5] });
@@ -152,7 +152,7 @@ function parse(sum: string): Node {
       if (x.v === 'today') return { t: 'today' };
       if (x.v === 'nothing') return { t: 'nothing' };
       if (x.v === 'yes' || x.v === 'no') return { t: 'value', kind: 'tick', v: x.v === 'yes' };
-      if (!Object.hasOwn(FUNCTIONS, x.v)) throw new Wrong(`Biscuit doesn’t know “${x.v}”. Put a field’s name in [square brackets], and words in "quote marks".`);
+      if (!Object.hasOwn(FUNCTIONS, x.v)) throw new Wrong(`Biscuit CRM doesn’t know “${x.v}”. Put a field’s name in [square brackets], and words in "quote marks".`);
       if (!take('(')) throw new Wrong(`Put brackets after ${x.v}.`);
       const args = [any()], [min, max] = FUNCTIONS[x.v];
       while (take(',')) args.push(any());

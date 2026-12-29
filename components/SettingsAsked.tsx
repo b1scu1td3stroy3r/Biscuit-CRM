@@ -14,7 +14,7 @@ export default function SettingsAsked({ asks }: { asks: NonNullable<TeamSyncStat
   if (!asks.length) return null;
   const say = async (a: (typeof asks)[number], yes: boolean, who: string) => {
     if (yes && !window.confirm(a.mine
-      ? `Use this for everyone?\n\nOnly say yes if you’ve checked with ${inSentence(who)}, in person or by ringing them. A message in Biscuit could be from anybody.`
+      ? `Use this for everyone?\n\nOnly say yes if you’ve checked with ${inSentence(who)}, in person or by ringing them. A message in Biscuit CRM could be from anybody.`
       : `Use this on this computer?\n\nIt’s for a director or Finance to decide. Only do this if one of them has told you to, in person or by phone. From then on, this computer goes by what ${inSentence(who)} says about this.`)) return;
     setBusy(true); setError('');
     try { await answerChange(a.kind, a.version, yes); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); }
@@ -26,7 +26,7 @@ export default function SettingsAsked({ asks }: { asks: NonNullable<TeamSyncStat
         <div key={a.version + a.kind} className="space-y-2">
           <p><b className="[overflow-wrap:anywhere]">{who}</b> has changed this. That’s who your storage says it was, not a name somebody typed. It isn’t being used here yet.</p>
           <ul className="list-disc space-y-1 pl-5">{a.changes.map((c) => <li key={c.what} className="[overflow-wrap:anywhere]">{c.what[0].toUpperCase() + c.what.slice(1)}: <span className="text-slate-300">{c.from || 'blank'}</span> <span aria-hidden>→</span><span className="sr-only"> changed to </span> <b>{c.to || 'blank'}</b></li>)}</ul>
-          {a.mine ? <p>If you weren’t expecting it, keep what you had, and speak to them. Don’t ask through Biscuit.</p> : <p>Tell {a.kind === 'departmentTools' ? 'the MD or IT' : 'a director or Finance'}. They can decide for everyone.</p>}
+          {a.mine ? <p>If you weren’t expecting it, keep what you had, and speak to them. Don’t ask through Biscuit CRM.</p> : <p>Tell {a.kind === 'departmentTools' ? 'the MD or IT' : 'a director or Finance'}. They can decide for everyone.</p>}
           <div className="flex flex-wrap gap-2">
             {a.mine && <button type="button" disabled={busy} className={button} onClick={() => say(a, false, who)}>Keep what we had</button>}
             <button type="button" disabled={busy} className={button} onClick={() => say(a, true, who)}>{a.mine ? 'It’s right, use it for everyone' : 'I’ve been told to use it here'}</button>

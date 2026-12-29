@@ -45,7 +45,7 @@ export async function recordCard(u: Unrecorded): Promise<Invoice> {
   const found = await db.invoices.get(u.invoiceId);
   if (!found) throw new Error('That invoice no longer exists.');
   if (found.payments.some((x) => x.id === paymentId(u.id))) return found;
-  if (!isHome(found.currency)) throw new Error(`${found.number || 'That invoice'} isn’t in ${home()}, so Biscuit can’t put this payment on it. Look in Stripe.`);
+  if (!isHome(found.currency)) throw new Error(`${found.number || 'That invoice'} isn’t in ${home()}, so Biscuit CRM can’t put this payment on it. Look in Stripe.`);
   const inv = await issueInvoice(found, { prefix, emailOptional: true });
   const owed = isOpen(inv) ? invoiceTotals(inv).balance : 0;
   if (u.amount > owed) throw new Error(`Only ${homeMoney(owed)} is owed on ${inv.number}, and the card payment was ${homeMoney(u.amount)}. If it's already recorded, press Not needed. If they've paid twice, refund it in Stripe first.`);

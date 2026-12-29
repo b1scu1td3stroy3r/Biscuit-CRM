@@ -1,8 +1,8 @@
-# Biscuit for groups and bigger companies: design
+# Biscuit CRM for groups and bigger companies: design
 
 **Status, 28 December 2026: mostly a proposal.** Summaries (#236), [several companies](several-companies.md), a [simple total of their figures](head-office.md) and a [home currency for each](home-currency.md) are built. Nothing else here is. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
 
-One Biscuit, not a small one and a big one. A sole trader sees none of this.
+One Biscuit CRM, not a small one and a big one. A sole trader sees none of this.
 
 ## Where things stand
 
@@ -22,12 +22,12 @@ One Biscuit, not a small one and a big one. A sole trader sees none of this.
 | 4 | What does someone see when a record points at one they can't open? | **"In Money. Ask Jo."** Never a blank, and never a guess |
 | 5 | Can a record move from one folder to another? | **Yes, as a copy with a new ID and a note saying where it went.** Say plainly that the old folder keeps its old copy |
 | 6 | How does head office see the whole group? | **Each company sends it a locked file of totals**, as they can to an accountant now |
-| 7 | Who runs it for thousands of people? | **The company, on its own servers or accounts.** Biscuit hosts nothing |
+| 7 | Who runs it for thousands of people? | **The company, on its own servers or accounts.** Biscuit CRM hosts nothing |
 | 8 | What do we say until it's proven? | "Designed to grow", not "ready for multinationals" |
 
 ## 1. Companies in a group
 
-**A company is a workspace.** Biscuit already gives each workspace a database of its own, and its own settings. One person can have several, and [switch between them](several-companies.md).
+**A company is a workspace.** Biscuit CRM already gives each workspace a database of its own, and its own settings. One person can have several, and [switch between them](several-companies.md).
 
 The other way is to put a company on every record. That looks simpler, and it's how many systems do it. Here it would be dangerous:
 
@@ -39,13 +39,13 @@ What each company has of its own: name, address, VAT number, bank details, invoi
 
 **The same customer or person in two companies** is two records. That's right in law, because each company decides what it does with their details. Someone who works for two is on two staff lists.
 
-**Selling from one group company to another** is an invoice in one and a bill in the other. Biscuit can make the matching bill as a file to open in the other company. Head office takes both out of the group's totals.
+**Selling from one group company to another** is an invoice in one and a bill in the other. Biscuit CRM can make the matching bill as a file to open in the other company. Head office takes both out of the group's totals.
 
 ## 2. Departments
 
 **The detail, and how an existing team would switch over, is in [the folder plan](folders-plan.md).** Where they differ, go by the plan.
 
-Roles in Biscuit tidy the screens. They protect nothing, because everything in a space is already on every computer. The only real protection is not sending it.
+Roles in Biscuit CRM tidy the screens. They protect nothing, because everything in a space is already on every computer. The only real protection is not sending it.
 
 | Folder | Holds | Who |
 | :--- | :--- | :--- |
@@ -59,12 +59,12 @@ A branch or region is kept apart too, so Leeds never receives Bristol's. [The pl
 
 For a few people and one subject, such as grievances, a folder is more than is needed. [Lock a private app](private-apps.md) instead.
 
-**Every record has one home.** Its kind decides which, and if you can open two of the same kind, Biscuit asks when you make it.
+**Every record has one home.** Its kind decides which, and if you can open two of the same kind, Biscuit CRM asks when you make it.
 
 **Links across folders.** 39 kinds of record point at a customer or a member of staff today, by an ID that's the same for everyone. If the other end is in a folder you can't open:
 
 - the screen says which folder it's in, and who to ask
-- it's never treated as deleted. That's the mistake to test hardest, because Biscuit would tidy the link away and send that to everyone
+- it's never treated as deleted. That's the mistake to test hardest, because Biscuit CRM would tidy the link away and send that to everyone
 - totals that would include it say so
 
 **Work that crosses folders.** Taking a payment changes an invoice (Customers) and the ledger (Money). Someone in sales can't write to Money. So the payment goes on the invoice, and a computer in Finance puts it in the ledger. **That second half is new work.** Today the same computer does both at once. Ledger entries already get an ID from what they record, so two computers posting one payment would count once. Until Finance has synced, Money should say how many payments are waiting.
@@ -75,7 +75,7 @@ For a few people and one subject, such as grievances, a folder is more than is n
 2. The old one is marked as moved, with the new ID, and its words are taken out.
 3. Links to the old ID follow the note.
 
-**The old folder's files still hold the old words**, and so may colleagues' backups. Biscuit has to say so before anyone moves something sensitive. If it matters, make a new folder and delete the old one.
+**The old folder's files still hold the old words**, and so may colleagues' backups. Biscuit CRM has to say so before anyone moves something sensitive. If it matters, make a new folder and delete the old one.
 
 ## 3. Thousands of people
 
@@ -100,7 +100,7 @@ Limits that come from others: SharePoint allows each person 3,000 requests every
 
 ## 4. Joining and leaving
 
-Folders follow groups in Google or Microsoft. Someone added to Finance there gets Money at their next sync. Someone taken out gets nothing more, and Biscuit clears that folder's records from their computer when it next opens.
+Folders follow groups in Google or Microsoft. Someone added to Finance there gets Money at their next sync. Someone taken out gets nothing more, and Biscuit CRM clears that folder's records from their computer when it next opens.
 
 That clearing is tidying up, not protection. A laptop that never goes online again keeps what it had. For that, use the company's own device management, and encrypt the disk.
 
@@ -119,7 +119,7 @@ Profit is usually changed at the year's average rate and the balance sheet at th
 | Home currency | [Chosen for each company](home-currency.md), before it has any amounts | Card payments and the portal in other currencies |
 | Dates, numbers, phones, time zones, public holidays | [Follow the company's country](countries.md): the UK, Ireland, US, Canada, Australia, New Zealand | More countries, and branches on different clocks |
 | Words | English | A translation file for each language, checked by someone who speaks it |
-| Sales tax | UK VAT, or [rates a business types in itself](tax-rates.md) | A set of rules for each country, checked by someone qualified there. Until then, Biscuit must say it can't work it out, not guess |
+| Sales tax | UK VAT, or [rates a business types in itself](tax-rates.md) | A set of rules for each country, checked by someone qualified there. Until then, Biscuit CRM must say it can't work it out, not guess |
 | Payroll, CIS, Making Tax Digital, bank holidays | UK only | Hidden for companies elsewhere |
 
 Home currency comes first, because everything else in the books depends on it. Tax is the biggest job by far, and code isn't the hard part.
@@ -133,7 +133,7 @@ Everything above works with no server. A big company may still want one of its o
 - an audit log no member of staff can change
 - refusing a change, which a browser can't do to its own user
 
-It would be the same Biscuit code, reading the same folders with an account of its own. If it's off, everyone carries on.
+It would be the same Biscuit CRM code, reading the same folders with an account of its own. If it's off, everyone carries on.
 
 ## What could go wrong
 
@@ -141,7 +141,7 @@ It would be the same Biscuit code, reading the same folders with an account of i
 | :--- | :--- |
 | A link to a hidden record is taken for a deletion | The table bridge must know "not here" from "deleted". Tests where each person can open different folders |
 | Something private is made in the wrong folder | The folder shows on the form. Its kind chooses it, so there's rarely a question |
-| Someone changes their role in Biscuit to see more | Nothing happens: the records never arrived |
+| Someone changes their role in Biscuit CRM to see more | Nothing happens: the records never arrived |
 | A supplier's bank details are approved by someone who can't open Money | They can't: the approval lives there |
 | Two people's folders disagree about who owns something | A record's folder can't be changed by an edit, only by moving it, and only by someone who can write to both |
 | A company is opened by mistake for another | Its name and colour always show, and sending an invoice repeats the name |
@@ -167,4 +167,4 @@ Each is useful alone. Stop after any of them and nothing's half built.
 
 ## What code can't answer
 
-A big company will ask who's liable, who answers at three in the morning, and who else could maintain it. Biscuit has no company behind it and one maintainer. The honest answer today is that they'd run and support their own copy, and that more maintainers are needed before anyone should depend on it at that size.
+A big company will ask who's liable, who answers at three in the morning, and who else could maintain it. Biscuit CRM has no company behind it and one maintainer. The honest answer today is that they'd run and support their own copy, and that more maintainers are needed before anyone should depend on it at that size.

@@ -31,7 +31,7 @@ export interface PublicSub {
   colour: string;
 }
 /** What has happened, as the relay keeps it. */
-export interface SubState { id: string; joined?: { at: string; early: boolean }; ended?: { at: string; /** The business told the relay: they'd said so, or it ended it itself. */ how?: 'told' | 'us' }; /** Which emails have gone. Null until Biscuit says. */ told?: Told | null }
+export interface SubState { id: string; joined?: { at: string; early: boolean }; ended?: { at: string; /** The business told the relay: they'd said so, or it ended it itself. */ how?: 'told' | 'us' }; /** Which emails have gone. Null until Biscuit CRM says. */ told?: Told | null }
 
 /**
  * The day each email that starts their 14 days really went. If one is late, or

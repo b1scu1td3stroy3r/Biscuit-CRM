@@ -85,7 +85,7 @@ export async function handleApiRequest(request: Request, env: FormEnv | (Pick<Re
   if (request.method === 'OPTIONS') return new Response(null, { status: 403 });
   const token = TOKEN.exec((request.headers.get('authorization') || '').replace(/^Bearer /, '')), key = token && (JSON.parse((await kv.get(`ak:${token[1]}`)) || 'null') as SavedKey | null);
   // The same work whether or not there's such a key.
-  if (!timingSafeEqualStr(await sha256Hex(token?.[2] ?? ''), key?.hash ?? '0'.repeat(64)) || !token || !key) return wrong(401, 'unauthorised', 'Send a key from Biscuit as "Authorization: Bearer bk_…".');
+  if (!timingSafeEqualStr(await sha256Hex(token?.[2] ?? ''), key?.hash ?? '0'.repeat(64)) || !token || !key) return wrong(401, 'unauthorised', 'Send a key from Biscuit CRM as "Authorization: Bearer bk_…".');
   if (rest[0] !== 'v1') return wrong(404, 'not_found', 'Addresses start with /api/v1/.');
   if ((await kv.bump(`am:${token[1]}`, 60)) > API_PER_MINUTE || (await kv.bump(`ad:${token[1]}`, 86_400)) > API_PER_DAY) return wrong(429, 'too_many', `Up to ${API_PER_MINUTE} a minute and ${API_PER_DAY.toLocaleString('en-GB')} a day.`);
   const path = rest.slice(1).join('/');
@@ -96,7 +96,7 @@ export async function handleApiRequest(request: Request, env: FormEnv | (Pick<Re
     const a = JSON.parse((await openEvent(env.STORAGE_KEY, v.sealed)).body) as ApiAnswer;
     return json(a.body, a.status);
   };
-  const later = (id: string) => { const r = json({ request_id: id, status: 'waiting', url: `${url.origin}/api/v1/requests/${id}`, message: 'Biscuit isn’t open on the computer that answers. Ask at this address later.' }, 202); r.headers.set('Retry-After', '60'); return r; };
+  const later = (id: string) => { const r = json({ request_id: id, status: 'waiting', url: `${url.origin}/api/v1/requests/${id}`, message: 'Biscuit CRM isn’t open on the computer that answers. Ask at this address later.' }, 202); r.headers.set('Retry-After', '60'); return r; };
   const old = /^requests\/([\w-]+)$/.exec(path);
   if (old) {
     if (request.method !== 'GET') return wrong(405, 'wrong_method', 'GET this address.');
@@ -119,7 +119,7 @@ export async function handleApiRequest(request: Request, env: FormEnv | (Pick<Re
   }
   const once = request.headers.get('idempotency-key') || undefined;
   if (once && !/^[\w-]{8,100}$/.test(once)) return wrong(400, 'bad_key', 'An Idempotency-Key is 8 to 100 letters, numbers, dashes or underscores.');
-  if ((await kv.list({ prefix: 'aq:', limit: MAX_WAITING })).keys.length >= MAX_WAITING) return wrong(503, 'too_many_waiting', 'Biscuit hasn’t been open for a while, and too many requests are waiting for it.');
+  if ((await kv.list({ prefix: 'aq:', limit: MAX_WAITING })).keys.length >= MAX_WAITING) return wrong(503, 'too_many_waiting', 'Biscuit CRM hasn’t been open for a while, and too many requests are waiting for it.');
   const id = newEventId(now()), ask: ApiAsk = { id, key: token[1], method: request.method, path, query: Object.fromEntries([...url.searchParams].slice(0, 10).map(([k, v]) => [k.slice(0, 40), v.slice(0, 200)])), ...(body ? { body } : {}), ...(once ? { once } : {}) };
   await kv.put(`aq:${id}`, JSON.stringify({ key: token[1], sealed: await sealEvent(env.STORAGE_KEY, { id, source: 'api', receivedAt: new Date(now()).toISOString(), body: JSON.stringify(ask) }) }), { expirationTtl: ASK_SECONDS });
   for (let waited = 0; waited < WAIT_MS; waited += LOOK_MS) { await wait(LOOK_MS); const got = await reply(id); if (got) return got; }

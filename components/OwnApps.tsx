@@ -105,7 +105,7 @@ function Front({ app, boards, can, save, onOpen }: { app: WorkApp; boards: Loade
                   <button aria-label={`Remove ${title}`} onClick={() => save(tiles.filter((x) => x.id !== t.id))} className="rounded p-1.5 text-slate-400 hover:text-rose-300"><Trash2 className="h-3.5 w-3.5" /></button>
                 </span>}
               </div>
-              {made ? <Show s={made.shown} /> : <p className="text-xs text-slate-400">{t.figure || t.chart ? 'The board or a column this used has gone, or isn’t shared with you.' : 'This was added by a newer version of Biscuit.'}</p>}
+              {made ? <Show s={made.shown} /> : <p className="text-xs text-slate-400">{t.figure || t.chart ? 'The board or a column this used has gone, or isn’t shared with you.' : 'This was added by a newer version of Biscuit CRM.'}</p>}
             </article>
           );
         })}

@@ -51,7 +51,7 @@ export default function CallCampaigns(p: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="max-w-2xl text-xs text-slate-400">Work through a list, warmest first. Biscuit puts up the next person and what to say, hands the number to your phone, and brings back anyone who didn’t answer.</p>
+        <p className="max-w-2xl text-xs text-slate-400">Work through a list, warmest first. Biscuit CRM puts up the next person and what to say, hands the number to your phone, and brings back anyone who didn’t answer.</p>
         <button onClick={() => setEditing(newCampaign(currentUser))} className={main}><Plus className="h-3.5 w-3.5" /> New campaign</button>
       </div>
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
@@ -78,7 +78,7 @@ export default function CallCampaigns(p: Props) {
             <p className="text-[11px] text-slate-400">{(Object.keys(RESULT_LABEL) as PersonResult[]).filter((k) => g.by[k]).map((k) => `${RESULT_LABEL[k]}: ${g.by[k]}`).join(' · ')}</p>
             {!done && c.selling && !screened && (
               <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-100">
-                <p className="flex gap-1.5"><AlertTriangle className="h-4 w-4 shrink-0" /> <span>Before a sales call, UK law says to check the number against the <a className="underline" href="https://www.tpsonline.org.uk" target="_blank" rel="noopener noreferrer">TPS and Corporate TPS</a>. Open the list below and take off anyone who’s on them, unless they’ve told you they’re happy for you to ring. Biscuit can’t check for you: the registers charge for lists.{c.screened ? ` It was last done on ${uk(c.screened.at)}, over ${SCREEN_DAYS} days ago.` : ''}</span></p>
+                <p className="flex gap-1.5"><AlertTriangle className="h-4 w-4 shrink-0" /> <span>Before a sales call, UK law says to check the number against the <a className="underline" href="https://www.tpsonline.org.uk" target="_blank" rel="noopener noreferrer">TPS and Corporate TPS</a>. Open the list below and take off anyone who’s on them, unless they’ve told you they’re happy for you to ring. Biscuit CRM can’t check for you: the registers charge for lists.{c.screened ? ` It was last done on ${uk(c.screened.at)}, over ${SCREEN_DAYS} days ago.` : ''}</span></p>
                 <button onClick={() => run(() => setScreened(c.id, currentUser))} className={quiet}><ShieldCheck className="h-3.5 w-3.5" /> I’ve checked every number on this list</button>
               </div>
             )}
@@ -101,7 +101,7 @@ export default function CallCampaigns(p: Props) {
           </section>
         );
       })}
-      <p className="text-[11px] text-slate-400">Biscuit rings one person at a time and only when you’re ready, so nobody picks up to silence. Your phone needs to show a number people can ring back.</p>
+      <p className="text-[11px] text-slate-400">Biscuit CRM rings one person at a time and only when you’re ready, so nobody picks up to silence. Your phone needs to show a number people can ring back.</p>
     </div>
   );
 }

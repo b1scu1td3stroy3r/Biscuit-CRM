@@ -56,7 +56,7 @@ export default function QuickActions({ me, manages }: { me: EmployeeProfile | nu
   const tabs: [Tab, string][] = [['actions', 'Quick actions'], ['lists', 'Lists'], ...(manages ? [['usage', 'What’s used'] as [Tab, string]] : []), ['elsewhere', 'On other websites']];
   return (
     <section aria-label="Quick actions" className="max-w-4xl space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div className="max-w-2xl"><h2 className="text-xl font-bold">Quick actions</h2><p className="text-sm text-slate-400">In any box in Biscuit, type <b className="text-amber-300">/</b> and a word, then press Enter. It writes the text for you with the customer’s details in it.</p></div>{tab === 'actions' && <button onClick={() => setEdit(newAction(manages ? 'team' : 'mine'))} className={main}><Plus className="h-4 w-4" /> New quick action</button>}{tab === 'lists' && manages && <button onClick={() => setList(newList())} className={main}><Plus className="h-4 w-4" /> New list</button>}</div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div className="max-w-2xl"><h2 className="text-xl font-bold">Quick actions</h2><p className="text-sm text-slate-400">In any box in Biscuit CRM, type <b className="text-amber-300">/</b> and a word, then press Enter. It writes the text for you with the customer’s details in it.</p></div>{tab === 'actions' && <button onClick={() => setEdit(newAction(manages ? 'team' : 'mine'))} className={main}><Plus className="h-4 w-4" /> New quick action</button>}{tab === 'lists' && manages && <button onClick={() => setList(newList())} className={main}><Plus className="h-4 w-4" /> New list</button>}</div>
       <div role="group" aria-label="Show" className="flex flex-wrap gap-1">{tabs.map(([id, name]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-3 py-2 text-sm ${tab === id ? 'bg-slate-700 font-semibold text-white' : 'text-slate-300 hover:bg-slate-800'}`}>{name}</button>)}</div>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       {tab === 'actions' && <>
@@ -88,12 +88,12 @@ function Used({ d }: { d: Data }) {
 function Elsewhere() {
   return (
     <div className={`${card} max-w-2xl space-y-4 text-sm text-slate-300`}>
-      <p>The Biscuit extension for Chrome and Edge lets you use your quick actions in Gmail, Outlook on the web, a supplier’s order form or any other website. It’s free.</p>
+      <p>The Biscuit CRM extension for Chrome and Edge lets you use your quick actions in Gmail, Outlook on the web, a supplier’s order form or any other website. It’s free.</p>
       <ol className="list-decimal space-y-2 pl-5">
         <li><a href="/biscuit-quick-actions.zip" download className="inline-flex items-center gap-1 font-semibold text-amber-300 underline"><Download className="h-4 w-4" /> Download it</a>, and unzip it into a folder you’ll keep.</li>
         <li>Open <b>chrome://extensions</b> (in Edge, <b>edge://extensions</b>) and switch on <b>Developer mode</b>.</li>
         <li>Press <b>Load unpacked</b> and choose the folder.</li>
-        <li>Come back to Biscuit, press the extension’s button, then <b>Get my quick actions</b>. Do that again whenever they change.</li>
+        <li>Come back to Biscuit CRM, press the extension’s button, then <b>Get my quick actions</b>. Do that again whenever they change.</li>
         <li>On another website, press the button and choose <b>Use / on this site</b>.</li>
       </ol>
       <p className="text-slate-400">It can only see websites you’ve said yes to. It takes your quick actions and, if you have one open, that one customer’s details. It never presses a button on a page, so you always check and send yourself.</p>
@@ -139,7 +139,7 @@ function ActionForm({ was, d, by, me, onClose }: { was: QuickAction; d: Data; by
         <label className={label}>Subject, if it goes in an email (optional)<input className={input} maxLength={300} value={a.subject ?? ''} onChange={(e) => set({ subject: e.target.value })} /></label>
         <label className={label}>Text<textarea ref={text} rows={10} className={input} value={a.text} onChange={(e) => set({ text: e.target.value })} /></label>
         <div className="flex flex-wrap gap-2 text-xs">
-          <select aria-label="Put in something Biscuit knows" value="" onChange={(e) => { if (e.target.value) put(blank(e.target.value)); }} className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-slate-200"><option value="">Put in something Biscuit knows…</option>{FACTS.map((g) => <optgroup key={g.group} label={g.group}>{g.names.map(([n]) => <option key={n} value={n}>{n[0].toUpperCase() + n.slice(1)}</option>)}</optgroup>)}</select>
+          <select aria-label="Put in something Biscuit CRM knows" value="" onChange={(e) => { if (e.target.value) put(blank(e.target.value)); }} className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-slate-200"><option value="">Put in something Biscuit CRM knows…</option>{FACTS.map((g) => <optgroup key={g.group} label={g.group}>{g.names.map(([n]) => <option key={n} value={n}>{n[0].toUpperCase() + n.slice(1)}</option>)}</optgroup>)}</select>
           {a.questions.some((q) => q.label.trim()) && <select aria-label="Put in an answer" value="" onChange={(e) => { if (e.target.value) put(e.target.value); }} className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-slate-200"><option value="">Put in an answer…</option>{a.questions.filter((q) => nameKey(q.label)).map((q) => { const l = q.type === 'list' && d.lists.find((x) => x.id === q.listId), b = blank(q.label); return l ? <optgroup key={q.id} label={q.label}>{l.columns.filter((c) => nameKey(c)).map((c) => <option key={c} value={`${b.slice(0, -2)}.${nameKey(c)}}}`}>{c}</option>)}</optgroup> : <option key={q.id} value={b}>{q.label}</option>; })}</select>}
           <button type="button" onClick={() => put('{{if deal value > 1000}}\n\n{{else}}\n\n{{end}}')} className={small}>Only say it if…</button>
           <button type="button" onClick={() => put('{{money(quantity * price)}}')} className={small}>A sum</button>
@@ -150,7 +150,7 @@ function ActionForm({ was, d, by, me, onClose }: { was: QuickAction; d: Data; by
       </div>
 
       <div className={`${card} space-y-3`}>
-        <div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">What it asks you</h3><p className="text-xs text-slate-400">For anything Biscuit can’t know. Use the answer in the text by its name.</p></div><button type="button" disabled={a.questions.length >= MAX_QUESTIONS} onClick={() => set({ questions: [...a.questions, { id: newRecordId(), label: '', type: 'text' }] })} className={`${quiet} shrink-0`}><Plus className="h-4 w-4" /> Add a question</button></div>
+        <div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">What it asks you</h3><p className="text-xs text-slate-400">For anything Biscuit CRM can’t know. Use the answer in the text by its name.</p></div><button type="button" disabled={a.questions.length >= MAX_QUESTIONS} onClick={() => set({ questions: [...a.questions, { id: newRecordId(), label: '', type: 'text' }] })} className={`${quiet} shrink-0`}><Plus className="h-4 w-4" /> Add a question</button></div>
         {a.questions.map((q, i) => (
           <div key={q.id} className="grid gap-3 rounded-xl border border-slate-800 p-3 sm:grid-cols-[2fr_1fr_auto]">
             <label className={label}>Name<input className={input} maxLength={80} placeholder="Delivery date" value={q.label} onChange={(e) => setQ(q.id, { label: e.target.value })} /></label>

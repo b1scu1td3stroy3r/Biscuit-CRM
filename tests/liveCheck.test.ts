@@ -19,7 +19,7 @@ describe('live check', () => {
     const s = memoryStore();
     const r = await runLiveCheck(s, { batches: 3 });
     expect(r.steps.map(x => [x.name.split(':')[0], x.ok])).toEqual([
-      ['Biscuit has permission to use your storage', true], ['Create a throwaway space', true], ['Write a change file', true],
+      ['Biscuit CRM has permission to use your storage', true], ['Create a throwaway space', true], ['Write a change file', true],
       ['Refuse to overwrite an existing file', true], ['List and read back', true], ['Speed', true], ['Clean up', true],
     ]);
     expect(r.ok).toBe(true);

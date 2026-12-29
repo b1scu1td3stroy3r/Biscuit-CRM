@@ -64,7 +64,7 @@ function start() {
     const form = formAround(t.el);
     if (r.subject) fillBoxes(t.kind === 'rich' && form === document ? document : form, [{ box: 'Subject', text: r.subject }], t.el);
     const did = saysBoxes(fillBoxes(form, r.boxes, t.el));
-    if (a.then.length) did.push('the note or task is only added when you use this inside Biscuit');
+    if (a.then.length) did.push('the note or task is only added when you use this inside Biscuit CRM');
     if (did.length) say(`${did.join('; ').replace(/^./, (c) => c.toUpperCase())}.`);
   };
 
@@ -88,7 +88,7 @@ function start() {
     };
     const missing = [...new Set(first.missing)];
     const form = make('form', { className: 'win' }, make('h3', { textContent: a.name }),
-      ...(needsCustomer(a) && !k.customer ? [make('p', { className: 'bad', textContent: 'No customer is with you. Open one in Biscuit and press Get my quick actions, or fill in their details here.' })] : []),
+      ...(needsCustomer(a) && !k.customer ? [make('p', { className: 'bad', textContent: 'No customer is with you. Open one in Biscuit CRM and press Get my quick actions, or fill in their details here.' })] : []),
       ...a.questions.map(control), ...missing.map((m) => make('label', {}, factLabel(m), make('input', { type: 'text', oninput: (e) => { gaps[m] = (e.target as HTMLInputElement).value; draw(); } }))), pre, bad,
       make('div', { className: 'row' }, make('button', { type: 'button', textContent: 'Cancel', onclick: () => { hide(); t.el.focus(); } }), go));
     form.setAttribute('role', 'dialog'); form.setAttribute('aria-label', a.name);

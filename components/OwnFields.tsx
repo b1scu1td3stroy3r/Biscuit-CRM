@@ -109,7 +109,7 @@ export function OwnFieldsForm({ value, onChange }: { value?: OwnField[]; onChang
     <section aria-label="Your own fields" className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <div>
         <h3 className="text-xs font-bold text-slate-100">Your own fields</h3>
-        <p className="text-[11px] text-slate-400">Anything you need to keep that Biscuit doesn’t ask for, such as a renewal date or a gate code. Customers’ fields work in groups, sales steps, automations, website forms and imports too. Everyone you share Biscuit with can see them, unless you lock one in Who can see what. Don’t keep health details, passwords or card numbers here.</p>
+        <p className="text-[11px] text-slate-400">Anything you need to keep that Biscuit CRM doesn’t ask for, such as a renewal date or a gate code. Customers’ fields work in groups, sales steps, automations, website forms and imports too. Everyone you share Biscuit CRM with can see them, unless you lock one in Who can see what. Don’t keep health details, passwords or card numbers here.</p>
       </div>
       {(Object.keys(OWN_ON) as OwnOn[]).map((on) => { const here = fieldsOn(fields, on), gone = fields.filter((f) => f.on === on && f.off); return (
         <div key={on} className="space-y-2 border-t border-slate-800 pt-2">

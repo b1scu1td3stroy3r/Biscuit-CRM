@@ -71,7 +71,7 @@ export default function EmailCustomer({ contact, by, onClose, onSent }: { contac
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 p-4">
           {asking ? <><p className="mr-auto text-sm text-slate-200">Throw this email away?</p><button type="button" onClick={() => setAsking(false)} className={`${btn} bg-slate-800 text-slate-200`}>Keep writing</button><button type="button" onClick={onClose} className={`${btn} bg-rose-500 text-white`}>Throw it away</button></> : <>
-            <p className="mr-auto text-xs text-slate-400">{!mail ? '' : mail.canSend ? `From ${mail.from || 'your mailbox'}` : 'It opens in your mail app for you to send.'}{mail?.provider && !mail.canSend && !text.trim() && <> <button type="button" onClick={() => (mail.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail())} className="underline">Allow Biscuit to send email</button></>}</p>
+            <p className="mr-auto text-xs text-slate-400">{!mail ? '' : mail.canSend ? `From ${mail.from || 'your mailbox'}` : 'It opens in your mail app for you to send.'}{mail?.provider && !mail.canSend && !text.trim() && <> <button type="button" onClick={() => (mail.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail())} className="underline">Allow Biscuit CRM to send email</button></>}</p>
             <button disabled={busy || !mail} className={`${btn} bg-amber-500 text-slate-950 hover:bg-amber-400`}><Mail className="h-4 w-4" /> {busy ? 'Sending…' : mail?.canSend === false ? 'Open in my mail app' : 'Send'}</button></>}
         </div>
       </form>

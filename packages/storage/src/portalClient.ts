@@ -77,7 +77,7 @@ export async function askPortal(s: PortalSettings, method: string, path: string,
   let res: Response;
   try {
     res = await fetchImpl(`${s.url}/api/${path}`, { method, redirect: 'error', credentials: 'omit', headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': body instanceof Uint8Array ? 'application/octet-stream' : 'application/json' }, body: body === undefined ? undefined : body instanceof Uint8Array ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body) });
-  } catch { throw new PortalError('Biscuit couldn’t reach your portal. Check its address and that you’re online, then try again.'); }
+  } catch { throw new PortalError('Biscuit CRM couldn’t reach your portal. Check its address and that you’re online, then try again.'); }
   if (res.ok && res.headers.get('content-type') === 'application/octet-stream') return new Uint8Array(await res.arrayBuffer());
   const told = await res.json().catch(() => null);
   if (res.ok && told) return told;
@@ -99,7 +99,7 @@ export async function connectPortal(url: string, token: string, fetchImpl: typeo
   const other = usedByAnotherCompany(KEY, (v) => v.url === s.url);
   if (other) throw new Error(`${other} already uses that portal. Each company needs its own, so its customers see the right name and only their own records.`);
   const told = await askPortal(s, 'GET', `customers/${newPortalId()}`, undefined, fetchImpl);
-  if (!Array.isArray(told?.access)) throw new Error('That address answered, but it isn’t a Biscuit portal.');
+  if (!Array.isArray(told?.access)) throw new Error('That address answered, but it isn’t a Biscuit CRM portal.');
   if (showsPounds(told)) throw new Error(TOO_OLD);
   savePortal(s);
 }

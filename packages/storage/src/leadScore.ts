@@ -18,7 +18,7 @@ import { ownPoints, PointKey, POINTS, ScoreBook, START, WARM } from './leadScori
 export type Band = 'hot' | 'warm' | 'cold';
 export interface Reason { points: number; text: string }
 export interface LeadScore { score: number; band: Band; reasons: Reason[] }
-export interface LeadRecords { calls: CallLog[]; quotes: Quote[]; invoices: Invoice[]; /** The business's own points and rules. Without it, Biscuit's. */ scoring?: ScoreBook }
+export interface LeadRecords { calls: CallLog[]; quotes: Quote[]; invoices: Invoice[]; /** The business's own points and rules. Without it, Biscuit CRM's. */ scoring?: ScoreBook }
 
 export const HOT = 95;
 /** As far as points alone go. */

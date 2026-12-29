@@ -108,7 +108,7 @@ export async function sendCampaign(
       const msg = String(e?.message || 'Failed');
       if (/\(429\)|\(403\)|rate|quota|limit/i.test(msg)) {
         await db.campaigns.put({ ...campaign, updatedAt: new Date().toISOString() });
-        return pause(`Your mailbox asked Biscuit to slow down: ${msg}. Carry on later.`);
+        return pause(`Your mailbox asked Biscuit CRM to slow down: ${msg}. Carry on later.`);
       }
       campaign.recipients[i] = { ...r, status: 'failed', error: msg.slice(0, 200) };
       failed++;

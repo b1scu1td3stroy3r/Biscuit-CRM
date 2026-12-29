@@ -46,7 +46,7 @@ function CisPanel() {
     <section aria-label="CIS" className="space-y-5 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Subcontractors and CIS</h3>
-        <p className="max-w-3xl text-xs text-slate-400">For the Construction Industry Scheme. Tick “Subcontractor, under CIS” when you log their bill, and Biscuit works out what to hold back. It doesn’t verify subcontractors or send returns: do both on HMRC’s CIS online service, using the figures here.</p>
+        <p className="max-w-3xl text-xs text-slate-400">For the Construction Industry Scheme. Tick “Subcontractor, under CIS” when you log their bill, and Biscuit CRM works out what to hold back. It doesn’t verify subcontractors or send returns: do both on HMRC’s CIS online service, using the figures here.</p>
       </div>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`rounded-lg border p-3 text-xs ${msg.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>{msg.text}</p>}
 

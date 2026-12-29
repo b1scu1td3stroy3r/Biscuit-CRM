@@ -63,7 +63,7 @@ export default function Automations({ sources, canSend, contacts }: { sources: s
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-xs text-slate-400 max-w-2xl">Follow-ups that happen by themselves. They run while Biscuit is open on the computer that switched them on, and catch up when you open it again. Emails go from your own mailbox. Biscuit can’t see replies, so stop someone’s follow-ups here if they write back.</p>
+        <p className="text-xs text-slate-400 max-w-2xl">Follow-ups that happen by themselves. They run while Biscuit CRM is open on the computer that switched them on, and catch up when you open it again. Emails go from your own mailbox. Biscuit CRM can’t see replies, so stop someone’s follow-ups here if they write back.</p>
         <button onClick={() => setEditing(newAutomation())} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><Plus className="w-3.5 h-3.5" /> New automation</button>
       </div>
       {error && <div role="alert" className="p-2.5 rounded-lg text-xs bg-rose-500/10 text-rose-200 border border-rose-500/30">{error}</div>}
@@ -73,7 +73,7 @@ export default function Automations({ sources, canSend, contacts }: { sources: s
       {toCheck.length > 0 && (
         <section className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-3">
           <h3 className="text-sm font-bold text-amber-200">Emails to check ({toCheck.length})</h3>
-          {!canSend && <p className="text-[11px] text-amber-200">Biscuit isn’t allowed to send email yet. Anything you approve waits until it is.</p>}
+          {!canSend && <p className="text-[11px] text-amber-200">Biscuit CRM isn’t allowed to send email yet. Anything you approve waits until it is.</p>}
           {toCheck.length > 1 && <ApproveAll runs={toCheck} contacts={contacts} act={act} />}
           {toCheck.slice(0, 20).map(r => <ReviewCard key={r.id} run={r} automation={list.find(a => a.id === r.automationId)} act={act} />)}
           {toCheck.length > 20 && <p className="text-[11px] text-amber-200">The first 20 of {toCheck.length}. More appear as you go.</p>}
@@ -352,7 +352,7 @@ function Editor({ initial, sources, groups, fields: every, onClose }: { initial:
         <label className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={a.review} onChange={e => set({ review: e.target.checked })} /><span>Let me check each email before it goes<span className="block text-[10px] text-slate-500">Untick it once you trust it, and emails go by themselves.</span></span></label>
         {marketing && <label className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={a.includeBusinessUnknown} onChange={e => set({ includeBusinessUnknown: e.target.checked })} /><span>Include business addresses with no consent recorded<span className="block text-[10px] text-slate-500">UK rules allow marketing to company addresses unless they object. Personal addresses always need consent.</span></span></label>}
         {problems.length > 0 && <p className="text-[11px] text-amber-300">Before switching on: {problems.join(' ')}</p>}
-        <p className="text-[10px] text-slate-500">If more than {SURGE} things set it off at once, Biscuit asks you first.</p>
+        <p className="text-[10px] text-slate-500">If more than {SURGE} things set it off at once, Biscuit CRM asks you first.</p>
         <div className="flex justify-end gap-2">
           <button onClick={() => save(false)} className={`${btn} bg-slate-800 text-slate-200`}>Save, leave it off</button>
           <button onClick={() => save(true)} disabled={problems.length > 0} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Play className="w-3.5 h-3.5" /> Save and switch on</button>

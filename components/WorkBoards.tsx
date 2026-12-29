@@ -451,7 +451,7 @@ function OpenRow({ f, item, d }: { f: Field; item: WorkItem; d: Data }) {
   const ref = item.values[f.id] as Ref | undefined;
   if (!ref || (f.type !== 'customer' && !isLinkType(f.type))) return null;
   const id = f.type === 'customer' ? findRef(d.contacts, ref)?.id : findRow(d.rows[f.type], ref)?.id, go = id != null ? d.openRow?.(f.type, id) : undefined;
-  return id == null ? <span className="text-xs text-slate-400">No longer in Biscuit, or not on this computer yet.</span> : go ? <button onClick={go} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button> : null;
+  return id == null ? <span className="text-xs text-slate-400">No longer in Biscuit CRM, or not on this computer yet.</span> : go ? <button onClick={go} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button> : null;
 }
 
 /** Time recorded on an item, against its estimate. */

@@ -139,7 +139,7 @@ describe('campaigns', () => {
     const list = [person(1), person(2, { noCalls: { at: '', by: 'Sam' } }), person(3, { phone: 'x' }), person(4, { marketingConsent: 'opted_out' }), person(5, { phone: '+44 7700 900121' }), person(6, { isDeleted: true }), person(7)];
     const r = whoToRing(list, { selling: true }, new Set([7]));
     expect(r.ring.map((c) => c.id)).toEqual([1]);
-    expect(r.left.map((l) => l.why)).toEqual(['Asked not to be called', 'No number Biscuit can ring', 'Said no to marketing', 'Same number as someone else on the list', 'No longer a customer', 'On a campaign that’s going on now']);
+    expect(r.left.map((l) => l.why)).toEqual(['Asked not to be called', 'No number Biscuit CRM can ring', 'Said no to marketing', 'Same number as someone else on the list', 'No longer a customer', 'On a campaign that’s going on now']);
     // Ringing about their delivery isn't selling.
     expect(callBlock(list[1], { selling: false })).toBeNull();
   });

@@ -83,7 +83,7 @@ function ConfirmBank({ name, seen, first, two, by, numbers, onDone }: { name: st
       {how === 'rang' && (
         <div className="space-y-1 pl-5">
           <label className="block text-[11px] text-slate-300">Number you rang <input value={number} onChange={(e) => setNumber(e.target.value)} className={`${field} ml-1 w-44`} /></label>
-          {numbers.length > 0 && <p className="text-[11px] text-slate-400">In Biscuit: {numbers.join(', ')}. Check it wasn’t changed recently too.</p>}
+          {numbers.length > 0 && <p className="text-[11px] text-slate-400">In Biscuit CRM: {numbers.join(', ')}. Check it wasn’t changed recently too.</p>}
           <p className="text-[11px] text-amber-200">Not a number from the email, letter or call that gave you these details. Use an old invoice, or their website typed in yourself.</p>
         </div>
       )}

@@ -91,7 +91,7 @@ export default function PhoneSystem({ me, connected, alone, onRing }: { me: Empl
   const save = () => run('save', async () => {
     const holidays = [...(await ourBankHolidays())].sort(), done = await savePlan({ ...tidy!, holidays });
     if (picked && !picked.ours) {
-      if (picked.other && !window.confirm(`${picked.number} is answered by something else at the moment. Let Biscuit answer it instead?`)) return 'Saved. Your number still goes where it did before.';
+      if (picked.other && !window.confirm(`${picked.number} is answered by something else at the moment. Let Biscuit CRM answer it instead?`)) return 'Saved. Your number still goes where it did before.';
       await answerNumber(picked.id);
       setNumbers((n) => n && n.map((x) => (x.id === picked.id ? { ...x, ours: true, other: false } : x)));
     }
@@ -103,11 +103,11 @@ export default function PhoneSystem({ me, connected, alone, onRing }: { me: Empl
     const who = saved?.teams.map((t) => `${t.name}: ${t.people.map((x) => x.name).join(', ')}`).join('. ');
     return (
       <div className={card}>
-        <h4 className="flex items-center gap-2 text-sm font-bold text-slate-100"><Phone className="h-4 w-4 text-emerald-400" /> {saved?.number ? `Biscuit answers ${saved.number}` : 'Let Biscuit answer your business’s number'}</h4>
+        <h4 className="flex items-center gap-2 text-sm font-bold text-slate-100"><Phone className="h-4 w-4 text-emerald-400" /> {saved?.number ? `Biscuit CRM answers ${saved.number}` : 'Let Biscuit CRM answer your business’s number'}</h4>
         {saved ? <p className="max-w-2xl text-xs text-slate-300">{who}. {saved.always ? 'Open all the time.' : `Open ${saved.opens} to ${saved.closes}.`} {saved.voicemail ? 'Takes messages when nobody can answer.' : ''}</p> : (
           <div className="max-w-2xl space-y-2 text-xs text-slate-300">
             <p>A welcome, a menu, the right people’s phones ringing, messages when nobody’s free, and texts in your customer inbox. People answer on the phones they already have.</p>
-            <p>The number is yours, from your own <a className="underline" href="https://www.twilio.com/en-us/voice/pricing" target="_blank" rel="noopener noreferrer">Twilio account</a>. Twilio charges you for the number, each minute and each text. Biscuit adds nothing. For a UK number it also asks for proof of who you are.</p>
+            <p>The number is yours, from your own <a className="underline" href="https://www.twilio.com/en-us/voice/pricing" target="_blank" rel="noopener noreferrer">Twilio account</a>. Twilio charges you for the number, each minute and each text. Biscuit CRM adds nothing. For a UK number it also asks for proof of who you are.</p>
           </div>
         )}
         {!connected ? <p className="text-xs text-amber-300">It needs your relay. <button onClick={onRing} className="underline">Connect it under Ring</button>, then come back.</p> : may ? <button onClick={start} className={main}>{saved ? 'Change how it’s answered' : 'Set it up'}</button> : <p className="text-xs text-slate-400">A manager can change this.</p>}
@@ -119,7 +119,7 @@ export default function PhoneSystem({ me, connected, alone, onRing }: { me: Empl
       <section className={card} aria-label="Your number">
         <h4 className="text-sm font-bold text-slate-100">1. Your number</h4>
         <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={find} disabled={!!busy} className={quiet}>{busy === 'numbers' && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Find my numbers</button>{p.number && <span className="text-xs text-slate-300">Using <b>{p.number}</b>{p.texts ? ', for calls and texts' : ', for calls'}</span>}</div>
-        {numbers?.map((n) => <label key={n.id} className="flex items-center gap-2 text-xs text-slate-200"><input type="radio" name="number" checked={p.number === n.number} onChange={() => { set({ number: n.number, texts: n.texts }); setNote(null); }} /> {n.number} <span className="text-slate-400">{n.texts ? 'Calls and texts' : 'Calls only'}{n.ours ? ' · Biscuit answers it' : n.other ? ' · Answered by something else' : ''}</span></label>)}
+        {numbers?.map((n) => <label key={n.id} className="flex items-center gap-2 text-xs text-slate-200"><input type="radio" name="number" checked={p.number === n.number} onChange={() => { set({ number: n.number, texts: n.texts }); setNote(null); }} /> {n.number} <span className="text-slate-400">{n.texts ? 'Calls and texts' : 'Calls only'}{n.ours ? ' · Biscuit CRM answers it' : n.other ? ' · Answered by something else' : ''}</span></label>)}
       </section>
 
       <section className={card} aria-label="Who answers">

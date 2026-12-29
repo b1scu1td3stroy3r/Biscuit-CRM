@@ -101,7 +101,7 @@ export async function chargeCard(invoiceId: string, today: string, calls: Calls 
   if (!found || !r) throw new Error('That invoice no longer exists.');
   if (r.consumer) {
     // They may have ended it a minute ago on their own page. If the relay can't say, nothing is charged.
-    try { await (calls.heard ?? (async () => { const { loadRelaySettings } = await import('./relayClient'); if (!loadRelaySettings()) throw new Error('Connect your relay on this computer.'); return (await import('./subscriptionStore')).syncSubs(); }))(); } catch (e: any) { throw new Error(`Biscuit couldn’t check whether they’ve ended it, so nothing was charged. ${e?.message || ''}`.trim()); }
+    try { await (calls.heard ?? (async () => { const { loadRelaySettings } = await import('./relayClient'); if (!loadRelaySettings()) throw new Error('Connect your relay on this computer.'); return (await import('./subscriptionStore')).syncSubs(); }))(); } catch (e: any) { throw new Error(`Biscuit CRM couldn’t check whether they’ve ended it, so nothing was charged. ${e?.message || ''}`.trim()); }
     r = await db.recurringInvoices.get(r.id);
   }
   const now = await db.invoices.get(invoiceId);
@@ -124,7 +124,7 @@ export async function chargeCard(invoiceId: string, today: string, calls: Calls 
   if (again) throw new Error(again);
   const a = await call({ invoice: inv.id, number: inv.number, amount: invoiceTotals(inv).balance, customer: r.card!.customer, method: r.card!.method, email: inv.customerEmail });
   if (!a.ok) {
-    const text = a.data?.error || 'Stripe had a problem. Try again in a moment: Biscuit checks what’s been charged first.';
+    const text = a.data?.error || 'Stripe had a problem. Try again in a moment: Biscuit CRM checks what’s been charged first.';
     // Not knowing isn't a decline, so it's tried again by itself; a decline waits for a person.
     if (a.data?.code === 'DECLINED' || a.data?.code === 'CARD_GONE') await setProblem(r.id, { invoiceId, at: new Date().toISOString(), text });
     throw new Error(text);
@@ -156,7 +156,7 @@ export async function removeCard(id: string, call: Ask = ask): Promise<void> {
 /** Ends a repeat and forgets the card. It ends even if Stripe can't be reached; then the message says the card is still there. */
 export async function endRepeat(id: string, today: string, call: Ask = ask): Promise<string | null> {
   await setRecurringStatus(id, 'ended', today);
-  try { await removeCard(id, call); return null; } catch (e: any) { return `It’s ended, so Biscuit won’t charge their card. The card is still saved in Stripe, though: ${e.message}`; }
+  try { await removeCard(id, call); return null; } catch (e: any) { return `It’s ended, so Biscuit CRM won’t charge their card. The card is still saved in Stripe, though: ${e.message}`; }
 }
 
 /** How late an automatic charge can be. After this, a person looks first. */

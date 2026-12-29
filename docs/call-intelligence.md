@@ -1,8 +1,8 @@
-# Biscuit Intelligence
+# Call Intelligence
 
 What was said on a call, how it went, and what to do about it. It's free, and all of it runs on your own computer.
 
-Open it from **More → Biscuit Intelligence** (Tools in the full view). Anyone with the Calls screen has it.
+Open it from **More → Call Intelligence** (Tools in the full view). Anyone with the Calls screen has it.
 
 ## Before you ring
 
@@ -22,17 +22,17 @@ Follow-up tasks are matched by their title. If you rename one, or type your own,
 
 ## Writing a call down
 
-On a live call in **Calls**, tick **Write down what's said**. You choose the scorecard and whether to keep the recording as well. As the call goes on, Biscuit shows the words and up to two things you could say next.
+On a live call in **Calls**, tick **Write down what's said**. You choose the scorecard and whether to keep the recording as well. As the call goes on, Biscuit CRM shows the words and up to two things you could say next.
 
-- **It needs a browser that can turn speech into words on the computer.** Up-to-date Chrome or Edge on a desktop may be able to; there's a one-off download. If it can't, Biscuit won't do it, because the alternative is sending the call to a company's servers.
+- **It needs a browser that can turn speech into words on the computer.** Up-to-date Chrome or Edge on a desktop may be able to; there's a one-off download. If it can't, Biscuit CRM won't do it, because the alternative is sending the call to a company's servers.
 - **Your microphone is you, and the computer's sound is them.** That's how it knows who said what, so the call has to be on this computer (a softphone or Teams) and shared when the browser asks. On a desk phone only your side is heard.
-- **Wear headphones.** Without them the microphone hears the other person too. Biscuit drops what it can spot as an echo.
-- Tell the other person, every time. Biscuit asks you to confirm that you have.
+- **Wear headphones.** Without them the microphone hears the other person too. Biscuit CRM drops what it can spot as an echo.
+- Tell the other person, every time. Biscuit CRM asks you to confirm that you have.
 
 You can also **Add a call**:
 
 - **A transcript** from Teams, Zoom or a phone system: `.vtt`, `.srt`, or text with a name before each line. This works in any browser.
-- **A recording.** The browser listens to it, so it takes as long as the call did. Biscuit's own recordings have you on the left and them on the right. If a recording has both people mixed together, you say who's who.
+- **A recording.** The browser listens to it, so it takes as long as the call did. Biscuit CRM's own recordings have you on the left and them on the right. If a recording has both people mixed together, you say who's who.
 
 ## What you get
 
@@ -50,7 +50,7 @@ Marks come from listening for phrases, so something done well in other words sho
 
 ### Updating their record
 
-Open a call within 14 days and Biscuit suggests what to change on that customer's record. Press **Save** or **No** beside each one. Nothing changes by itself, and once you've answered, it isn't suggested again.
+Open a call within 14 days and Biscuit CRM suggests what to change on that customer's record. Press **Save** or **No** beside each one. Nothing changes by itself, and once you've answered, it isn't suggested again.
 
 | It suggests | When |
 | --- | --- |
@@ -74,7 +74,7 @@ Open leads where something worrying came up the last time you spoke. The lead sc
 
 ### Best calls
 
-Save part of a good call for the team to learn from. Biscuit takes out the names (including everyone a transcript names), numbers and addresses it knows about; you check the rest before saving. Team leaders can turn a few into a training module.
+Save part of a good call for the team to learn from. Biscuit CRM takes out the names (including everyone a transcript names), numbers and addresses it knows about; you check the rest before saving. Team leaders can turn a few into a training module.
 
 ### Team
 
@@ -90,7 +90,7 @@ What's said on a call stays on the computer it was made on. For each call, the p
 | The score and marks | Results only, none of the words |
 | Everything | The words too |
 
-Biscuit only shows a shared call to the person and whoever manages them, but **anyone who can open the shared space can open the files in it**. Stopping sharing takes it off your colleagues' Biscuit, but **the files already written to the space keep what was said**, because team sync adds files and never changes old ones. Only share everything if you're happy for it to stay there. To clear it, start a new shared space and delete the old folder. Best calls and scorecards are always shared.
+Biscuit CRM only shows a shared call to the person and whoever manages them, but **anyone who can open the shared space can open the files in it**. Stopping sharing takes it off your colleagues' Biscuit CRM, but **the files already written to the space keep what was said**, because team sync adds files and never changes old ones. Only share everything if you're happy for it to stay there. To clear it, start a new shared space and delete the old folder. Best calls and scorecards are always shared.
 
 The call log says which kinds of thing came up (such as "worried about price"), never what was said. Call logs are shared with the team.
 
@@ -98,7 +98,7 @@ People can't change their own marks, unless they work alone or run the business.
 
 ## How long it's kept
 
-Words are deleted 90 days after they're saved, or whatever a manager sets. Scores go after a year. It's checked whenever Biscuit is open. Three things aren't deleted: recordings in Google Drive or OneDrive, copies in older backups, so [encrypt your backups](encrypted-backups.md), and the files in the shared space for any call you shared in full.
+Words are deleted 90 days after they're saved, or whatever a manager sets. Scores go after a year. It's checked whenever Biscuit CRM is open. Three things aren't deleted: recordings in Google Drive or OneDrive, copies in older backups, so [encrypt your backups](encrypted-backups.md), and the files in the shared space for any call you shared in full.
 
 ## Before you use it with staff and customers
 

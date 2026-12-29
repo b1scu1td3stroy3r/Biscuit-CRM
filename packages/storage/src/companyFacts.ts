@@ -109,6 +109,6 @@ export async function lookUpCompany(number: string, fetchImpl: typeof fetch = fe
   const n = companyNumber(number);
   if (!n) throw new Error('That isn’t a company number. They have 8 characters, such as 01234567 or SC123456.');
   const f = (await ask(`number=${n}`, fetchImpl))?.company;
-  if (!f?.number || !f?.name || !f?.status) throw new Error('Companies House sent something Biscuit couldn’t read. Try again shortly.');
+  if (!f?.number || !f?.name || !f?.status) throw new Error('Companies House sent something Biscuit CRM couldn’t read. Try again shortly.');
   return f;
 }

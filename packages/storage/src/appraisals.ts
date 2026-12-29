@@ -211,7 +211,7 @@ export async function handOver(me: EmployeeProfile, employeeId: number, code: st
 
 export interface Handed { name: string; email?: string; appraisals: Omit<Appraisal, 'employeeId'>[] }
 export async function readHandover(file: string, code: string): Promise<Handed> {
-  const f = await openFile(FILE, file, code, { notOurs: 'That isn’t a file of appraisals from Biscuit.', wrongKind: 'That isn’t a file of appraisals from Biscuit.' });
+  const f = await openFile(FILE, file, code, { notOurs: 'That isn’t a file of appraisals from Biscuit CRM.', wrongKind: 'That isn’t a file of appraisals from Biscuit CRM.' });
   const seen = new Set<string>();
   const appraisals = (Array.isArray(f?.appraisals) ? f.appraisals : []).slice(0, 200).flatMap((a: any): Handed['appraisals'] => {
     const from = day(a?.from), to = day(a?.to);

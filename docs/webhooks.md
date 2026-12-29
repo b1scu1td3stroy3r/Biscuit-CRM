@@ -1,6 +1,6 @@
 # Webhooks: telling other apps
 
-When something happens in Biscuit, send a message to Zapier, Make, or your own code. For example: add each paid invoice to a spreadsheet, or post to a chat when a quote is accepted.
+When something happens in Biscuit CRM, send a message to Zapier, Make, or your own code. For example: add each paid invoice to a spreadsheet, or post to a chat when a quote is accepted.
 
 Marketing → Automations → **Tell other apps**. The MD or IT can set them up.
 
@@ -8,11 +8,11 @@ Marketing → Automations → **Tell other apps**. The MD or IT can set them up.
 
 1. Connect your [webhook relay](../workers/webhook-relay/README.md). If you set it up before webhooks were added, deploy it again.
 2. In the other app, make a webhook trigger and copy its address. In Zapier it's **Webhooks by Zapier → Catch Hook**; in Make, **Webhooks → Custom webhook**.
-3. In Biscuit, choose **New webhook**, paste the address and tick what to send. You see an example of each message.
+3. In Biscuit CRM, choose **New webhook**, paste the address and tick what to send. You see an example of each message.
 4. **Send a test**. It has `"test": true` and made-up details.
 5. **Switch on**. Only what happens from then on is sent.
 
-It runs on the computer that switched it on, while Biscuit is open there, and catches up when it's opened again. If more than 25 things happen at once, such as after an import, nothing goes until you say so.
+It runs on the computer that switched it on, while Biscuit CRM is open there, and catches up when it's opened again. If more than 25 things happen at once, such as after an import, nothing goes until you say so.
 
 ## What's in a message
 
@@ -59,11 +59,11 @@ function fromBiscuit(rawBody, header, secret) {
 
 Check it against the raw body, before parsing. Answer with any 2xx within 10 seconds. **The same message can arrive twice**, so remember each `id` and ignore repeats. They can also arrive out of order.
 
-If there's no answer, or it's 408, 425, 429 or 5xx, Biscuit tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours. Any other answer stops that message until someone presses **Try again**. `410` switches the webhook off.
+If there's no answer, or it's 408, 425, 429 or 5xx, Biscuit CRM tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours. Any other answer stops that message until someone presses **Try again**. `410` switches the webhook off.
 
 ## Why through the relay?
 
-Biscuit's pages aren't allowed to send to other sites, so that a script that got into a page couldn't take data out. The relay runs on the business's own Cloudflare account. It passes each message on and stores nothing.
+Biscuit CRM's pages aren't allowed to send to other sites, so that a script that got into a page couldn't take data out. The relay runs on the business's own Cloudflare account. It passes each message on and stores nothing.
 
 The address and signing secret are kept on that one computer. They aren't in backups or shared through team sync.
 
@@ -71,4 +71,4 @@ The code is in `packages/storage/src`: `webhooks.ts`, `webhookSender.ts` and `ou
 
 ## The other way round
 
-To look things up in Biscuit, or add customers, notes and tasks, use the [API](api.md).
+To look things up in Biscuit CRM, or add customers, notes and tasks, use the [API](api.md).

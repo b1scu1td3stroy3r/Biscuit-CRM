@@ -93,7 +93,7 @@ export function LeadSharingForm({ value, onChange }: { value?: LeadSharing; onCh
         {s.reply && <label className="flex flex-wrap items-center gap-2 pl-5">Within <input type="number" min={0.25} step={0.25} className={`${box} w-20`} value={s.reply.hours || ''} onChange={(e) => set({ reply: { ...s.reply!, hours: Number(e.target.value) } })} /> working hours. Uses the hours in your ticket targets, or Monday to Friday, 9 to 5.</label>}
         <label className="flex items-start gap-1.5"><input type="checkbox" className="mt-0.5" checked={!!s.cover} onChange={(e) => set({ cover: e.target.checked ? { device, by } : undefined })} /> <span>If whoever has a new lead is off, and nobody has replied, give it to somebody else</span></label>
         {s.cover && s.reply && <label className="flex items-center gap-1.5 pl-5"><input type="checkbox" checked={!!s.cover.late} onChange={(e) => set({ cover: { ...s.cover!, late: e.target.checked ? true : undefined } })} /> Do the same if they’re in but haven’t replied in time</label>}
-        {s.cover && device && <p className="pl-5 text-[11px] text-slate-400">{here ? 'This computer does it, while Biscuit is open here.' : `Done by the computer ${s.cover.by || 'someone'} chose, while Biscuit is open there.`} {!here && <button type="button" onClick={() => set({ cover: { ...s.cover!, device, by } })} className="font-semibold text-amber-300 hover:underline">Use this computer instead</button>}</p>}
+        {s.cover && device && <p className="pl-5 text-[11px] text-slate-400">{here ? 'This computer does it, while Biscuit CRM is open here.' : `Done by the computer ${s.cover.by || 'someone'} chose, while Biscuit CRM is open there.`} {!here && <button type="button" onClick={() => set({ cover: { ...s.cover!, device, by } })} className="font-semibold text-amber-300 hover:underline">Use this computer instead</button>}</p>}
       </div>
     </section>
   );
@@ -135,7 +135,7 @@ export function NewLeads({ me, contacts, onOpen }: { me: EmployeeProfile; /** Th
         <caption className="pb-1 text-left text-[11px] text-slate-400">First replies to leads from the last 30 days</caption>
         <thead className="text-slate-400"><tr><th scope="col" className="py-1 text-left font-normal">Who has them now</th><th scope="col" className="text-right font-normal">In time</th><th scope="col" className="text-right font-normal">Usual wait</th></tr></thead>
         <tbody>{people.map((p) => <tr key={p.name} className="border-t border-slate-800"><th scope="row" className="py-1 text-left font-normal">{p.name}</th><td className="text-right tabular-nums">{p.met} of {p.of}</td><td className="text-right tabular-nums">{p.middle === null ? 'No replies yet' : long(p.middle)}</td></tr>)}</tbody></table></div>}
-      <p className="text-[11px] text-slate-500">A call, an email from Biscuit, an answer in the Customer inbox or a quote counts as a reply. Emails sent from outside Biscuit aren’t seen, so note them or mark the enquiry dealt with.</p>
+      <p className="text-[11px] text-slate-500">A call, an email from Biscuit CRM, an answer in the Customer inbox or a quote counts as a reply. Emails sent from outside Biscuit CRM aren’t seen, so note them or mark the enquiry dealt with.</p>
     </section>
   );
 }

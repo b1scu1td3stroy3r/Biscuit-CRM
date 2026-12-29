@@ -122,7 +122,7 @@ export const here = (): Country => countryInfo(country());
 
 /** Only for the screen that sets a company up, team sync, and tests. Null goes back to not having said. */
 export function setCountry(c: Where | null) {
-  if (c !== null && !isCountry(c)) throw new Error('Biscuit doesn’t know that country.');
+  if (c !== null && !isCountry(c)) throw new Error('Biscuit CRM doesn’t know that country.');
   chosen = c;
   try { if (c) globalThis.localStorage?.setItem(COUNTRY_KEY, c); else globalThis.localStorage?.removeItem(COUNTRY_KEY); } catch { /* storage blocked: it's worked out from the currency next time */ }
 }
@@ -131,7 +131,7 @@ export const zone = (): string => clock ?? (country() === 'XX' ? LONDON : ZONES[
 export const chosenZone = (): string | null => clock;
 /** Like setCountry. */
 export function setZone(z: string | null) {
-  if (z !== null && !isZone(z)) throw new Error('Biscuit doesn’t know that time zone.');
+  if (z !== null && !isZone(z)) throw new Error('Biscuit CRM doesn’t know that time zone.');
   clock = z;
   try { if (z) globalThis.localStorage?.setItem(ZONE_KEY, z); else globalThis.localStorage?.removeItem(ZONE_KEY); } catch { /* storage blocked */ }
 }

@@ -9,9 +9,9 @@ Employee Hub → **Hiring, starters & compliance** (HR, managers, directors and 
 - Each step has an owner (HR, Manager, IT, Finance, Employee) and a due date counted from the start or leaving date. Steps due within 7 days, and overdue steps, appear under **Needs attention**.
 - Leaver checklists show the holiday to pay in their final pay, worked out from the leave records: entitlement earned over the part of the leave year they worked (from their start date if they joined during it), minus days taken.
 
-Default steps follow UK basics: right to work checked before day one (copies kept for the job plus two years), written statement of terms on or before day one, payroll and pension auto-enrolment, final pay with holiday owed and a P45. Biscuit records that these were done; it is not legal advice.
+Default steps follow UK basics: right to work checked before day one (copies kept for the job plus two years), written statement of terms on or before day one, payroll and pension auto-enrolment, final pay with holiday owed and a P45. Biscuit CRM records that these were done; it is not legal advice.
 
-Biscuit can't suspend Google or Microsoft accounts for you. The leaver step says where to do it (Google Admin or Microsoft 365 admin) and reminds you to remove them from the shared Biscuit folder or site.
+Biscuit CRM can't suspend Google or Microsoft accounts for you. The leaver step says where to do it (Google Admin or Microsoft 365 admin) and reminds you to remove them from the shared Biscuit folder or site.
 
 ## Compliance and training
 

@@ -105,9 +105,9 @@ describe('moving the books', () => {
     // Somebody still on the version before this one.
     const old = new SyncEngine(new MemoryLogStore(shared.cloud, 'new'), newSyncState('old-laptop')); old.put('co', 'contact', 'x', { name: 'X' }); old.put('co', 'deviceCan', 'can-old-laptop', { locks: 2 }); await old.push();
     await jo.ok(); jo.enter();
-    expect(await jo.team.beforeMoving()).toEqual([expect.stringMatching(/open Biscuit again.*new/)]);
+    expect(await jo.team.beforeMoving()).toEqual([expect.stringMatching(/open Biscuit CRM again.*new/)]);
     await jo.team.makeMoneyFolder('Books');
-    await expect(jo.team.moveBooks('Jo')).rejects.toThrow(/open Biscuit again/);
+    await expect(jo.team.moveBooks('Jo')).rejects.toThrow(/open Biscuit CRM again/);
     expect(live(await newcomer('co'), 'transaction')).toHaveLength(2); // nothing's changed
     expect(await sam.billsHere()).toHaveLength(2);
   });

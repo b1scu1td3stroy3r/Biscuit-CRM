@@ -105,7 +105,7 @@ function Take({ me, onClose }: { me: EmployeeProfile; onClose: () => void }) {
     setMsg(null);
     try {
       if (!file) throw new Error('Choose the file first.');
-      if (file.size > MAX_HANDOVER) throw new Error('That file is too big to be one of Biscuit’s.');
+      if (file.size > MAX_HANDOVER) throw new Error('That file is too big to be one of Biscuit CRM’s.');
       const h = await readHandover(await file.text(), code), team = appraisalPeople(me, await db.employees.toArray());
       setPeople(team); setGot(h); setWho(String(matchPerson(h, team)?.id ?? ''));
     } catch (e) { setMsg({ ok: false, text: why(e) }); }

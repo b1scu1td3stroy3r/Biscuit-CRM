@@ -79,7 +79,7 @@ export interface TillSale {
 export type CashKind = 'to_bank' | 'from_bank' | 'spent';
 export const CASH_KINDS: Record<CashKind, string> = { from_bank: 'Change brought from the bank', to_bank: 'Taken out for the bank', spent: 'Spent on something for the business' };
 export type FloatFrom = 'bank' | 'own' | 'before';
-export const FLOAT_FROM: Record<FloatFrom, string> = { bank: 'The business’s bank account', own: 'The owner’s own money', before: 'It was already there before we used Biscuit' };
+export const FLOAT_FROM: Record<FloatFrom, string> = { bank: 'The business’s bank account', own: 'The owner’s own money', before: 'It was already there before we used Biscuit CRM' };
 export interface TillShift {
   id: string;
   till: string;
@@ -303,7 +303,7 @@ export function closeProblem(c: { counted: number; banked: number; expected: num
 /** Something to say about the stock, without stopping the sale: it's in the customer's hand. */
 export function stockNote(i: Pick<InventoryItem, 'name' | 'onHand' | 'reserved'>, quantity: number): string | null {
   const on = Number(i.onHand) || 0;
-  if (quantity > on) return `Biscuit thinks there ${on === 1 ? 'is' : 'are'} ${Math.max(0, on)} ${i.name} in stock. Count ${on === 1 ? 'it' : 'them'} when you can.`;
+  if (quantity > on) return `Biscuit CRM thinks there ${on === 1 ? 'is' : 'are'} ${Math.max(0, on)} ${i.name} in stock. Count ${on === 1 ? 'it' : 'them'} when you can.`;
   if (quantity > available(i)) return `${i.reserved} of the ${i.name} in stock ${Number(i.reserved) === 1 ? 'is' : 'are'} kept for customers’ orders.`;
   return null;
 }

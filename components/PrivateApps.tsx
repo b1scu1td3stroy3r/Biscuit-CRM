@@ -59,7 +59,7 @@ export function ClashNote({ id, item, board }: { id: string; item?: WorkItem; bo
   return (
     <section aria-label="Changed by two people" className={amber}>
       <p><b>{c.who === 'You' ? 'You' : c.who} changed this at the same time as someone else.</b> The later one is showing. The other says:</p>
-      <ul className="list-disc space-y-0.5 pl-4 text-amber-100">{lines.length ? lines.map((l) => <li key={l} className="break-words">{l}</li>) : <li>Something this version of Biscuit doesn’t show</li>}</ul>
+      <ul className="list-disc space-y-0.5 pl-4 text-amber-100">{lines.length ? lines.map((l) => <li key={l} className="break-words">{l}</li>) : <li>Something this version of Biscuit CRM doesn’t show</li>}</ul>
       <div className="flex flex-wrap gap-2"><button type="button" onClick={() => use('this')} className={`${btn} bg-slate-800 text-slate-200`}>Keep what’s showing</button><button type="button" onClick={() => use('other')} className={`${btn} bg-slate-800 text-slate-200`}>Use the other one</button></div>
       {error && <p role="alert" className="text-rose-300">{error}</p>}
     </section>

@@ -4,14 +4,14 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 
 ## Campaigns
 
-- Write a subject and message with merge fields (`{{firstName|there}}`, `{{company}}` and more). Biscuit adds a footer with the business name, address and an unsubscribe option.
+- Write a subject and message with merge fields (`{{firstName|there}}`, `{{company}}` and more). Biscuit CRM adds a footer with the business name, address and an unsubscribe option.
 - Choose who gets it by pipeline stage and lead source. The audience count shows who is left out and why.
-- **Send me a test**, then **Send**. Biscuit sends one email at a time and saves progress after each, so you can pause, close the tab and carry on later. Nobody gets a second copy.
+- **Send me a test**, then **Send**. Biscuit CRM sends one email at a time and saves progress after each, so you can pause, close the tab and carry on later. Nobody gets a second copy.
 - Sending stops before your mailbox's daily limit: about 400 a day for personal Gmail, 1,500 for Google Workspace and 5,000 for Microsoft 365. It also pauses if the provider asks it to slow down.
 
 ## Customer groups
 
-**Groups** saves the kind of customer you want to reach. Biscuit works out who's in a group each time you look, so it's never out of date.
+**Groups** saves the kind of customer you want to reach. Biscuit CRM works out who's in a group each time you look, so it's never out of date.
 
 - **Rules:** when they last bought, how much they've paid, how often and what they've bought, what they owe, a quote to answer, stage, lead source, lead score, when they were added, where they are, and what they said in their last survey. Use up to 10, and choose whether people need to match every one or any one.
 - **Using one:** see who's in it, start a campaign to them, download the list, or pick it in the Customers list in the simple view.
@@ -29,7 +29,7 @@ Under UK data protection law people can object to being picked out for marketing
 **Website forms** makes an enquiry form for your website. Each one is also a page of its own, with a heading, an introduction and reasons to get in touch, so you can link to it from an advert or a social media profile.
 
 - **Where it runs:** on your own webhook relay, a small program on your own free Cloudflare account ([set-up](../workers/webhook-relay/README.md#deploy)). You can design a form and see it before setting that up.
-- **Where answers go:** they wait on your relay, encrypted, until Biscuit is next open on a computer connected to it. It checks every minute. Anything not collected within 7 days is deleted.
+- **Where answers go:** they wait on your relay, encrypted, until Biscuit CRM is next open on a computer connected to it. It checks every minute. Anything not collected within 7 days is deleted.
 - **What an enquiry does:** someone new becomes a lead, with the lead source you chose, so campaign results and automations pick them up. If the email, or the name and phone number, match a customer you have, nothing about them changes: the enquiry is shown against them, because anyone can type someone else's details.
 - **Marketing:** add your own wording for a tick box, which starts unticked. A new person who ticks it is recorded as opted in, with that wording and the date. Someone who has unsubscribed stays unsubscribed.
 - **Spam:** a hidden box catches simple bots, the page has to be opened before it can be sent, each address can send 5 in 10 minutes and each form takes 200 a day. Marking an enquiry as spam also removes the lead it made, if nobody has done anything with them.
@@ -44,7 +44,7 @@ Tick **Try two versions** on a website form to find out which brings in more enq
 - **Who sees what:** about half the visitors get each. There are no cookies and nothing is kept about who saw which, so someone who comes back may see the other one, and counts as another opening.
 - **On your website:** only the questions and the button show there, so only those are tried. The rest is tried on the form's own page.
 - **How it's going:** each form shows the openings, enquiries and rate for both. Someone who writes twice counts once, and spam doesn't count.
-- **When it's sure:** Biscuit waits for 100 openings of each and 20 enquiries, then only names a winner when the gap is much bigger than chance usually makes. You can look as often as you like. In simulations, two identical pages were given a winner about 3 times in 100.
+- **When it's sure:** Biscuit CRM waits for 100 openings of each and 20 enquiries, then only names a winner when the gap is much bigger than chance usually makes. You can look as often as you like. In simulations, two identical pages were given a winner about 3 times in 100.
 - **If it's quiet:** a small gap needs thousands of openings to settle, which a small business may never get. Try a big change, such as leaving out questions, rather than a different word.
 - **Ending it:** **Keep version A** or **Keep version B** shows that one to everyone. How it went stays under **Finished tests**.
 - **Changing either version** starts the count again, so results never mix two different pages. A test can run for up to 190 days.
@@ -57,8 +57,8 @@ Tick **Let people book a meeting** on a website form, choose your hours and publ
 
 - **What they see:** the days and times still free, on [your business's clock](countries.md#time-zones). They choose one and leave their name and email. Then they get a page with the details, a file for their own calendar, and a button to cancel.
 - **What you get:** an enquiry with the time on it, and someone new becomes a lead. If they cancel, it comes back as new so you notice. To cancel it yourself, use **change or cancel** on the enquiry.
-- **Your calendar:** if you're signed in with Google or Microsoft, Biscuit can leave out times you're busy and add bookings for you. Only the times go to your relay, never what you're doing. It keeps up while Biscuit is open on the computer you set it up on: every 10 minutes for busy times, every minute for new bookings. Something you've just added to your calendar can still be booked over until then. After 7 days without an update the page stops offering times.
-- **Invitations:** you can have your calendar invite them too. It goes to whatever email they typed, so it's off unless you choose it. Without it, Biscuit doesn't email them.
+- **Your calendar:** if you're signed in with Google or Microsoft, Biscuit CRM can leave out times you're busy and add bookings for you. Only the times go to your relay, never what you're doing. It keeps up while Biscuit CRM is open on the computer you set it up on: every 10 minutes for busy times, every minute for new bookings. Something you've just added to your calendar can still be booked over until then. After 7 days without an update the page stops offering times.
+- **Invitations:** you can have your calendar invite them too. It goes to whatever email they typed, so it's off unless you choose it. Without it, Biscuit CRM doesn't email them.
 - **Days you're closed:** bank holidays for your part of the UK are left out, and you can add other days. Publish again each year to pick up new bank holidays.
 - **Limits:** each time goes once. 3 bookings a day from one email address, plus the forms' own limits.
 
@@ -68,12 +68,12 @@ One page is one person's time. For two people, make two forms.
 
 Tick **Live chat too** on a website form, publish it, then **Copy the chat button code** and paste that line into your website, just before `</body>`. It works on most sites. One with a strict Content-Security-Policy needs your relay's address allowed for scripts and frames.
 
-- **Being here:** Biscuit has no server, so somebody has to have it open. Press **Chat: off** at the bottom left, then **I'm away** to change it to **I'm here**. Until then, the button on your website says **Send us a message** and opens your form.
-- **Answering:** a chime sounds and the chat opens on whichever screen you're on. If you allow notifications, you'll see one when Biscuit is behind another window. Visitors see the name you choose. Several people can be here at once, and all of them see every chat.
-- **If nobody answers:** after 90 seconds the visitor is told you can reply by email instead. After 3 minutes Biscuit switches you to away.
+- **Being here:** Biscuit CRM has no server, so somebody has to have it open. Press **Chat: off** at the bottom left, then **I'm away** to change it to **I'm here**. Until then, the button on your website says **Send us a message** and opens your form.
+- **Answering:** a chime sounds and the chat opens on whichever screen you're on. If you allow notifications, you'll see one when Biscuit CRM is behind another window. Visitors see the name you choose. Several people can be here at once, and all of them see every chat.
+- **If nobody answers:** after 90 seconds the visitor is told you can reply by email instead. After 3 minutes Biscuit CRM switches you to away.
 - **Dropped connections:** visitors can move around your website or lose signal without losing the chat. So can you.
 - **When it ends:** it joins your enquiries with everything that was said, and someone new becomes a lead. A chat ends when either of you ends it, about 5 minutes after the visitor leaves, or after half an hour of silence.
-- **Who they are:** anyone can type any name and email. If they match a customer you have, Biscuit says so, but check before you share anything private.
+- **Who they are:** anyone can type any name and email. If they match a customer you have, Biscuit CRM says so, but check before you share anything private.
 - **Limits:** 30 chats at once, 200 messages in each, 1,000 characters a message, and 20 messages a minute from a visitor. Chats and forms share the limits on how many can be sent.
 
 There are no files, typing signals or automatic replies.
@@ -87,14 +87,14 @@ There are no files, typing signals or automatic replies.
 - **Splits** send people two ways, depending on a check or on what they do: accept a quote or turn it down, pay an invoice, buy, or get in touch. Tick **Wait for it, up to** and they go the **yes** way as soon as it happens, or the **no** way when the time is up. Both then carry on with the steps below, unless they reach a **Finish**. You can put splits inside splits, up to 3 deep.
 - **What a split goes by:** if a quote or an overdue invoice set it off, it asks about that one. Otherwise it's anything since they started. If the quote was deleted or replaced by a newer version, it stops instead of taking that for a no. It can't see whether someone opened an email, clicked a link or replied.
 - **Start for…** takes a group or one customer. It shows who'll start and who's left out: anyone part-way through it, anyone who started it in the last 30 days and, unless you say otherwise, anyone part-way through another follow-up. People who can't be emailed only get the other steps.
-- **Groups:** people already in a group when you switch it on aren't started, only those who come in later. If you change the group's rules, Biscuit asks before starting anyone that brings in.
-- **Stopping early:** tick **they buy** (they accept a quote, or you issue an invoice) or **they get in touch** (a website form, booking or chat, a ticket, or a call you've logged where you spoke). It's checked every minute while Biscuit is open, and again before each email. A sale that set the automation off doesn't count.
-- **Where it runs:** on the computer that switched it on, while Biscuit is open there and you're signed in. Closed for the weekend? It catches up when you next open it. Automations aren't shared through team sync, so two computers can't both email the same person unless you set the same one up on both.
+- **Groups:** people already in a group when you switch it on aren't started, only those who come in later. If you change the group's rules, Biscuit CRM asks before starting anyone that brings in.
+- **Stopping early:** tick **they buy** (they accept a quote, or you issue an invoice) or **they get in touch** (a website form, booking or chat, a ticket, or a call you've logged where you spoke). It's checked every minute while Biscuit CRM is open, and again before each email. A sale that set the automation off doesn't count.
+- **Where it runs:** on the computer that switched it on, while Biscuit CRM is open there and you're signed in. Closed for the weekend? It catches up when you next open it. Automations aren't shared through team sync, so two computers can't both email the same person unless you set the same one up on both.
 - **Checking emails:** each email waits for you to press Send, until you untick **Let me check each email before it goes**. When several people are waiting for the same one, **Send all** approves the lot, so read one or two first.
 - **Consent:** marketing emails follow the rules below, checked again right before sending, and carry an unsubscribe line. Tick **not marketing** only for emails about something the person bought or asked for.
 - **A flood:** if more than 25 things set it off at once, nobody is contacted until you decide.
-- **Never twice:** if Biscuit closes while an email is going, it stops and asks you to check your Sent folder. Restoring a backup switches every automation off, because the backup doesn't know what's been sent since.
-- **Replies:** Biscuit can't read your mailbox, so it doesn't know if someone writes back. Stop their follow-ups by hand.
+- **Never twice:** if Biscuit CRM closes while an email is going, it stops and asks you to check your Sent folder. Restoring a backup switches every automation off, because the backup doesn't know what's been sent since.
+- **Replies:** Biscuit CRM can't read your mailbox, so it doesn't know if someone writes back. Stop their follow-ups by hand.
 
 ## Lead scores
 
@@ -107,7 +107,7 @@ Everyone in Prospect, Lead, Callback or Winback is hot, warm or cold. Open the c
 
 It stops if they change their mind, turn down a quote or 30 days pass without an order.
 
-**Warm or cold** comes from points. Everyone starts at 25, 35 is warm, and points stop at 90. These are Biscuit's points. A director can change them, and add rules about your own fields: see [scoring leads your way](your-own-fields.md#scoring-leads-your-way).
+**Warm or cold** comes from points. Everyone starts at 25, 35 is warm, and points stop at 90. These are Biscuit CRM's points. A director can change them, and add rules about your own fields: see [scoring leads your way](your-own-fields.md#scoring-leads-your-way).
 
 | What | Points |
 | :--- | ---: |
@@ -126,7 +126,7 @@ It stops if they change their mind, turn down a quote or 30 days pass without an
 | Turned down your latest quote | -20 |
 | No email or phone number | -20 |
 
-It's a set of rules, not a prediction, and it only knows what's in Biscuit: it can't see emails you've had from them, or whether they opened yours. Scores are worked out as you look and never saved or shared.
+It's a set of rules, not a prediction, and it only knows what's in Biscuit CRM: it can't see emails you've had from them, or whether they opened yours. Scores are worked out as you look and never saved or shared.
 
 ## Surveys
 
@@ -146,7 +146,7 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit: it c
 
 ## Unsubscribing
 
-- **With the webhook relay deployed** (see workers/webhook-relay), each email carries a one-click unsubscribe link, including the header mail apps use for their own unsubscribe button. A plain link click shows a confirm button, because email scanners open links by themselves. The unsubscribe comes back to Biscuit through the relay, and Biscuit checks its signature before suppressing the address.
+- **With the webhook relay deployed** (see workers/webhook-relay), each email carries a one-click unsubscribe link, including the header mail apps use for their own unsubscribe button. A plain link click shows a confirm button, because email scanners open links by themselves. The unsubscribe comes back to Biscuit CRM through the relay, and Biscuit CRM checks its signature before suppressing the address.
 - **Without the relay**, emails ask people to reply "unsubscribe". Record those replies under Audience.
 
 ## Results
@@ -156,7 +156,7 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit: it c
 - **Where they came from:** press **Link for an advert or post** on a website form, give it a name such as `van-sign`, and use that link. In campaign emails, links to your own form and booking pages say which campaign they're from by themselves, and an enquiry through one becomes a lead for that campaign. They never say who the email went to. A link from another website shows as that website, if the visitor's browser says so. Many don't.
 - **Openings, not people:** your relay adds one to a daily total each time a form or booking page is opened. There are no cookies, IDs or addresses, so someone who comes back counts twice. A form inside your website counts each time that page is opened. The chat button isn't counted, though its enquiries are. Totals are kept for 190 days, up to 5,000 openings a form a day.
 - **Percentages** appear after 30 openings.
-- **Only your form and booking pages:** Biscuit doesn't count the rest of your website, and doesn't track who opens an email.
+- **Only your form and booking pages:** Biscuit CRM doesn't count the rest of your website, and doesn't track who opens an email.
 - **By campaign** traces each one from emailed, to leads, to customers, to invoiced and paid, with the return per £1 when you enter what it cost. Credit notes don't count as paid.
 - Invoices made from a deal carry its lead source, so revenue is attributed even when the customer pays later.
 
@@ -170,7 +170,7 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit: it c
 | Likely | Agreed, plus people who've said they'll order at 95%, plus open quotes at the rate your own quotes are accepted |
 | At most | All of it, if every open quote is accepted |
 
-- **Your own rate, or none.** The rate comes from quotes sent in the last year. One that ran out without an answer counts as a no. Until ten have been answered there's no likely figure for a month with open quotes in it, because a guess would look as sure as a real one. Biscuit also shows how far out the rate could be.
+- **Your own rate, or none.** The rate comes from quotes sent in the last year. One that ran out without an answer counts as a no. Until ten have been answered there's no likely figure for a month with open quotes in it, because a guess would look as sure as a real one. Biscuit CRM also shows how far out the rate could be.
 - **When.** Open quotes go in the month they'd usually be accepted, going by how long past customers took, or the month they run out until ten have been accepted. Everything else goes by its own date, and anything overdue is in this month.
 - **Once each.** A sale is counted from its quote, job, order or draft, whichever it has got to, and moves to **Already invoiced** when it's issued.
 - **Not counted.** Leads with a value but no quote, orders paid for up front, and visits after the next one on a repeating job.

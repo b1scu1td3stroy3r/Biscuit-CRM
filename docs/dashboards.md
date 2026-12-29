@@ -4,7 +4,7 @@
 
 ## What needs your attention
 
-At the top of the screen, Biscuit lists what's gone wrong or is about to, why, and what to do about it. The most pressing comes first.
+At the top of the screen, Biscuit CRM lists what's gone wrong or is about to, why, and what to do about it. The most pressing comes first.
 
 | | What it looks for |
 |---|---|
@@ -17,7 +17,7 @@ At the top of the screen, Biscuit lists what's gone wrong or is about to, why, a
 | Stock | Run out, or running low |
 | Team | Someone with more work than hours in the next three weeks |
 
-These are fixed rules, not AI. Biscuit doesn't change or send anything, and nothing leaves your computer. It only knows what's recorded, so it can miss things. **Not this week** hides a line for 7 days on this computer. **Copy as text** gives you the list to paste into an email. People who can't open Finance don't see the bank, invoices or what quotes are worth.
+These are fixed rules, not AI. Biscuit CRM doesn't change or send anything, and nothing leaves your computer. It only knows what's recorded, so it can miss things. **Not this week** hides a line for 7 days on this computer. **Copy as text** gives you the list to paste into an email. People who can't open Finance don't see the bank, invoices or what quotes are worth.
 
 ## Tiles
 

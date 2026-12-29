@@ -70,7 +70,7 @@ export default function CustomerInbox({ me, profile, contacts, onOpenContact, on
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-xs text-slate-400">Everything customers are waiting on, longest wait first. Replies go from your own mailbox.{w.mailFrom ? ' Emails from customers come in from your Outlook every couple of minutes.' : ' Biscuit can’t see what comes back to it, so add their answer here when it does.'}</p>
+        <p className="max-w-2xl text-xs text-slate-400">Everything customers are waiting on, longest wait first. Replies go from your own mailbox.{w.mailFrom ? ' Emails from customers come in from your Outlook every couple of minutes.' : ' Biscuit CRM can’t see what comes back to it, so add their answer here when it does.'}</p>
         <div className="flex gap-1" role="group" aria-label="Show">{([['waiting', 'To answer'], ['mine', 'Mine'], ['answered', 'Answered']] as const).map(([id, label]) => <button key={id} aria-pressed={show === id} onClick={() => setShow(id)} className={`${btn} ${show === id ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}>{label} ({sets[id].length})</button>)}</div>
       </div>
       <MailboxCard me={me} />
@@ -182,7 +182,7 @@ function Reply({ i, me, contact, act, busy, text: about, said, past }: { said: S
     if (textId.current.text !== words) textId.current = { text: words, id: newRecordId() };
     const ref = await sendText({ id: textId.current.id, to: i.phone!, text: words });
     textId.current = { text: '', id: '' };
-    try { await recordSent(i, words, me, 'Text', ref); } catch { throw new Error('It’s been sent, but Biscuit couldn’t note it down. Don’t send it again.'); }
+    try { await recordSent(i, words, me, 'Text', ref); } catch { throw new Error('It’s been sent, but Biscuit CRM couldn’t note it down. Don’t send it again.'); }
     clear();
     return `Texted ${i.phone}.`;
   });
@@ -205,7 +205,7 @@ function Reply({ i, me, contact, act, busy, text: about, said, past }: { said: S
             {i.to && <button disabled={busy || !written || !subject.trim()} className={`${btn} bg-emerald-600 text-white`}><Send className="h-3 w-3" /> {mail?.canSend ? 'Send' : 'Open in my mail app'}</button>}
             {apps}
             {opened && <button type="button" disabled={busy} onClick={() => act(async () => { await recordSent(i, text, me, opened === 'mail' ? i.to : APP[opened]); clear(); return 'Kept here.'; })} className={`${btn} bg-slate-700 text-white`}><Check className="h-3 w-3" /> I’ve sent it</button>}
-            {i.to && mail?.provider && !mail.canSend && <button type="button" onClick={() => (mail.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail())} className={`${btn} text-slate-300 underline`}>Allow Biscuit to send email</button>}
+            {i.to && mail?.provider && !mail.canSend && <button type="button" onClick={() => (mail.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail())} className={`${btn} text-slate-300 underline`}>Allow Biscuit CRM to send email</button>}
             {i.kind !== 'email' && <button type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} className={`${btn} text-slate-300`}>Add what they wrote back</button>}
           </div>
         </form>

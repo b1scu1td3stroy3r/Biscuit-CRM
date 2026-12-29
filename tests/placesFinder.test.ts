@@ -67,7 +67,7 @@ describe('what comes back', () => {
   });
 });
 
-describe('Biscuit’s server', () => {
+describe('Biscuit CRM’s server', () => {
   it('asks the two services and nobody else, and says who it is', async () => {
     const calls: [string, any][] = [];
     vi.stubGlobal('fetch', async (u: string, o: any) => { calls.push([u, o]); return Response.json(u.includes('postcodes') ? { result: { outcode: 'WA1', latitude: 53.4, longitude: -2.6 } } : { elements: [el(1, { phone: '01925 000001' })] }); });

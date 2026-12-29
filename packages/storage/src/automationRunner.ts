@@ -209,7 +209,7 @@ async function recover(now: Date): Promise<void> {
     for (const r of await db.automationRuns.where('status').equals('working').toArray()) {
       if (!r.claimedAt || r.claimedAt > stuck) continue;
       await db.automationRuns.put(r.steps[r.at]?.kind === 'email'
-        ? ended(r, 'failed', 'Biscuit closed while sending this email. Check your Sent folder before trying again', at)
+        ? ended(r, 'failed', 'Biscuit CRM closed while sending this email. Check your Sent folder before trying again', at)
         : { ...r, status: 'waiting', claimedAt: undefined });
     }
   });
@@ -301,7 +301,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
       const moved = !!run.approvedTo && run.approvedTo !== contact.email.trim();
       if (a.review && (!run.approved || moved)) return { ...note(run, moved ? 'Their email address changed, so check this again' : 'Email ready for you to check', at), status: 'review', claimedAt: undefined, approved: undefined, approvedTo: undefined };
       const status = await mailStatus();
-      if (!status.canSend) return later('Waiting: allow Biscuit to send email first');
+      if (!status.canSend) return later('Waiting: allow Biscuit CRM to send email first');
       if (sentToday(dayHere(at)) >= dailyLimit(status.provider, status.from)) return later('Waiting: today’s sending limit for your mailbox is used up');
       const mail = await draftEmail(a, step, contact, status.from);
       if (!workspaceIsCurrent()) return { ...run, status: 'waiting', claimedAt: undefined };
@@ -309,7 +309,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
         await sendMail({ to: [contact.email.trim()], ...mail });
       } catch (e: any) {
         const why = String(e?.message || 'Failed').slice(0, 200);
-        if (/\(429\)|\(403\)|\brate\b|quota|\blimit/i.test(why)) return later('Waiting: your mailbox asked Biscuit to slow down');
+        if (/\(429\)|\(403\)|\brate\b|quota|\blimit/i.test(why)) return later('Waiting: your mailbox asked Biscuit CRM to slow down');
         return ended(run, 'failed', `Email not sent: ${why}`, at);
       }
       countSend(dayHere(at));

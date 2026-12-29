@@ -10,12 +10,12 @@ It's free, and there's no app store: you make a key, and your code uses it.
 your code  →  your relay (your Cloudflare account)  ⇄  Biscuit, open on your computer
 ```
 
-There's no Biscuit server holding your records, so Biscuit itself answers. **It has to be open, and past its passcode, on the computer the key was made on.** With Biscuit on screen, an answer usually takes a few seconds. In a tab you're not looking at, browsers slow it down, so it can take a minute. If Biscuit is closed, your request waits up to a day and is done when it's next opened.
+There's no Biscuit CRM server holding your records, so Biscuit CRM itself answers. **It has to be open, and past its passcode, on the computer the key was made on.** With Biscuit CRM on screen, an answer usually takes a few seconds. In a tab you're not looking at, browsers slow it down, so it can take a minute. If Biscuit CRM is closed, your request waits up to a day and is done when it's next opened.
 
 ## Setting it up
 
 1. Connect your [relay](../workers/webhook-relay/README.md). If you set it up before the API was added, deploy it again.
-2. Biscuit: **Marketing → Automations → Let other apps in → New key**. The MD or IT can.
+2. Biscuit CRM: **Marketing → Automations → Let other apps in → New key**. The MD or IT can.
 3. Say which app it's for, tick only what it needs, and copy the key. It's shown once.
 
 Make a key for each app, so you can remove one without breaking the rest. **Treat a key like a password.** Keep it on a server or in your automation tool's secret store, never in a web page or on GitHub. Browsers are refused on purpose.
@@ -56,7 +56,7 @@ curl https://biscuit-relay.example.workers.dev/api/v1/customers?limit=2 \
 - **Contact details** (email, phone, website, address, marketing consent) only come if the key was made with them.
 - **Never sent:** costs, margins, notes, your own fields, and anything locked.
 - **A key sees every record of the kinds you ticked,** not only yours.
-- **An email address that's already there can't be changed,** because invoices go to it. A person has to do that in Biscuit.
+- **An email address that's already there can't be changed,** because invoices go to it. A person has to do that in Biscuit CRM.
 - **Nothing can be deleted,** and quotes, invoices and stock can't be changed.
 
 New fields may be added, so ignore any you don't know.
@@ -65,7 +65,7 @@ New fields may be added, so ignore any you don't know.
 
 `limit` is 1 to 100, and 50 if you leave it out. For the next page, send `after` with the `next_after` you were given, until `has_more` is false. `updated_since=2027-01-31T09:00:00Z` gives only what's changed since then. Records that have never been changed since they were imported may have no date, and aren't included.
 
-## If Biscuit doesn't answer in 20 seconds
+## If Biscuit CRM doesn't answer in 20 seconds
 
 You get `202` and an address to ask later:
 
@@ -73,7 +73,7 @@ You get `202` and an address to ask later:
 { "request_id": "…", "status": "waiting", "url": "https://…/api/v1/requests/…", "message": "…" }
 ```
 
-`GET` that address with the same key. It's `202` until Biscuit has answered, then you get the answer exactly as it would have been, with its own status. Answers are kept for an hour. **A `202` for a `POST` or `PATCH` means it will be done, so don't send it again.**
+`GET` that address with the same key. It's `202` until Biscuit CRM has answered, then you get the answer exactly as it would have been, with its own status. Answers are kept for an hour. **A `202` for a `POST` or `PATCH` means it will be done, so don't send it again.**
 
 ## Sending something twice
 
@@ -133,11 +133,11 @@ do {
 | 413 | Over 16 KB sent, or too much for one answer |
 | 422 | A field is missing, isn't one you can set, or has something in it that doesn't fit |
 | 429 | Over 60 a minute or 5,000 a day for this key |
-| 503 | 50 requests are already waiting for Biscuit to be opened |
+| 503 | 50 requests are already waiting for Biscuit CRM to be opened |
 
 ## Zapier and Make
 
-Neither has a ready-made Biscuit app. In Zapier use **Webhooks by Zapier → Custom Request**, which needs a paid Zapier plan; in Make use **HTTP → Make a request**. Put in the address, the method, the `Authorization` header and the JSON.
+Neither has a ready-made Biscuit CRM app. In Zapier use **Webhooks by Zapier → Custom Request**, which needs a paid Zapier plan; in Make use **HTTP → Make a request**. Put in the address, the method, the `Authorization` header and the JSON.
 
 ## What's kept where
 
@@ -146,4 +146,4 @@ Neither has a ready-made Biscuit app. In Zapier use **Webhooks by Zapier → Cus
 - **On the computer that answers:** the list of keys, the last 100 requests, and recent answers to changes. They aren't in backups or shared through team sync. On a new computer, make new keys and remove the old ones.
 - **With the other app:** whatever you let it have. You're responsible for people's details once they're there.
 
-The code is in `packages/storage/src`: `apiRelay.ts` for the relay's side and `apiDesk.ts` for Biscuit's.
+The code is in `packages/storage/src`: `apiRelay.ts` for the relay's side and `apiDesk.ts` for Biscuit CRM's.

@@ -73,7 +73,7 @@ function heard(l: Listing, news: News, now: number): void {
   l.stuck = 0;
   for (const [id] of news.changed) l.owed.delete(id);
   if ([...l.owed.values()].some((since) => now - since >= LATE_MS)) {
-    console.warn('Biscuit: the storage’s list of what’s new leaves files out here, so the whole list is being read each time.');
+    console.warn('Biscuit CRM: the storage’s list of what’s new leaves files out here, so the whole list is being read each time.');
     giveUp(l, now);
   }
 }
