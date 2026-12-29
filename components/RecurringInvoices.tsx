@@ -56,7 +56,7 @@ export default function RecurringInvoices({ contacts, settings, invoices, stripe
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`mt-2 text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.text}</p>}
       {open && editing && <Form key={editing === 'new' ? 'new' : editing.id} was={editing === 'new' ? null : editing} contacts={contacts} settings={settings} onClose={() => setEditing(null)} />}
       {open && !editing && (all.length === 0
-        ? <p className="mt-3 text-xs text-slate-400">For subscriptions, retainers, rent and service plans. When one’s due, Biscuit makes a draft for you to check and send.</p>
+        ? <p className="mt-3 text-xs text-slate-400">For subscriptions, retainers, rent and service plans. When one’s due, Biscuit CRM makes a draft for you to check and send.</p>
         : <ul className="mt-2 divide-y divide-slate-800">
           {[...all].sort((a, b) => order[a.status] - order[b.status] || a.customerName.localeCompare(b.customerName)).map((r) => {
             const next = nextDate(r);
@@ -104,7 +104,7 @@ function CardRow({ r, invoices, stripe, busy, act, onPaid }: { r: RecurringInvoi
         <span><b>{cardName(r.card)}</b><span className="text-slate-400"> · agreed to {gbp(r.card.agreed.amount)} {howOften(r)}, on {ukDate(r.card.savedAt.slice(0, 10))}</span></span>
         {remove}
       </div>
-      <label className="flex items-start gap-2 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!r.card.auto} disabled={busy} onChange={(e) => { const on = e.target.checked; act(() => setAuto(r.id, on)); }} /><span>Charge it when it’s due, without asking me<span className="block text-slate-500">While Biscuit is open on a computer with Stripe connected. It stops and asks if the card is turned down, more than one invoice is waiting, or one is over two weeks old.</span></span></label>
+      <label className="flex items-start gap-2 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!r.card.auto} disabled={busy} onChange={(e) => { const on = e.target.checked; act(() => setAuto(r.id, on)); }} /><span>Charge it when it’s due, without asking me<span className="block text-slate-500">While Biscuit CRM is open on a computer with Stripe connected. It stops and asks if the card is turned down, more than one invoice is waiting, or one is over two weeks old.</span></span></label>
       {r.cardProblem && <p role="alert" className="text-rose-300">{ukDate(r.cardProblem.at.slice(0, 10))}: {r.cardProblem.text}</p>}
       {plan.hold && <p className="text-amber-200">{plan.hold}</p>}
       {waiting.map((i) => { const no = cantCharge(r, i, t), owed = gbp(invoiceTotals(i).balance), name = i.number || `the draft for ${ukDate(i.id.slice(-10))}`; return (
@@ -148,9 +148,9 @@ function Form({ was, contacts, settings, onClose }: { was: RecurringInvoice | nu
       </div>
       {f.buyer === 'consumer' && <div role="note" className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs text-amber-100">
         <p>From 1 January 2027, subscriptions sold to people have UK rules: what you tell them first, reminders, time to change their mind, and an easy way to end it.</p>
-        <label className="flex items-start gap-2"><input type="radio" name="rules" className="mt-0.5" checked={f.rules === 'page'} onChange={() => set({ rules: 'page' })} /><span><b>They’ll subscribe on a page of their own.</b> For a service at one price, with no trial and no minimum time. Biscuit writes the page and the emails, and billing starts the day they subscribe.</span></label>
+        <label className="flex items-start gap-2"><input type="radio" name="rules" className="mt-0.5" checked={f.rules === 'page'} onChange={() => set({ rules: 'page' })} /><span><b>They’ll subscribe on a page of their own.</b> For a service at one price, with no trial and no minimum time. Biscuit CRM writes the page and the emails, and billing starts the day they subscribe.</span></label>
         <label className="flex items-start gap-2"><input type="radio" name="rules" className="mt-0.5" checked={f.rules === 'none'} onChange={() => set({ rules: 'none' })} /><span><b>The rules don’t cover this one.</b> They agreed before 2027, say, or it’s childcare, rent or something else the rules leave out.</span></label>
-        <p>Goods, downloads and trials have more rules, which Biscuit doesn’t do. <a className="underline" href="https://www.gov.uk/search/all?keywords=consumer+subscription+contracts+guidance&order=relevance" target="_blank" rel="noopener noreferrer">Read the government’s guidance</a> if you’re not sure.</p>
+        <p>Goods, downloads and trials have more rules, which Biscuit CRM doesn’t do. <a className="underline" href="https://www.gov.uk/search/all?keywords=consumer+subscription+contracts+guidance&order=relevance" target="_blank" rel="noopener noreferrer">Read the government’s guidance</a> if you’re not sure.</p>
       </div>}
       {f.lines.map((l, i) => (
         <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[2fr_80px_1fr_1fr_auto]">

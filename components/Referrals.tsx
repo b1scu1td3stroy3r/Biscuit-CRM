@@ -123,7 +123,7 @@ export function ReferralForm({ value, onChange }: { value?: ReferralReward; onCh
   return (
     <section aria-label="Referral reward" className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
       <h3 className="text-xs font-bold text-slate-100">Reward for sending a customer</h3>
-      <p className="text-[11px] text-slate-400">Due once the new customer has paid an invoice in full. Biscuit tells you who’s owed one in Marketing → Referrals.</p>
+      <p className="text-[11px] text-slate-400">Due once the new customer has paid an invoice in full. Biscuit CRM tells you who’s owed one in Marketing → Referrals.</p>
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
         <select aria-label="Kind of reward" className={field} value={value?.kind ?? 'none'} onChange={(e) => onChange(e.target.value === 'none' ? undefined : { kind: e.target.value as ReferralReward['kind'], value: value?.value || (e.target.value === 'amount' ? 25 : 5) })}>
           <option value="none">No reward</option><option value="amount">A set amount ({homeUnit()})</option><option value="percent">A share of their first paid invoice (%)</option>

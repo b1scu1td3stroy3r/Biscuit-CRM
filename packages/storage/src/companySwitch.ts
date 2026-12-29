@@ -32,9 +32,9 @@ export async function goToCompany(id: string, fetchImpl: typeof fetch = fetch): 
   const drop = (['google', 'microsoft'] as const).filter((p) => p !== me.provider && !cloudStays(p, id));
   const out = (q: string) => fetchImpl(`/api/auth/logout?provider=${q}`, { method: 'POST' }).then((r) => r.ok, () => false);
   // The business's own connections first: if that fails, everything's still as it was.
-  if (!(await out('company'))) throw new Error('Biscuit has to disconnect HMRC and card payments before it opens another company, and couldn’t reach its server to do that. Check you’re online, then try again.');
+  if (!(await out('company'))) throw new Error('Biscuit CRM has to disconnect HMRC and card payments before it opens another company, and couldn’t reach its server to do that. Check you’re online, then try again.');
   for (const p of drop) {
-    if (!(await out(p))) throw new Error(`Biscuit couldn’t disconnect ${p === 'google' ? 'Google' : 'Microsoft'}, so it hasn’t opened the other company. Try again.`);
+    if (!(await out(p))) throw new Error(`Biscuit CRM couldn’t disconnect ${p === 'google' ? 'Google' : 'Microsoft'}, so it hasn’t opened the other company. Try again.`);
     globalThis.localStorage?.removeItem(FLAGS[p]);
   }
   openCompany(account, id);

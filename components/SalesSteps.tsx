@@ -99,7 +99,7 @@ export function SalesStepsForm({ value, fields, onChange }: { value?: SalesStep[
     <section aria-label="Sales steps" className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
       <div>
         <h3 className="text-xs font-bold text-slate-100">Sales steps</h3>
-        <p className="text-[11px] text-slate-400">What has to happen before a customer moves to each stage. Biscuit checks what it can see, and someone ticks the rest. An order or invoice still moves them on, because it’s already happened.</p>
+        <p className="text-[11px] text-slate-400">What has to happen before a customer moves to each stage. Biscuit CRM checks what it can see, and someone ticks the rest. An order or invoice still moves them on, because it’s already happened.</p>
       </div>
       {STEP_STAGES.map((stage) => {
         const here = steps.filter((s) => s.before === stage);

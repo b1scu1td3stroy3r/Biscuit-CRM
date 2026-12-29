@@ -5,12 +5,12 @@
 **Call** turns the contact's number into international format (UK numbers
 assumed: `07700 900123` becomes `+447700900123`) and opens it as a `tel:`,
 `callto:` or `sip:` link, which the computer hands to its dialler or softphone
-(Teams, a SIP app, a phone linked to the computer). Biscuit times the call; on
+(Teams, a SIP app, a phone linked to the computer). Biscuit CRM times the call; on
 **End call** it writes a call log (`callLogs`), adds a note to the contact and
-updates their last-call fields. Numbers Biscuit can't read are flagged on the
+updates their last-call fields. Numbers Biscuit CRM can't read are flagged on the
 list rather than dialled.
 
-To ring from the business's own number, or have Biscuit answer it, see [phone-system.md](phone-system.md).
+To ring from the business's own number, or have Biscuit CRM answer it, see [phone-system.md](phone-system.md).
 
 ## Incoming call pop-ups
 
@@ -20,10 +20,10 @@ Works with any phone system that can send a webhook when a call comes in
 1. Deploy the webhook relay (`workers/webhook-relay`) with an `INBOUND_TOKEN`.
 2. In the phone system, send incoming-call webhooks to
    `https://<relay>/in/phone/<INBOUND_TOKEN>`.
-3. In Biscuit, Telephony → Incoming call pop-ups: enter the relay URL,
+3. In Biscuit CRM, Telephony → Incoming call pop-ups: enter the relay URL,
    `PULL_TOKEN` and `STORAGE_KEY`, then **Connect relay**.
 
-While Biscuit is open, it checks the relay every 5 seconds. It reads the
+While Biscuit CRM is open, it checks the relay every 5 seconds. It reads the
 caller's number from the usual field names (`From`, `caller_number`, `cli`,
 nested `from.phoneNumber` and so on), JSON or form-encoded, and matches it to a
 contact by the last ten digits. A match pops **Open record**; an unknown
@@ -31,16 +31,16 @@ number offers **Add as new contact**. Calls reported as over remove their pop,
 and outbound events are ignored. **Show a test pop-up** checks the screen side
 without a real call.
 
-If a call came in while Biscuit was closed, it shows as a **Missed call** with
+If a call came in while Biscuit CRM was closed, it shows as a **Missed call** with
 the time when you next open it, up to 7 days later. Every missed call also goes
 on the ring-back list.
 
 The relay settings are kept in this browser only.
 
-Biscuit's security policy lets it reach relays on `*.workers.dev`, the address
-Cloudflare gives you. For a relay on your own domain, whoever hosts Biscuit adds
+Biscuit CRM's security policy lets it reach relays on `*.workers.dev`, the address
+Cloudflare gives you. For a relay on your own domain, whoever hosts Biscuit CRM adds
 that address to `NEXT_PUBLIC_CSP_CONNECT_EXTRA`; otherwise the browser blocks it
-and Biscuit says it can't reach the relay.
+and Biscuit CRM says it can't reach the relay.
 
 ## Ringing people back
 
@@ -55,7 +55,7 @@ ready; you press send. The list is shared by team sync and is in the customer in
 Under **Settings**, choose how many working hours you have to ring back. The hours
 are the ones in Management → Business set-up, under ticket targets, or 9 to 5 on weekdays.
 
-Biscuit knows a call was missed if the phone system says so (`no-answer`, `missed`,
+Biscuit CRM knows a call was missed if the phone system says so (`no-answer`, `missed`,
 `voicemail`, `busy` and similar), or if it says a call ended and is one that says when
 calls are answered. If it only ever says a phone is ringing, the list says it can't be sure.
 
@@ -64,7 +64,7 @@ In Marketing → Automations, **You miss a customer's call** can start an automa
 call*. It only starts for known customers, and only when the call was certainly missed.
 **Somebody speaks to a customer on the phone** can start one too.
 
-What the phone system said is kept, with the caller's number, until you delete Biscuit's data.
+What the phone system said is kept, with the caller's number, until you delete Biscuit CRM's data.
 
 ## Calling campaigns
 
@@ -78,7 +78,7 @@ outside the campaign's hours, on bank holidays, or at weekends unless you allow 
 **Rules for sales calls in the UK.** You mustn't ring to sell to anyone who has asked
 you not to, or to a number on the [TPS or CTPS](https://www.tpsonline.org.uk) unless
 they've told you they're happy to be called ([ICO guidance](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guide-to-pecr/electronic-and-telephone-marketing/telephone-marketing/)).
-Biscuit can't search the registers, so someone has to confirm the list has been checked.
+Biscuit CRM can't search the registers, so someone has to confirm the list has been checked.
 It asks again after 28 days, or when people are added. Tick **They asked not to be
 called again** on any call and that person is left out of every sales campaign.
 
@@ -104,7 +104,7 @@ computer's sound (Chrome and Edge offer "Share system audio" or "Share tab
 audio"). That captures both sides when the call is on a softphone or Teams on
 the same computer. On a desk phone, only the microphone is heard, and the
 screen says so. Recordings save to the business's own cloud: Google Drive
-(`Biscuit Call Recordings` folder) or OneDrive (Biscuit's app folder,
+(`Biscuit Call Recordings` folder) or OneDrive (Biscuit CRM's app folder,
 `Recordings`). If neither is connected, or the upload fails, the file
 downloads to the computer instead so it isn't lost. The link goes into the
 call log and the contact's notes. You're on the left of a recording and they're on

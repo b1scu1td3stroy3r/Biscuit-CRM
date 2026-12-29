@@ -77,7 +77,7 @@ function PayrollPanel() {
     <section aria-label="Payroll" className="space-y-5 text-slate-100">
       <div className="max-w-3xl space-y-2">
         <h3 className="text-base font-bold">Payroll</h3>
-        <p className="text-xs text-slate-400">Run your payroll in software HMRC recognises. <a className="text-amber-300 underline" href="https://www.gov.uk/basic-paye-tools" target="_blank" rel="noopener noreferrer">HMRC’s own is free</a> for fewer than 10 employees. Then put each payday’s totals here, so your profit is right and you can see what’s still to pay. <b className="text-slate-200">Biscuit doesn’t work out tax, pay anyone or tell HMRC.</b></p>
+        <p className="text-xs text-slate-400">Run your payroll in software HMRC recognises. <a className="text-amber-300 underline" href="https://www.gov.uk/basic-paye-tools" target="_blank" rel="noopener noreferrer">HMRC’s own is free</a> for fewer than 10 employees. Then put each payday’s totals here, so your profit is right and you can see what’s still to pay. <b className="text-slate-200">Biscuit CRM doesn’t work out tax, pay anyone or tell HMRC.</b></p>
         <p className="text-xs text-slate-400">The totals go in your ledger, so anyone you share your books with can see them, including your accountant. Names don’t. If you have one employee, the total is their pay.</p>
       </div>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`rounded-lg border p-3 text-xs ${msg.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>{msg.text}</p>}

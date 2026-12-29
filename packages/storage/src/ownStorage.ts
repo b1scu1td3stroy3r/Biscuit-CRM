@@ -90,7 +90,7 @@ async function sharedWithAnotherCompany(use: FolderUse, dir: DirHandle): Promise
 export async function chooseFolder(use: FolderUse): Promise<DirHandle> {
   const before = await savedFolder(use);
   const dir = await pickFolder();
-  if (!(await folderPermission(dir, true))) throw new Error('Biscuit needs permission to read and write that folder.');
+  if (!(await folderPermission(dir, true))) throw new Error('Biscuit CRM needs permission to read and write that folder.');
   const other = await savedFolder(use === 'backup' ? 'team' : 'backup');
   if (await (use === 'backup' ? exposes(dir, other) : exposes(other, dir))) {
     throw new Error(use === 'backup'
@@ -160,7 +160,7 @@ export function folderSyncStore(actor?: string) {
 
 export function webDavSyncStore(actor?: string): WebDavStore {
   const cfg = loadWebDavConfig();
-  if (!cfg) throw new Error(savedServer() ? 'Enter your server password to carry on syncing. Biscuit doesn’t keep it when the page closes.' : 'Set up your server first (Team sync → Own server).');
+  if (!cfg) throw new Error(savedServer() ? 'Enter your server password to carry on syncing. Biscuit CRM doesn’t keep it when the page closes.' : 'Set up your server first (Team sync → Own server).');
   return new WebDavStore(cfg, undefined, { actor, checked: checkedAt(`${cfg.url} ${cfg.username}`) });
 }
 

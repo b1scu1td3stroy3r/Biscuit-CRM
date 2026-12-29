@@ -48,7 +48,7 @@ function preview(l: Loaded, preferUS: boolean) {
     const { balances, problems } = mapBalances(l.table, l.source);
     return { count: balances.length, problems, sample: balances.slice(0, 4).map(b => `${b.account}${biscuitAccount(b.account) !== b.account ? ` → ${biscuitAccount(b.account)}` : ''}: ${b.amount > 0 ? 'Dr' : 'Cr'} ${formatMoney(Math.abs(b.amount), home())}`) };
   }
-  return { count: 0, problems: ['Biscuit didn’t recognise this file. Check it’s one of the exports listed above, saved as CSV.'], sample: [] };
+  return { count: 0, problems: ['Biscuit CRM didn’t recognise this file. Check it’s one of the exports listed above, saved as CSV.'], sample: [] };
 }
 
 export default function AccountingImport({ onImported }: { onImported: () => void }) {
@@ -108,7 +108,7 @@ export default function AccountingImport({ onImported }: { onImported: () => voi
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-white">Moving from Xero or QuickBooks?</h2>
-          <p className="text-xs text-slate-400 mt-1">Export your customers, invoices, products and trial balance as CSV files, drop them all here, check what Biscuit found, then import. Once your data is here, you won’t need that subscription.</p>
+          <p className="text-xs text-slate-400 mt-1">Export your customers, invoices, products and trial balance as CSV files, drop them all here, check what Biscuit CRM found, then import. Once your data is here, you won’t need that subscription.</p>
         </div>
         <button onClick={() => setShowHow(!showHow)} className={`${btn} bg-slate-800 text-slate-200`}><Info className="w-3.5 h-3.5" /> Where to find the exports</button>
       </div>
@@ -128,7 +128,7 @@ export default function AccountingImport({ onImported }: { onImported: () => voi
             <div><b>Invoices:</b> Reports → Invoice List (add the Due date and Open balance columns) → Export.</div>
             <div><b>Products:</b> Reports → Product/Service List (with Qty on hand) → Export.</div>
             <div><b>Opening balances:</b> Reports → Trial Balance on your switch-over date (or Account List with balances) → Export.</div>
-            <div className="text-slate-500">Leave the report title rows in: Biscuit skips them.</div>
+            <div className="text-slate-500">Leave the report title rows in: Biscuit CRM skips them.</div>
           </div>
         </div>
       )}
@@ -168,7 +168,7 @@ export default function AccountingImport({ onImported }: { onImported: () => voi
             </div>
             <button disabled={busy || !ready.length} onClick={importAll} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}>{busy ? 'Importing…' : `Import ${ready.length} file${ready.length === 1 ? '' : 's'}`}</button>
           </div>
-          <p className="text-[10px] text-slate-500">Anything already in Biscuit (same email, invoice number or SKU) is skipped, so importing twice is safe. Imported invoices keep their numbers and aren’t posted to the ledger again: their sales are already in your opening balances. Debtors, creditors, bank and VAT balances map onto Biscuit’s own accounts; any difference goes to {OPENING_ACCOUNT}.</p>
+          <p className="text-[10px] text-slate-500">Anything already in Biscuit CRM (same email, invoice number or SKU) is skipped, so importing twice is safe. Imported invoices keep their numbers and aren’t posted to the ledger again: their sales are already in your opening balances. Debtors, creditors, bank and VAT balances map onto Biscuit CRM’s own accounts; any difference goes to {OPENING_ACCOUNT}.</p>
         </div>
       )}
     </section>

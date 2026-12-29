@@ -2,7 +2,7 @@
 
 Finance → For Your Accountant, or Money → For your accountant.
 
-1. Press **Save the file**. The first time, Biscuit makes a code.
+1. Press **Save the file**. The first time, Biscuit CRM makes a code.
 2. Email the file to your accountant, and give them the code another way, such as by phone. Anyone with both can read the books.
 3. They open it at **biscuitcrm.app/accountant**. There's nothing to sign up for.
 4. They can send back a file of questions and suggested entries. Press **Open their reply**.
@@ -34,6 +34,6 @@ Change anything. A suggested entry is only a suggestion until someone in the bus
 
 ## Why not a sign-in for accountants?
 
-A colleague who can open a shared space can read everything in it, customers and tickets included, because Google or Microsoft decides access by folder. A role inside Biscuit could hide those screens but not the files behind them. A copy with only the books in it is really read-only.
+A colleague who can open a shared space can read everything in it, customers and tickets included, because Google or Microsoft decides access by folder. A role inside Biscuit CRM could hide those screens but not the files behind them. A copy with only the books in it is really read-only.
 
 The code is in `packages/storage/src/accountantFile.ts` and `components/AccountantDesk.tsx`.

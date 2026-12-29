@@ -116,7 +116,7 @@ export function TargetsForm({ value, onChange }: { value?: TicketTargets; onChan
           <label className="flex items-center gap-2"><input type="radio" name="ticket-hours" checked={t.always} onChange={() => set({ always: true })} /> Count day and night, every day</label>
           <label className="flex flex-wrap items-center gap-2">Tell directors once a ticket is <input type="number" min="0.25" step="0.25" className={`${box} w-20`} value={t.directorsAfter || ''} onChange={(e) => set({ directorsAfter: Number(e.target.value) })} /> hours late</label>
         </div>
-        <p className="text-[11px] text-slate-500">Whoever has the ticket is told as time runs out, and their manager once it’s late. People are told inside Biscuit, while it’s open. The numbers to start with are only a suggestion. Tickets opened before you switched this on don’t count.</p>
+        <p className="text-[11px] text-slate-500">Whoever has the ticket is told as time runs out, and their manager once it’s late. People are told inside Biscuit CRM, while it’s open. The numbers to start with are only a suggestion. Tickets opened before you switched this on don’t count.</p>
       </>}
     </section>
   );

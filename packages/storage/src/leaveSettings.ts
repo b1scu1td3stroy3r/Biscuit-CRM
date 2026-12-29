@@ -41,5 +41,5 @@ export async function loadBankHolidays({ region, holidaysWorked = [], closedOn =
     } catch {}
   }
   if (saved?.json) return { dates: new Set(parseBankHolidays(saved.json, region)), fetchedAt: saved.fetchedAt };
-  return { dates: new Set(), error: 'Bank holidays not loaded yet: day counts include them until Biscuit is online.' };
+  return { dates: new Set(), error: 'Bank holidays not loaded yet: day counts include them until Biscuit CRM is online.' };
 }

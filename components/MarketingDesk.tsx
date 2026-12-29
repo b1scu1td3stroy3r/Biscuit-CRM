@@ -55,7 +55,7 @@ function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   return rows;
 }
 
-export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me, money = false }: { /** Whether they see the money side of Biscuit. */ money?: boolean; me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
+export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me, money = false }: { /** Whether they see the money side of Biscuit CRM. */ money?: boolean; me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
   const waiting = (useLive<Enquiry>(() => db.enquiries.where('status').equals('new').toArray()) || []).length;
   const calls = (useLive<SurveyResponse>(() => db.surveyResponses.toArray()) || []).filter(needsCall).length;
   const due = (useLive<SocialPost>(() => db.socialPosts.toArray()) || []).filter((p) => isDue(p, nowHere())).length;
@@ -94,7 +94,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
 
       {!mail.canSend && mail.provider && (
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/25 text-xs text-amber-200">
-          <span>Allow Biscuit to send email from your {mail.provider === 'google' ? 'Gmail' : 'Outlook'} to send campaigns.</span>
+          <span>Allow Biscuit CRM to send email from your {mail.provider === 'google' ? 'Gmail' : 'Outlook'} to send campaigns.</span>
           <button onClick={() => (mail.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail())} className={`${btn} bg-amber-500 text-slate-950`}>Allow email sending</button>
         </div>
       )}
@@ -330,7 +330,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
               <div className="text-xs text-slate-500 border-b border-slate-200 pb-2 mb-3">From {mail.from || 'you'} · To {previewContact.email}<br /><b className="text-slate-900 text-sm">{preview.subject || '(no subject)'}</b></div>
               <div dangerouslySetInnerHTML={{ __html: preview.html }} />
             </div>
-            {!relay && <p className="text-[10px] text-amber-300 flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> No webhook relay set up, so the unsubscribe option is "reply to unsubscribe". Set up the relay (Telephony → Incoming call pop-ups) for one-click unsubscribe links that come back to Biscuit by themselves.</p>}
+            {!relay && <p className="text-[10px] text-amber-300 flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> No webhook relay set up, so the unsubscribe option is "reply to unsubscribe". Set up the relay (Telephony → Incoming call pop-ups) for one-click unsubscribe links that come back to Biscuit CRM by themselves.</p>}
             {problems.length > 0 && c.status === 'draft' && <p className="text-[11px] text-amber-300">Before sending: {problems.join(' ')}</p>}
             {c.status !== 'draft' && (
               <div className="text-xs text-slate-300 space-y-1">
@@ -338,7 +338,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
                 <div>{done} of {c.recipients.length} sent{queued ? `, ${queued} to go` : ''}{progress?.failed ? `, ${progress.failed} failed` : ''}.</div>
               </div>
             )}
-            <p className="text-[10px] text-slate-500">Your mailbox can send about {left} more today. Biscuit sends one at a time and stops before the limit.</p>
+            <p className="text-[10px] text-slate-500">Your mailbox can send about {left} more today. Biscuit CRM sends one at a time and stops before the limit.</p>
             <div className="flex flex-wrap justify-end gap-2">
               {c.status === 'draft' && <button onClick={remove} className={`${btn} bg-slate-800 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /> Delete</button>}
               {c.status === 'draft' && <button onClick={() => save().then(() => setMsg({ kind: 'ok', text: 'Saved.' }))} className={`${btn} bg-slate-800 text-slate-200`}>Save draft</button>}

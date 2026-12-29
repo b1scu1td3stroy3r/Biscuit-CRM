@@ -60,11 +60,11 @@ export function LeadScoringForm({ value, book, onChange }: { value?: LeadScoring
           {numbers.length > 0 && <button disabled={rules.length >= MOST_RULES} onClick={() => set({ rules: [...rules, { id: newRecordId(), add: numbers[0].id }] })} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="h-3.5 w-3.5" /> Add a number to the score</button>}
         </div> : <p className="text-[11px] text-slate-500">Add a field or a formula to customers above, and you can score on it here.</p>}
       </div>
-      <details className="text-xs text-slate-300"><summary className="cursor-pointer font-semibold text-slate-200">Biscuit’s points{s.points && ` (${Object.keys(s.points).length} changed)`}</summary>
+      <details className="text-xs text-slate-300"><summary className="cursor-pointer font-semibold text-slate-200">Biscuit CRM’s points{s.points && ` (${Object.keys(s.points).length} changed)`}</summary>
         <div className="mt-2 grid gap-1.5 sm:grid-cols-2">{(Object.keys(POINTS) as PointKey[]).map((k) => <label key={k} className="flex items-center gap-2"><input type="number" min={-100} max={100} className={`${box} w-20 shrink-0`} value={shown(s.points?.[k] ?? POINTS[k][0])} onChange={(e) => points(k, num(e.target.value))} /><span className="min-w-0">{POINTS[k][1]}{s.points?.[k] !== undefined && <span className="text-slate-500"> (usually {POINTS[k][0]})</span>}</span></label>)}</div>
         <p className="mt-1 text-[11px] text-slate-500">Put 0 to leave one out.</p>
       </details>
-      {value && <button onClick={() => { if (confirm('Go back to Biscuit’s points and remove your own rules? Nothing changes until you save the set-up.')) onChange(undefined); }} className="text-[11px] text-slate-400 underline">Go back to Biscuit’s scoring</button>}
+      {value && <button onClick={() => { if (confirm('Go back to Biscuit CRM’s points and remove your own rules? Nothing changes until you save the set-up.')) onChange(undefined); }} className="text-[11px] text-slate-400 underline">Go back to Biscuit CRM’s scoring</button>}
       {effect && effect.next.size > 0 && <p role="status" className="break-words text-[11px] text-slate-400">Your leads with this: <b className="text-slate-200">{count(effect.next)}</b>. {effect.moved.length ? `As saved now: ${count(effect.was)}. It would move ${effect.moved.slice(0, 5).map((c) => c.company || c.name).join(', ')}${effect.moved.length > 5 ? ` and ${effect.moved.length - 5} more` : ''}.` : 'Nobody moves between hot, warm and cold.'}</p>}
     </section>
   );

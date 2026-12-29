@@ -8,8 +8,8 @@ Sales steps are what has to happen before a customer moves to a stage of the pip
 
 Each step is done in one of two ways:
 
-- **Someone ticks it**, for things Biscuit can't see. Their name and the time are kept.
-- **Biscuit checks it**: an email or phone number, a deal value, a call logged, a job or visit booked, a quote sent, a quote accepted, they've said yes, or a contract signed.
+- **Someone ticks it**, for things Biscuit CRM can't see. Their name and the time are kept.
+- **Biscuit CRM checks it**: an email or phone number, a deal value, a call logged, a job or visit booked, a quote sent, a quote accepted, they've said yes, or a contract signed.
 
 For each step, choose who can agree to skip it: anyone with a reason, a team leader, a manager or a director.
 
@@ -25,4 +25,4 @@ Moving someone to Win-Backs is never held up. They start their steps again from 
 
 - **Orders, invoices and booked jobs still move a customer on**, because the sale has already happened. The missed steps go in the audit log. Raising a sales order by hand warns you first.
 - **Customers added or imported at a later stage** start there.
-- Steps guide people using Biscuit normally. They aren't a security control: each computer holds its own copy of the records.
+- Steps guide people using Biscuit CRM normally. They aren't a security control: each computer holds its own copy of the records.

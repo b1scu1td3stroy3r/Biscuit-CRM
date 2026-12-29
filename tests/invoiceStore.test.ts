@@ -244,7 +244,7 @@ describe('bank lines', () => {
   });
   it('with dates that cannot be read are pointed out, not dropped quietly', () => {
     const bad = postingsForBankLine({ date: 'soon', description: 'x', amount: 120, type: 'CREDIT' }, 'standard', 'R');
-    expect(computeVatReturn(bad, q4).warnings[0]).toContain("date Biscuit can't read");
+    expect(computeVatReturn(bad, q4).warnings[0]).toContain("date Biscuit CRM can't read");
   });
   it('are matched to a payment already recorded, including one with an exchange gain', async () => {
     const inv = await issueInvoice(draft({ currency: 'EUR', fxRate: 0.8 }), { today: '2026-12-01' });

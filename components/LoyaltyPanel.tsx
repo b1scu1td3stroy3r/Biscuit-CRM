@@ -103,7 +103,7 @@ export function LoyaltyForm({ value, onChange }: { value?: Loyalty; onChange: (l
   return (
     <section aria-label="Loyalty scheme" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <label className="flex items-center gap-2 text-xs font-bold text-slate-100"><input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked ? { spend: 500, off: 10, days: 90, since: today() } : undefined)} /> Loyalty: money off for customers who keep buying</label>
-      <p className="text-[11px] text-slate-400">Counted from invoices they’ve paid. Biscuit tells you who’s earned a reward in Marketing → Loyalty, and gives them a code of their own that works once.</p>
+      <p className="text-[11px] text-slate-400">Counted from invoices they’ve paid. Biscuit CRM tells you who’s earned a reward in Marketing → Loyalty, and gives them a code of their own that works once.</p>
       {value && <div className="flex flex-wrap items-end gap-3">{n('spend', `Spend, before VAT (${homeUnit()})`, 'any')}{n('off', 'Earns (% off)', 'any')}{n('days', 'Lasts (days)')}
         <label className="text-[11px] text-slate-400">Counting from<input type="date" required className={`${field} mt-1 block`} value={value.since} onChange={(e) => e.target.value && onChange({ ...value, since: e.target.value })} /></label></div>}
     </section>

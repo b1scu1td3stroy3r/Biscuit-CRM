@@ -71,7 +71,7 @@ export async function runLiveCheck(store: LiveCheckStore, opts: { batches?: numb
   let author = '';
   const count = Math.max(1, opts.batches ?? 10);
 
-  const go = await step('Biscuit has permission to use your storage', async () => {
+  const go = await step('Biscuit CRM has permission to use your storage', async () => {
     const spaces = must(await store.listSpaces());
     return `Can list spaces (${spaces.length} found).`;
   })
@@ -118,7 +118,7 @@ export async function runLiveCheck(store: LiveCheckStore, opts: { batches?: numb
       if (i) await new Promise((r) => setTimeout(r, opts.waitMs ?? 5000));
       must(await store.listBatches(space!.id, { whole: true }));
     }
-    if (!store.shortcut!(space!.id)) return 'Not here, so Biscuit will read the whole list each time. That’s slower with a lot of people, but nothing is missed.';
+    if (!store.shortcut!(space!.id)) return 'Not here, so Biscuit CRM will read the whole list each time. That’s slower with a lot of people, but nothing is missed.';
     must(await store.appendBatch(space!.id, batch(count + 2)));
     const t = now();
     const got = must(await store.listBatches(space!.id)).length;

@@ -77,7 +77,7 @@ export const startCallHub = (): (() => void) => {
 /** Passes on what's come through the storage. */
 export const hearAll = (chat: Chat) => { if (call) for (const h of chat.signals) call.hear(h); };
 
-const why = (e: any, what: string) => (e?.name === 'NotAllowedError' ? `Your browser won’t let Biscuit use ${what}. Allow it from the icon beside the address, then try again.` : e?.name === 'NotFoundError' ? `This computer doesn’t seem to have ${what === 'the microphone' ? 'a microphone' : 'a camera'}.` : e?.name === 'NotReadableError' ? `Another program is using ${what}.` : `Biscuit couldn’t use ${what}.`);
+const why = (e: any, what: string) => (e?.name === 'NotAllowedError' ? `Your browser won’t let Biscuit CRM use ${what}. Allow it from the icon beside the address, then try again.` : e?.name === 'NotFoundError' ? `This computer doesn’t seem to have ${what === 'the microphone' ? 'a microphone' : 'a camera'}.` : e?.name === 'NotReadableError' ? `Another program is using ${what}.` : `Biscuit CRM couldn’t use ${what}.`);
 
 /** Joins a call, or starts one. Without a microphone people can still listen. */
 export async function enter(me: Ref, profile: EmployeeProfile, room: string, on: OnCall | null): Promise<void> {
@@ -136,5 +136,5 @@ export async function toggle(line: 'camera' | 'screen'): Promise<void> {
     t.onended = () => { if (call === c) void off(); }; // the browser's own "stop sharing"
     set({ mine: { ...hub.mine, [line]: s } });
     await c.put(line, t);
-  } catch (e: any) { if (!(line === 'screen' && e?.name === 'NotAllowedError')) set({ problem: line === 'camera' ? why(e, 'the camera') : 'Biscuit couldn’t share your screen. Phones can’t do this.' }); }
+  } catch (e: any) { if (!(line === 'screen' && e?.name === 'NotAllowedError')) set({ problem: line === 'camera' ? why(e, 'the camera') : 'Biscuit CRM couldn’t share your screen. Phones can’t do this.' }); }
 }

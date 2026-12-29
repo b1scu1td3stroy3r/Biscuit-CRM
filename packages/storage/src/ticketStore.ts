@@ -41,7 +41,7 @@ export async function readyLinks(id: string, base: string, call: Ask = askTicket
     if (h.links?.[n]) continue;
     const l = orThrow(await call({ event: id, title: h.title, price: h.price, n, turn: h.turn ?? 0, terms, back: `${base}/e/${id}/paid` }));
     // A page in the wrong currency would ask for a different amount of money.
-    if (home() !== 'GBP' && l.currency !== home().toLowerCase()) { await call({ close: l.id }).catch(() => {}); throw new Error('Stripe didn’t say which currency that page is in, so it wasn’t used. Reload Biscuit and try again.'); }
+    if (home() !== 'GBP' && l.currency !== home().toLowerCase()) { await call({ close: l.id }).catch(() => {}); throw new Error('Stripe didn’t say which currency that page is in, so it wasn’t used. Reload Biscuit CRM and try again.'); }
     // Kept one at a time, so a dropped connection doesn't lose track of any.
     h = await change(id, (x) => ({ links: { ...x.links, [n]: { id: l.id, url: l.url } } }));
   }

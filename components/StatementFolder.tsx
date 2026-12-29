@@ -65,7 +65,7 @@ function StatementFolder({ full, onOpen, onPicked }: { full?: boolean; onOpen?: 
   const act = async (f: () => Promise<unknown>) => { setBusy(true); setProblem(''); try { await f(); await go(); } catch (e: any) { if (e?.name !== 'AbortError') setProblem(e?.message || 'Something went wrong.'); } finally { setBusy(false); } };
   const accept = (w: Waiting) => act(async () => { const p = await acceptStatement(w); if (p.added) { setNews((n) => [p, ...n].slice(0, 5)); told.current?.(); } });
 
-  if (!folderAccessSupported()) return full ? <p className="text-xs text-slate-400">In Chrome or Edge on a computer, Biscuit can pick up statements from a folder for you.</p> : null;
+  if (!folderAccessSupported()) return full ? <p className="text-xs text-slate-400">In Chrome or Edge on a computer, Biscuit CRM can pick up statements from a folder for you.</p> : null;
   if (!state) return null;
   const { waiting, unread } = look;
   if (!full) {
@@ -86,7 +86,7 @@ function StatementFolder({ full, onOpen, onPicked }: { full?: boolean; onOpen?: 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl space-y-1">
           <h3 className="flex items-center gap-2 text-sm font-bold text-white"><FolderOpen className="h-4 w-4 text-emerald-400" /> Pick up statements from a folder</h3>
-          {state.at === 'none' && <p className="text-slate-400">Choose a folder once. Save your bank’s CSV or OFX files there, and Biscuit brings them in whenever you open Money or Finance. It only reads the folder, and nothing is uploaded. Make a folder just for this, such as “Bank statements”: browsers won’t let you choose Downloads itself.</p>}
+          {state.at === 'none' && <p className="text-slate-400">Choose a folder once. Save your bank’s CSV or OFX files there, and Biscuit CRM brings them in whenever you open Money or Finance. It only reads the folder, and nothing is uploaded. Make a folder just for this, such as “Bank statements”: browsers won’t let you choose Downloads itself.</p>}
           {state.at === 'on' && <p className="text-slate-400">Watching <b className="text-slate-200">{state.name}</b> while Money or Finance is open. {saved.picked[0] ? `The last one was ${saved.picked[0].name}, on ${ukDate(saved.picked[0].at.slice(0, 10))}.` : 'Save a statement there to try it.'}</p>}
           {state.at === 'ask' && <p className="text-amber-200">Your browser needs you to allow <b>{state.name}</b> again. If it offers “Allow on every visit”, choose that and it won’t keep asking.</p>}
           {state.at === 'gone' && <p className="text-amber-200"><b>{state.name}</b> has been moved, renamed or deleted. Choose it again.</p>}
@@ -105,7 +105,7 @@ function StatementFolder({ full, onOpen, onPicked }: { full?: boolean; onOpen?: 
         return (
           <div key={w.name} className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
             <p className="font-bold text-amber-100">{w.why === 'again' ? `Do you already have what’s in ${w.name}?` : `Is ${w.name} a bank statement?`}</p>
-            <p className="text-amber-100/90">{w.why === 'again' ? 'Most of its payments match ones already here by day and amount, but are worded differently. It may be the same statement in another format. Bringing it in would add them twice.' : 'Biscuit hasn’t seen a file set out like this. Say yes and it’ll bring in others like it without asking.'}</p>
+            <p className="text-amber-100/90">{w.why === 'again' ? 'Most of its payments match ones already here by day and amount, but are worded differently. It may be the same statement in another format. Bringing it in would add them twice.' : 'Biscuit CRM hasn’t seen a file set out like this. Say yes and it’ll bring in others like it without asking.'}</p>
             <p>{w.lines.length} {w.lines.length === 1 ? 'payment' : 'payments'}, {ukDate(dates[0])} to {ukDate(dates[dates.length - 1])}. The first few:</p>
             <ul className="space-y-0.5 tabular-nums">{w.lines.slice(0, 4).map((l, i) => <li key={i} className="flex justify-between gap-3"><span className="min-w-0 truncate">{ukDate(l.date)} · {l.description}</span><span>{l.type === 'CREDIT' ? '+' : '−'}{gbp(l.amount)}</span></li>)}</ul>
             <div className="flex flex-wrap gap-2">
@@ -116,7 +116,7 @@ function StatementFolder({ full, onOpen, onPicked }: { full?: boolean; onOpen?: 
           </div>
         );
       })}
-      {state.at === 'on' && unseen.length > 0 && <p className="text-slate-400">Biscuit found no payments in {unseen.slice(0, 3).join(', ')}{unseen.length > 3 ? ` and ${unseen.length - 3} more` : ''}.</p>}
+      {state.at === 'on' && unseen.length > 0 && <p className="text-slate-400">Biscuit CRM found no payments in {unseen.slice(0, 3).join(', ')}{unseen.length > 3 ? ` and ${unseen.length - 3} more` : ''}.</p>}
     </section>
   );
 }

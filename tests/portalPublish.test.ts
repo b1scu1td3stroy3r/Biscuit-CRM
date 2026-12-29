@@ -200,7 +200,7 @@ describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
     await expect(connectPortal('http://portal.test', TOKEN, via)).rejects.toThrow('https');
     await expect(connectPortal('portal', TOKEN, via)).rejects.toThrow('isn’t right');
     await expect(connectPortal(HOST, 'wrong', via)).rejects.toThrow('refused the token');
-    await expect(connectPortal(HOST, TOKEN, (async () => new Response('{}')) as any)).rejects.toThrow('isn’t a Biscuit portal');
+    await expect(connectPortal(HOST, TOKEN, (async () => new Response('{}')) as any)).rejects.toThrow('isn’t a Biscuit CRM portal');
     await db.contacts.update(1, { email: 'nope' });
     await expect(giveAccess(1, 'Jo', via)).rejects.toThrow('email address');
   });

@@ -273,7 +273,7 @@ function CountModal({ item, by, onClose, onSaved }: { item: InventoryItem; by: s
   const diff = counted === '' ? 0 : Number(counted) - item.onHand;
   return (
     <Modal title={`Count ${item.name}`} onClose={onClose}>
-      <p className="text-xs text-slate-400">Biscuit thinks there are <b className="text-white">{item.onHand}</b> on hand ({item.reserved} reserved for orders).</p>
+      <p className="text-xs text-slate-400">Biscuit CRM thinks there are <b className="text-white">{item.onHand}</b> on hand ({item.reserved} reserved for orders).</p>
       <label className="block space-y-1 text-[11px] text-slate-400">Counted<input className={input} type="number" min={0} step="any" value={counted} onChange={e => setCounted(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))} /></label>
       <label className="block space-y-1 text-[11px] text-slate-400">Reason<select className={input} value={reason} onChange={e => setReason(e.target.value)}>{['Stock count', 'Damaged', 'Lost or stolen', 'Found', 'Used internally', 'Correction'].map(r => <option key={r}>{r}</option>)}</select></label>
       {diff !== 0 && <p className={`text-xs ${diff < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>Adjustment: {diff > 0 ? '+' : ''}{diff}</p>}

@@ -62,7 +62,7 @@ export default function AccountantDesk() {
   if (!books) return (
     <div className="max-w-xl space-y-6 pt-6">
       <h1 className="slab text-3xl font-extrabold">Open a client’s books</h1>
-      <p className="leading-relaxed text-slate-300">Your client can send you a file from Biscuit and a code to open it. You can look at everything, download it, ask questions and suggest entries. You can’t change their records.</p>
+      <p className="leading-relaxed text-slate-300">Your client can send you a file from Biscuit CRM and a code to open it. You can look at everything, download it, ask questions and suggest entries. You can’t change their records.</p>
       <form onSubmit={open} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <label className={label}>The file<input type="file" accept=".biscuit,.json" className={input} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <label className={label}>The code<input className={`${input} font-mono uppercase`} autoComplete="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABCD-1234-…" /></label>
@@ -80,7 +80,7 @@ export default function AccountantDesk() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="slab text-2xl font-extrabold">{books.business}</h1><p className="text-sm text-slate-400">As it was on {day(books.madeAt)}.{books.vatNumber ? ` VAT number ${books.vatNumber}.` : ''} Figures come from what’s recorded in Biscuit.</p></div>
+        <div><h1 className="slab text-2xl font-extrabold">{books.business}</h1><p className="text-sm text-slate-400">As it was on {day(books.madeAt)}.{books.vatNumber ? ` VAT number ${books.vatNumber}.` : ''} Figures come from what’s recorded in Biscuit CRM.</p></div>
         {mine.length > 0 && <button onClick={reply} className={`${btn} bg-amber-500 text-slate-950`}><Download className="h-4 w-4" /> Download your reply ({mine.length})</button>}
       </div>
       {mine.length > 0 && saved && <p role="status" className="text-sm text-emerald-300">Saved. Send that file to your client: the same code opens it.</p>}

@@ -208,13 +208,13 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
       if (!account) {
         if (fresh) saveIdentity(null); // can't tell who this is, so don't assume it's the last person
         if (result) window.history.replaceState(null, '', window.location.pathname);
-        return setState({ at: 'signed-out', error: fresh ? 'Signed in, but Biscuit could not check which account it was. Try again.' : endedNote() ? 'You signed out everywhere, so this computer was signed out too. Your records are still here: sign in again to open them.' : result ? RESULT_TEXT[result] || RESULT_TEXT.error : undefined });
+        return setState({ at: 'signed-out', error: fresh ? 'Signed in, but Biscuit CRM could not check which account it was. Try again.' : endedNote() ? 'You signed out everywhere, so this computer was signed out too. Your records are still here: sign in again to open them.' : result ? RESULT_TEXT[result] || RESULT_TEXT.error : undefined });
       }
       // An owner from before owners were kept: the last Google account used here.
       const hint = localStorage.getItem('biscuit_crm_user_email');
       if (hint && accessFor(account, 1).kind === 'unknown') addOwner({ provider: 'google', label: hint });
       await enter(account, true);
-    })().catch(() => setState({ at: 'signed-out', error: 'Biscuit could not finish signing you in. Check your connection and try again.' }));
+    })().catch(() => setState({ at: 'signed-out', error: 'Biscuit CRM could not finish signing you in. Check your connection and try again.' }));
   }, [enter]);
 
   useEffect(() => reloadOnAccountChange(), []);
@@ -227,7 +227,7 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
     setBusy(true);
     try { await fn(); } catch (e) {
       setBusy(false);
-      setState({ at: 'signed-out', error: e instanceof Error && e.message !== 'offline' ? e.message : 'Biscuit could not finish that. Check your connection and try again.' });
+      setState({ at: 'signed-out', error: e instanceof Error && e.message !== 'offline' ? e.message : 'Biscuit CRM could not finish that. Check your connection and try again.' });
     }
   };
   const goBack = run(async () => { await signOutCompletely(); window.location.replace('/'); });
@@ -305,7 +305,7 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
     <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center px-6 py-14">
       <section className="w-full max-w-lg p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl space-y-4" aria-label="Whose data is this">
         <h1 className="text-lg font-bold flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-amber-400" />
-          {state.at === 'link' ? 'Let another account open your data?' : state.at === 'ask' ? 'This browser has someone else’s Biscuit data' : 'There’s Biscuit data in this browser already'}
+          {state.at === 'link' ? 'Let another account open your data?' : state.at === 'ask' ? 'This browser has someone else’s Biscuit CRM data' : 'There’s Biscuit CRM data in this browser already'}
         </h1>
         {state.at === 'link' ? (
           <>
@@ -317,15 +317,15 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
           <>
             <p className="text-sm text-slate-300">
               You’re signed in as {state.account.label}. {state.at === 'ask'
-                ? <>The data here belongs to {state.owners.map(maskLabel).join(' and ')}, so Biscuit hasn’t opened it, and won’t sync it or back it up to your account.</>
-                : 'It’s from before Biscuit kept track of whose data was whose, so it hasn’t been opened yet.'}
+                ? <>The data here belongs to {state.owners.map(maskLabel).join(' and ')}, so Biscuit CRM hasn’t opened it, and won’t sync it or back it up to your account.</>
+                : 'It’s from before Biscuit CRM kept track of whose data was whose, so it hasn’t been opened yet.'}
             </p>
             <button disabled={busy} className={strong} onClick={separate(state.account)}><strong>Start separately</strong><span className={small}>Your own empty workspace. The other data stays as it is, hidden from you.</span></button>
             {state.at === 'unknown' && (
-              <button disabled={busy} className={plain} onClick={() => claim(state.account)}><strong>It’s mine: open it</strong><span className={small}>Only if you’ve used Biscuit in this browser before.</span></button>
+              <button disabled={busy} className={plain} onClick={() => claim(state.account)}><strong>It’s mine: open it</strong><span className={small}>Only if you’ve used Biscuit CRM in this browser before.</span></button>
             )}
             {state.at === 'ask' && !clouds.length && (
-              <button disabled={busy} className={plain} onClick={() => claim(state.account)}><strong>It’s my data too: open it</strong><span className={small}>{loadLock().pinHash ? 'You’ll need its passcode.' : 'It was made without an account, so Biscuit can’t check. Only say so if it’s yours.'}{state.account.provider === 'server' && ' From then on it opens with your server sign-in, not by typing a name.'}</span></button>
+              <button disabled={busy} className={plain} onClick={() => claim(state.account)}><strong>It’s my data too: open it</strong><span className={small}>{loadLock().pinHash ? 'You’ll need its passcode.' : 'It was made without an account, so Biscuit CRM can’t check. Only say so if it’s yours.'}{state.account.provider === 'server' && ' From then on it opens with your server sign-in, not by typing a name.'}</span></button>
             )}
             {clouds.length > 0 && state.account.provider === 'local' && <p className="text-xs text-slate-400">Is it yours? Go back and sign in with {clouds.map(maskLabel).join(' or ')}. A typed name can’t open it.</p>}
             {state.at === 'ask' && state.account.provider !== 'local' && clouds.map((o) => (

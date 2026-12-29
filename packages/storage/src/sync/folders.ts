@@ -47,6 +47,6 @@ export const ALL_FOLDERS: readonly Folder[] = ['everyone', 'money'];
 /** Throws for a kind that isn't on the list: better that it stops than that it goes to everyone. */
 export function folderOf(entityType: string): Folder {
   const f = FOLDER_OF.get(entityType);
-  if (!f) throw new Error(`“${entityType}” isn’t in sync/folders.ts, so Biscuit can’t tell who should receive it.`);
+  if (!f) throw new Error(`“${entityType}” isn’t in sync/folders.ts, so Biscuit CRM can’t tell who should receive it.`);
   return f;
 }

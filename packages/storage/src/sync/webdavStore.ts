@@ -99,14 +99,14 @@ export async function proveServerLogin(c: WebDavConfig, f: typeof fetch = ((i: a
   if (mine.status === 403) throw new Error('Your server knows that account, but it isn’t allowed to open this folder.');
   if (mine.status === 404) throw new Error('Your server has no folder at that address.');
   if (mine.status !== 207) throw new Error(`That address doesn’t look like a WebDAV folder (the server answered ${mine.status}).`);
-  try { anyone = await ask({}); } catch { throw new Error('Biscuit couldn’t confirm that the folder needs a password. If your server has its own address, its CORS settings must cover refused requests (401) too.'); }
+  try { anyone = await ask({}); } catch { throw new Error('Biscuit CRM couldn’t confirm that the folder needs a password. If your server has its own address, its CORS settings must cover refused requests (401) too.'); }
   if (anyone.status !== 401) throw new Error('That folder opens without a password, so it can’t show who you are. Make the server ask for one, then sign in.');
 }
 
 // Never followed: a redirect could carry a whole backup to a different server.
 // Browsers hide the details of one they were told not to follow (opaqueredirect, status 0).
 const isRedirect = (r: Response) => r.type === 'opaqueredirect' || [301, 302, 303, 307, 308].includes(r.status);
-const REDIRECTED = 'Your server tried to send Biscuit to a different address, so nothing was sent on. Enter the folder’s final address.';
+const REDIRECTED = 'Your server tried to send Biscuit CRM to a different address, so nothing was sent on. Enter the folder’s final address.';
 
 const basicAuth = (c: WebDavConfig) => 'Basic ' + btoa(unescape(encodeURIComponent(`${c.username}:${c.password}`)));
 
@@ -126,7 +126,7 @@ export function checkWebDavUrl(url: string, extra?: string, ownOrigin?: string):
   // Served from Biscuit's own address (a reverse proxy, the recommended set-up): always allowed.
   const own = ownOrigin ?? (typeof window !== 'undefined' ? window.location.origin : '');
   if (u.origin !== own && !allowedServerOrigins(extra).includes(u.origin)) {
-    throw new Error(`This copy of Biscuit isn't set up to reach ${u.origin}. Your own server works with a copy of Biscuit you run yourself, with ${u.origin} in NEXT_PUBLIC_CSP_CONNECT_EXTRA. See docs/own-storage.md.`);
+    throw new Error(`This copy of Biscuit CRM isn't set up to reach ${u.origin}. Your own server works with a copy of Biscuit CRM you run yourself, with ${u.origin} in NEXT_PUBLIC_CSP_CONNECT_EXTRA. See docs/own-storage.md.`);
   }
   return u.toString().replace(/\/?$/, '/');
 }
@@ -178,7 +178,7 @@ export class WebDavClient {
     // No cookies: a session the server set for someone else must never decide who is writing.
     const res = await this.f(this.url(path), { method, body: init.body, credentials: 'omit', redirect: 'manual', headers: { Authorization: basicAuth(this.cfg), ...init.headers } })
       // The browser says no more than "Failed to fetch", whatever went wrong.
-      .catch(() => { throw new DavError('Your server can’t be reached. Check you’re online and the server’s on. Biscuit will keep trying.', 0); });
+      .catch(() => { throw new DavError('Your server can’t be reached. Check you’re online and the server’s on. Biscuit CRM will keep trying.', 0); });
     if (isRedirect(res)) throw new DavError(REDIRECTED, 400);
     return res;
   }
@@ -242,7 +242,7 @@ function asResult(e: any): Result<never> {
   const s = e?.httpStatus;
   if (s === 401 || s === 403) return fail('permission_denied', e.message);
   if (s === 404) return fail('not_found', e.message);
-  if (s === 429 || s >= 500 || !s) return fail('provider_outage', e?.message || 'The server could not be reached. Check the address and that it allows this copy of Biscuit (CORS).', { retryAfterMs: 10_000 });
+  if (s === 429 || s >= 500 || !s) return fail('provider_outage', e?.message || 'The server could not be reached. Check the address and that it allows this copy of Biscuit CRM (CORS).', { retryAfterMs: 10_000 });
   return fail('invalid', e.message);
 }
 

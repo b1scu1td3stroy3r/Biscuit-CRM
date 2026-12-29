@@ -67,7 +67,7 @@ export interface Match { key: string; contactId: number; /** The quote, invoice 
 export type StopWhen = 'bought' | 'in_touch';
 export const STOPS: { kind: StopWhen; label: string; hint: string }[] = [
   { kind: 'bought', label: 'they buy', hint: 'They accept a quote, or you issue them an invoice.' },
-  { kind: 'in_touch', label: 'they get in touch', hint: 'A website form, booking or chat, a customer ticket, or a call you’ve logged where you spoke. Biscuit can’t see email replies.' },
+  { kind: 'in_touch', label: 'they get in touch', hint: 'A website form, booking or chat, a customer ticket, or a call you’ve logged where you spoke. Biscuit CRM can’t see email replies.' },
 ];
 
 export interface Automation {
@@ -268,7 +268,7 @@ export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, '
       if (s.body.replace(/\{\{[^}]*\}\}/g, '').trim().length < 20) out.push(`${at}write the message.`);
     }
     const bad = s.kind === 'email' ? [...unknownMergeFields(s.subject), ...unknownMergeFields(s.body)] : s.kind === 'task' ? unknownMergeFields(s.title) : [];
-    if (bad.length) out.push(`${at}Biscuit doesn’t know ${bad.map(b => `{{${b}}}`).join(', ')}.`);
+    if (bad.length) out.push(`${at}Biscuit CRM doesn’t know ${bad.map(b => `{{${b}}}`).join(', ')}.`);
     if (s.kind === 'split') {
       if (!s.yes.length && !s.no.length) out.push(`${at}add a step to the yes or the no side.`);
       if (s.within && !(s.within.amount > 0 && s.within.amount <= 365)) out.push(`${at}wait between 1 and 365.`);

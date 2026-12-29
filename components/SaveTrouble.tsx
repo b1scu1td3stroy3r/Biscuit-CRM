@@ -64,7 +64,7 @@ export function NewerBiscuit() {
     <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-sky-100">
       <span className="flex items-center gap-2">
         <RefreshCw className="h-4 w-4 shrink-0" />
-        {newer === 'tab' ? 'Biscuit was updated in another tab. Save what you’re doing, then reload this one before you carry on.' : 'There’s a newer Biscuit. Save what you’re doing, then reload to use it.'}
+        {newer === 'tab' ? 'Biscuit CRM was updated in another tab. Save what you’re doing, then reload this one before you carry on.' : 'There’s a newer Biscuit CRM. Save what you’re doing, then reload to use it.'}
       </span>
       <span className="flex shrink-0 gap-2">
         {newer === 'live' && <button type="button" onClick={() => setUntil(Date.now() + LATER)} className="px-2 py-1 underline">Later</button>}

@@ -100,7 +100,7 @@ function Access({ to, by, rows }: { to: PageFor; by?: string; rows: PortalAccess
       ))}
       {ended.map((a) => (
         <div key={a.id} className="flex items-start justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-amber-100">
-          <span>{a.email}: {ENDED[a.ended!]}{!a.cleared && ' The portal hasn’t been told yet, so it may still work. Biscuit keeps trying.'}</span>
+          <span>{a.email}: {ENDED[a.ended!]}{!a.cleared && ' The portal hasn’t been told yet, so it may still work. Biscuit CRM keeps trying.'}</span>
           <button disabled={busy} aria-label={`Dismiss the message about ${a.email}`} onClick={() => act(async () => { await removeAccess(a.id); return 'Dismissed.'; })} className="hover:text-white"><X className="h-3.5 w-3.5" /></button>
         </div>
       ))}
@@ -233,13 +233,13 @@ export default function CustomerPortal({ contacts, by, me }: { contacts: Contact
   const listed = people.filter((c) => mine(c).length || String(c.id) === chosen).sort((a, b) => Number(String(b.id) === chosen) - Number(String(a.id) === chosen));
   return (
     <div className="space-y-4">
-      <p className="max-w-2xl text-xs text-slate-400">Give a customer a private page with their own quotes, invoices and visits. They sign in with a link you email them, so there’s no password. Biscuit sends their page a fresh copy while it’s open here; nothing on the page can change your records. If they say yes to a quote, a person here confirms it. Messages become support tickets, unless you share a channel with them in Messages. Suppliers get a page from their channel too. Business customers can also order stock, if you switch it on for them.</p>
+      <p className="max-w-2xl text-xs text-slate-400">Give a customer a private page with their own quotes, invoices and visits. They sign in with a link you email them, so there’s no password. Biscuit CRM sends their page a fresh copy while it’s open here; nothing on the page can change your records. If they say yes to a quote, a person here confirms it. Messages become support tickets, unless you share a channel with them in Messages. Suppliers get a page from their channel too. Business customers can also order stock, if you switch it on for them.</p>
       <p role="note" className="flex max-w-2xl gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> Experimental. It holds real invoices on the internet, and nobody outside the project has tried to break in yet. Until they have, try it with made-up customers only.</p>
       <NoteBox note={note} />
       {!on ? <Connect onDone={() => setOn(true)} /> : (
         <>
           <div className={`${card} flex flex-wrap items-center gap-2 text-xs`}>
-            <span className={`mr-auto ${run?.error ? 'text-rose-300' : 'text-slate-300'}`}>{run?.error ? `Pages aren’t being updated. ${run.error}` : run ? `Pages checked at ${new Date(run.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}.` : 'Pages are checked every minute while Biscuit is open.'}</span>
+            <span className={`mr-auto ${run?.error ? 'text-rose-300' : 'text-slate-300'}`}>{run?.error ? `Pages aren’t being updated. ${run.error}` : run ? `Pages checked at ${new Date(run.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}.` : 'Pages are checked every minute while Biscuit CRM is open.'}</span>
             <button disabled={busy} onClick={() => act(async () => { const n = await keepPortal(true); await collectReplies(true); return n ? `Sent ${n} fresh ${n === 1 ? 'copy' : 'copies'}.` : 'Nobody has access yet.'; })} className={`${btn} bg-slate-800 text-slate-200`}><RefreshCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} /> Update now</button>
             <button disabled={busy} onClick={() => { if (confirm('Disconnect this computer? Customers keep their access, but their pages stop updating from here.')) { disconnectPortal(); setOn(false); } }} className={`${btn} bg-slate-800 text-slate-200`}>Disconnect</button>
             <button disabled={busy} onClick={() => { if (confirm('Switch the portal off for everyone? Every customer is signed out and their page is deleted. You’d have to send new links.')) act(async () => { await switchOffPortal(); setOn(false); return 'It’s off, and every page has been deleted.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Switch off</button>

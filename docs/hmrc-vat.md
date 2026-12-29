@@ -1,6 +1,6 @@
 # HMRC Making Tax Digital for VAT
 
-Biscuit submits 9-box VAT returns straight to HMRC through the VAT (MTD) API.
+Biscuit CRM submits 9-box VAT returns straight to HMRC through the VAT (MTD) API.
 It starts in HMRC's sandbox; production needs HMRC's approval (see the end).
 
 ## How it fits together
@@ -21,7 +21,7 @@ Scopes are `read:vat write:vat` only. The access token (4 hours) and the
 single-use refresh token (18 months) stay in HttpOnly cookies scoped to
 `/api/auth`; the browser never sees either. Routes that change anything check
 the `Origin` header as well as relying on SameSite=Lax cookies. Signing out of
-Biscuit clears the HMRC cookies.
+Biscuit CRM clears the HMRC cookies.
 
 The figures come from the same `computeVatReturn` as the on-screen 9 boxes,
 for the dates of the HMRC period chosen (not the calendar quarter). The body is
@@ -35,8 +35,8 @@ business must tick HMRC's declaration before anything is sent. HMRC's receipt
 - Boxes 1 and 4 come from the VAT accounts, boxes 6 and 7 from the sales and cost entries and their VAT codes (`packages/storage/src/vat.ts`).
 - Services supplied outside the UK (`overseas`) count in box 6 with no VAT. Entries `outside_scope` count nowhere.
 - **Supplier bills typed in by hand** keep the invoice date, VAT rate and VAT amount entered. On cash basis the VAT is claimed on the day the bill is paid.
-- **Leaving the cash accounting scheme** adds the VAT on unpaid sales invoices, and on unpaid supplier bills, to the ledger on the day of the switch (`leaveCashAccounting`). Biscuit shows the amounts first. HMRC can allow 6 more months for the sales part (VAT Notice 731, section 6.4); Biscuit doesn't spread it.
-- The reverse charge is worked out on bills only: from UK subcontractors ([cis-and-reports.md](cis-and-reports.md#domestic-reverse-charge)) and for services from abroad ([foreign-bills.md](foreign-bills.md)). Invoices you send can't use it yet. Biscuit doesn't do postponed import VAT, partial exemption, or the flat rate, retail and margin schemes. Someone other than the developer reviewed the VAT rules and ledger on 24 December 2026, using the two-person SharePoint test's figures.
+- **Leaving the cash accounting scheme** adds the VAT on unpaid sales invoices, and on unpaid supplier bills, to the ledger on the day of the switch (`leaveCashAccounting`). Biscuit CRM shows the amounts first. HMRC can allow 6 more months for the sales part (VAT Notice 731, section 6.4); Biscuit CRM doesn't spread it.
+- The reverse charge is worked out on bills only: from UK subcontractors ([cis-and-reports.md](cis-and-reports.md#domestic-reverse-charge)) and for services from abroad ([foreign-bills.md](foreign-bills.md)). Invoices you send can't use it yet. Biscuit CRM doesn't do postponed import VAT, partial exemption, or the flat rate, retail and margin schemes. Someone other than the developer reviewed the VAT rules and ledger on 24 December 2026, using the two-person SharePoint test's figures.
 
 ## Environment variables (Vercel)
 
@@ -62,8 +62,8 @@ Sent: `Gov-Client-Connection-Method`, `Gov-Client-Browser-JS-User-Agent`,
 Not sent, and why (HMRC asks for this when applying for production):
 
 - `Gov-Client-Public-Port`: Vercel does not pass the client's source port to the app.
-- `Gov-Client-Multi-Factor`: Biscuit has no multi-factor step of its own; people sign in with Google or Microsoft, whose own checks Biscuit cannot see.
-- `Gov-Vendor-License-IDs`: Biscuit is free and issues no licences.
+- `Gov-Client-Multi-Factor`: Biscuit CRM has no multi-factor step of its own; people sign in with Google or Microsoft, whose own checks Biscuit CRM cannot see.
+- `Gov-Vendor-License-IDs`: Biscuit CRM is free and issues no licences.
 
 The browser's values are only accepted if they match the expected format; the
 connection method and IP addresses are always set by the server. Use **Check
@@ -77,6 +77,6 @@ fraud prevention headers** on the panel (sandbox only) to run HMRC's validator.
 
 ## Before production
 
-See [hmrc-production.md](hmrc-production.md) for HMRC's questions, Biscuit's answers, and what is still to do (proof of registration, accessibility check, pen test write-up, ICO checklist).
+See [hmrc-production.md](hmrc-production.md) for HMRC's questions, Biscuit CRM's answers, and what is still to do (proof of registration, accessibility check, pen test write-up, ICO checklist).
 
 - Still to build: agents filing for clients.

@@ -240,7 +240,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
               <input type="date" value={form.expiresOn} onChange={e => setForm({ ...form, expiresOn: e.target.value })} aria-label="Expires" className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-slate-200" />
             </label>
             <button className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">{form.id ? 'Save' : 'Add record'}</button>
-            {form.kind === 'right_to_work' && <p className="col-span-2 md:col-span-6 text-[11px] text-slate-500">Only needed when someone's permission to work is time-limited: set the date their follow-up check is due. Biscuit reminds you 60 days before. Don't record nationality or immigration details here; keep the check itself with your HR records.</p>}
+            {form.kind === 'right_to_work' && <p className="col-span-2 md:col-span-6 text-[11px] text-slate-500">Only needed when someone's permission to work is time-limited: set the date their follow-up check is due. Biscuit CRM reminds you 60 days before. Don't record nationality or immigration details here; keep the check itself with your HR records.</p>}
           </form>
 
           {current.length === 0 ? (

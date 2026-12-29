@@ -263,7 +263,7 @@ export function addCompany(a: Account, name: string, from?: string, currency = '
   const r = read(), called = name.trim();
   if (!called) throw new Error('Give the company a name.');
   const here = companiesOf(a);
-  if (from !== undefined && !/^[0-9a-f]{12}$/.test(from)) throw new Error('That isn’t one of Biscuit’s backups.');
+  if (from !== undefined && !/^[0-9a-f]{12}$/.test(from)) throw new Error('That isn’t one of Biscuit CRM’s backups.');
   if (from && here.some((c) => c.company === from)) throw new Error('That company is in this browser already.');
   if (here.some((c) => sameName(c.name, called))) throw new Error(`There’s a company called ${called} here already.`);
   if (here.some((c) => !c.name)) throw new Error('Name the company you have open first, so you can tell them apart.');

@@ -1,17 +1,17 @@
 # Your own storage: a folder, a network drive, or your own server
 
-Biscuit normally keeps backups and shared records in your Google Drive or Microsoft OneDrive and SharePoint. A business that wants to keep everything in-house, or doesn't use Google or Microsoft at all, has two other options. They work alongside the cloud (for example, a second backup copy) or instead of it.
+Biscuit CRM normally keeps backups and shared records in your Google Drive or Microsoft OneDrive and SharePoint. A business that wants to keep everything in-house, or doesn't use Google or Microsoft at all, has two other options. They work alongside the cloud (for example, a second backup copy) or instead of it.
 
 | Option | Works on | Needs | Good for |
 | :--- | :--- | :--- | :--- |
-| **Folder or network drive** | Any copy of Biscuit, including the shared site, in **Chrome or Edge** | A folder on the computer, or a NAS or Windows file share mapped as a drive | Sole traders, offices with a NAS, no cloud account at all |
-| **Own server (WebDAV)** | A copy of Biscuit **you run yourself** | Nextcloud, ownCloud, Synology or QNAP WebDAV, or a web server with WebDAV | Businesses already running their own file server |
+| **Folder or network drive** | Any copy of Biscuit CRM, including the shared site, in **Chrome or Edge** | A folder on the computer, or a NAS or Windows file share mapped as a drive | Sole traders, offices with a NAS, no cloud account at all |
+| **Own server (WebDAV)** | A copy of Biscuit CRM **you run yourself** | Nextcloud, ownCloud, Synology or QNAP WebDAV, or a web server with WebDAV | Businesses already running their own file server |
 
-## Using Biscuit without a Google or Microsoft account
+## Using Biscuit CRM without a Google or Microsoft account
 
 On the sign-in page choose **Use without a Google or Microsoft account**, enter your name, and say whether it's just you (you get full control, as a sole trader) or you work in a team (pick your department). Your records stay in this browser; add a folder or server for backups and sharing straight away.
 
-**Set a passcode when Biscuit offers.** It's on the setup checklist, and Biscuit asks again the next time you open it with records saved. A typed name proves nothing, so without one anyone using the same browser can type your name and open your data. With one, Biscuit asks for it every time that name signs in. You can set or change it later under Backups → Screen lock. It can't be reset: if you forget it, sign in with a different name and restore your latest backup. It doesn't encrypt your data.
+**Set a passcode when Biscuit CRM offers.** It's on the setup checklist, and Biscuit CRM asks again the next time you open it with records saved. A typed name proves nothing, so without one anyone using the same browser can type your name and open your data. With one, Biscuit CRM asks for it every time that name signs in. You can set or change it later under Backups → Screen lock. It can't be reset: if you forget it, sign in with a different name and restore your latest backup. It doesn't encrypt your data.
 
 If your business runs its own server, sign in with that instead ([below](#4-sign-in-with-it)): your server checks who you are.
 
@@ -19,17 +19,17 @@ Email still works without an account: invoices and reminders are downloaded and 
 
 ## Folder or network drive
 
-**Backups:** Backups → **Choose folder**. Biscuit writes verified backups to `Biscuit/Backups` inside it, every ten minutes while open, keeping the newest five and one a day for 14 days. Older ones move to `Biscuit/Backups/Bin`.
+**Backups:** Backups → **Choose folder**. Biscuit CRM writes verified backups to `Biscuit/Backups` inside it, every ten minutes while open, keeping the newest five and one a day for 14 days. Older ones move to `Biscuit/Backups/Bin`.
 
-**Team sync:** Tools → Team sync → **Folder or network drive** → Choose folder → **Find shared spaces** → create or use a space → switch sync **On**. Everyone who should share records picks **the same network folder** in their own Biscuit. (Biscuit makes a folder called `Biscuit` inside it; choosing that one works too.) Each device writes its own change files, so two people never overwrite each other.
+**Team sync:** Tools → Team sync → **Folder or network drive** → Choose folder → **Find shared spaces** → create or use a space → switch sync **On**. Everyone who should share records picks **the same network folder** in their own Biscuit CRM. (Biscuit CRM makes a folder called `Biscuit` inside it; choosing that one works too.) Each device writes its own change files, so two people never overwrite each other.
 
-**Backups and team sync use different folders.** Colleagues can open the team folder, and a backup holds records that stay on your device (business details, leave, HR), so Biscuit won't put backups in the team folder or anywhere inside it. Choose a folder only you can open for backups. (Before 24 Dec 2026 the two shared one setting; if you used a folder for team sync then, choose a backup folder again.)
+**Backups and team sync use different folders.** Colleagues can open the team folder, and a backup holds records that stay on your device (business details, leave, HR), so Biscuit CRM won't put backups in the team folder or anywhere inside it. Choose a folder only you can open for backups. (Before 24 Dec 2026 the two shared one setting; if you used a folder for team sync then, choose a backup folder again.)
 
 Things to know:
 
 - After restarting the browser, Chrome asks once for permission to use the folder again (Team sync → *Allow access again*, or Backups → *Back up now*). Choose *Allow on every visit* if you don't want to be asked each time. Until then, team sync and automatic backups to the folder wait.
 - Who can open the folder is decided by the computer or the network share's permissions. Give each department its own share if they shouldn't see each other's records.
-- A folder doesn't record who wrote each file the way Drive and SharePoint do, so Biscuit **signs** every change instead (see [Who wrote what](#who-wrote-what)).
+- A folder doesn't record who wrote each file the way Drive and SharePoint do, so Biscuit CRM **signs** every change instead (see [Who wrote what](#who-wrote-what)).
 - Firefox and Safari can't use folders this way. Use Chrome or Edge, or the own-server option.
 
 ### Network drives on Linux
@@ -42,11 +42,11 @@ mkdir -p ~/biscuit-share
 sudo mount -t cifs "//server/share" ~/biscuit-share -o username=YOURNAME,uid=$(id -u),gid=$(id -g)
 ```
 
-It asks for the share's password. Then choose `biscuit-share` in Biscuit. The connection lasts until you restart the computer; to make it permanent, add it to `/etc/fstab` with a credentials file only root can read, not the password itself.
+It asks for the share's password. Then choose `biscuit-share` in Biscuit CRM. The connection lasts until you restart the computer; to make it permanent, add it to `/etc/fstab` with a credentials file only root can read, not the password itself.
 
 ## Own server (WebDAV)
 
-The shared site at biscuitcrm.app only lets the browser talk to Google, Microsoft, Stripe and the webhook relay. That keeps its security policy strict, so your own server needs **your own copy of Biscuit**. It's free and open source.
+The shared site at biscuitcrm.app only lets the browser talk to Google, Microsoft, Stripe and the webhook relay. That keeps its security policy strict, so your own server needs **your own copy of Biscuit CRM**. It's free and open source.
 
 ### 1. Run your own copy
 
@@ -61,12 +61,12 @@ npm run build && npm start     # serves on port 3000; put it behind https
 
 You don't need Google, Microsoft or HMRC settings unless you use them. Always set these two in `.env.local`, before building:
 
-- `NEXT_PUBLIC_APP_URL`: the address people type, such as `https://crm.yourcompany.co.uk`. Without it, Biscuit behind a web server refuses its own requests, because they look as if they come from another site.
-- `TOKEN_ENCRYPTION_KEY`: from `openssl rand -base64 32`. Without it, Biscuit won't save a Stripe key unless Google or Microsoft sign-in is set up.
+- `NEXT_PUBLIC_APP_URL`: the address people type, such as `https://crm.yourcompany.co.uk`. Without it, Biscuit CRM behind a web server refuses its own requests, because they look as if they come from another site.
+- `TOKEN_ENCRYPTION_KEY`: from `openssl rand -base64 32`. Without it, Biscuit CRM won't save a Stripe key unless Google or Microsoft sign-in is set up.
 
-### 2. Let Biscuit reach your server
+### 2. Let Biscuit CRM reach your server
 
-**Easiest: same address.** Serve Biscuit and your WebDAV folder from one address with a reverse proxy, for example `https://biscuit.yourcompany.co.uk/` for Biscuit and `https://biscuit.yourcompany.co.uk/biscuit/` proxied to a shared folder called `biscuit` on the NAS. The browser treats it as Biscuit's own address, so no CORS or extra settings are needed. nginx example:
+**Easiest: same address.** Serve Biscuit CRM and your WebDAV folder from one address with a reverse proxy, for example `https://biscuit.yourcompany.co.uk/` for Biscuit CRM and `https://biscuit.yourcompany.co.uk/biscuit/` proxied to a shared folder called `biscuit` on the NAS. The browser treats it as Biscuit CRM's own address, so no CORS or extra settings are needed. nginx example:
 
 ```nginx
 location /biscuit/ {                         # the same path as on the WebDAV server
@@ -83,28 +83,28 @@ location / {
 }
 ```
 
-**Keep the path and the host the same on both sides**, as above. When Biscuit moves a file (an old backup to the bin, a forged change to `rejected/`), the new name travels in a `Destination` header, which proxies don't rewrite. If the proxy changes the path or host, moves fail: old backups pile up, and a forged file can block someone's changes. The example here did that before 27 December 2026, so if you copied it, please update yours and enter the new address in Biscuit. For Nextcloud, proxy `/remote.php/dav/` and add Biscuit's address to `trusted_domains`.
+**Keep the path and the host the same on both sides**, as above. When Biscuit CRM moves a file (an old backup to the bin, a forged change to `rejected/`), the new name travels in a `Destination` header, which proxies don't rewrite. If the proxy changes the path or host, moves fail: old backups pile up, and a forged file can block someone's changes. The example here did that before 27 December 2026, so if you copied it, please update yours and enter the new address in Biscuit CRM. For Nextcloud, proxy `/remote.php/dav/` and add Biscuit CRM's address to `trusted_domains`.
 
-**Or a separate address.** Add the server to `NEXT_PUBLIC_CSP_CONNECT_EXTRA` before building (for example `NEXT_PUBLIC_CSP_CONNECT_EXTRA="https://cloud.yourcompany.co.uk"`), and allow Biscuit's address in the server's CORS settings: methods `GET PUT PROPFIND MKCOL MOVE DELETE OPTIONS`, headers `Authorization Content-Type Depth Destination Overwrite If-None-Match`. Nextcloud needs an app for CORS on WebDAV (for example *WebAppPassword*); many NAS WebDAV servers can't do CORS, so use the same-address method.
+**Or a separate address.** Add the server to `NEXT_PUBLIC_CSP_CONNECT_EXTRA` before building (for example `NEXT_PUBLIC_CSP_CONNECT_EXTRA="https://cloud.yourcompany.co.uk"`), and allow Biscuit CRM's address in the server's CORS settings: methods `GET PUT PROPFIND MKCOL MOVE DELETE OPTIONS`, headers `Authorization Content-Type Depth Destination Overwrite If-None-Match`. Nextcloud needs an app for CORS on WebDAV (for example *WebAppPassword*); many NAS WebDAV servers can't do CORS, so use the same-address method.
 
 ### 3. Connect
 
 Tools → Team sync → **Own server (WebDAV)**: the folder address, your username and an **app password**. Then **Run a live check**. Backups to the server appear in the Backups panel once it's saved.
 
-**Who can open your backups.** Each username's backups go in their own folder, `Biscuit/Backups/<username>-<code>`, and Biscuit only ever offers you your own. That doesn't stop someone reading the files by hand: a backup is a plain file holding everything on your device, including leave, HR and business set-up, and your server decides who can open it. If colleagues use the same server folder, either give each person a private folder as well and sign in with that, or limit each backup folder to its owner on the server. [Encrypt your backups](encrypted-backups.md) and they can't be read without your passphrase, whoever can open the folder.
+**Who can open your backups.** Each username's backups go in their own folder, `Biscuit/Backups/<username>-<code>`, and Biscuit CRM only ever offers you your own. That doesn't stop someone reading the files by hand: a backup is a plain file holding everything on your device, including leave, HR and business set-up, and your server decides who can open it. If colleagues use the same server folder, either give each person a private folder as well and sign in with that, or limit each backup folder to its owner on the server. [Encrypt your backups](encrypted-backups.md) and they can't be read without your passphrase, whoever can open the folder.
 
-Backups made before this change sit directly in `Biscuit/Backups`. Biscuit no longer offers them, because it can't tell whose they are. To use one, move the `.json` file and its `.json.sha256` file into your own folder.
+Backups made before this change sit directly in `Biscuit/Backups`. Biscuit CRM no longer offers them, because it can't tell whose they are. To use one, move the `.json` file and its `.json.sha256` file into your own folder.
 
 ### 4. Sign in with it
 
-On the sign-in page choose **Sign in with your own server**, then enter the folder address, your username and app password, your name and your role. Biscuit asks the server to open the folder twice: with your password, which must work, and without one, which must be refused. A folder that anyone can open is turned down, because it can't show who you are.
+On the sign-in page choose **Sign in with your own server**, then enter the folder address, your username and app password, your name and your role. Biscuit CRM asks the server to open the folder twice: with your password, which must work, and without one, which must be refused. A folder that anyone can open is turned down, because it can't show who you are.
 
-- The password goes only to your server. It's held in memory and never saved, so Biscuit asks again whenever the page is reloaded or reopened, including once more when signing in switches a shared computer to a different person's data. A browser password manager makes that one click.
+- The password goes only to your server. It's held in memory and never saved, so Biscuit CRM asks again whenever the page is reloaded or reopened, including once more when signing in switches a shared computer to a different person's data. A browser password manager makes that one click.
 - Your data opens only for that exact folder address and username (capital letters count).
 - If the server is off you can't sign in, but a page that's already open carries on.
 - On a separate address, the server's CORS settings must also cover refused requests (401). In nginx that means `add_header … always`.
 - Already have data under a typed name? Sign in with your server, choose **It's my data too**, and enter the passcode if there is one. From then on the typed name no longer opens it.
-- If you sign in another way and only use the server for backups or team sync, Biscuit asks for its password once each time the page opens. Both wait until then.
+- If you sign in another way and only use the server for backups or team sync, Biscuit CRM asks for its password once each time the page opens. Both wait until then.
 
 | Server | Folder address looks like |
 | :--- | :--- |
@@ -116,8 +116,8 @@ On the sign-in page choose **Sign in with your own server**, then enter the fold
 
 Things to know:
 
-- Use an app password limited to files, not your main password. Biscuit forgets it when the page closes.
-- Leave the username and password out of the address, and enter the folder's final address: Biscuit doesn't follow redirects, so a backup can't be sent on to another server.
+- Use an app password limited to files, not your main password. Biscuit CRM forgets it when the page closes.
+- Leave the username and password out of the address, and enter the folder's final address: Biscuit CRM doesn't follow redirects, so a backup can't be sent on to another server.
 - Some servers have one login for everyone (the TrueNAS WebDAV app does). Then anyone can open anyone's backups, and signing in with the server can't tell people apart. [Encrypt your backups](encrypted-backups.md), or use a server with an account each.
 - Not every server slows down password guessing. Use a long random app password, and don't open the server to the internet.
 - Files are never overwritten: uploads ask the server to refuse a file that already exists.
@@ -125,19 +125,19 @@ Things to know:
 
 ## Who wrote what
 
-Google Drive and SharePoint record who wrote every file, and Biscuit relies on that. Folders and WebDAV servers don't, so Biscuit signs instead:
+Google Drive and SharePoint record who wrote every file, and Biscuit CRM relies on that. Folders and WebDAV servers don't, so Biscuit CRM signs instead:
 
 - Each browser has its own signing key (ECDSA P-256). The private half is created so it can't be copied out of the browser.
 - The first time a device writes to a space it publishes its public key in `keys/`, once. Files are never overwritten, so that key is the device's key for good.
 - Every change file is signed. A file that isn't signed by its device's key (forged, edited afterwards, or written by hand) is never listed or applied; it's ignored and noted in the browser console.
 - What's signed includes the space's name, so a genuine change copied from one space into another is refused. That also means **don't rename a space's folder**: create a new space instead.
 - Someone who plants a fake file to block a device's next change finds it moved to `rejected/` when that device writes the real one.
-- Each person's Biscuit remembers the key it first saw for every device. Even if someone with delete rights replaces a device's key file, colleagues who already know that device reject what follows.
+- Each person's Biscuit CRM remembers the key it first saw for every device. Even if someone with delete rights replaces a device's key file, colleagues who already know that device reject what follows.
 - Team sync → **Devices writing here** lists each device with its owner's name and a short key. Read keys out to each other to be sure.
 
-What signing can't do: changes written by versions before 27 December 2026 don't name their space, so one of those could still be copied into a space where its device hasn't written since; someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
+What signing can't do: changes written by versions before 27 December 2026 don't name their space, so one of those could still be copied into a space where its device hasn't written since; someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit CRM has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
 
-Checking a signature means downloading the file. Biscuit does that for every file once each time it's opened, and after that only for new or changed ones. Before 29 December 2026 it did it for every file on every sync.
+Checking a signature means downloading the file. Biscuit CRM does that for every file once each time it's opened, and after that only for new or changed ones. Before 29 December 2026 it did it for every file on every sync.
 
 ## How it fits
 
@@ -153,7 +153,7 @@ Beyond the in-memory tests in `tests/ownStorage.test.ts`, the WebDAV and folder 
 | WsgiDAV 4 | Same as above | All passed |
 | TrueNAS 27.0.1 in a virtual machine, its WebDAV app over HTTPS, from another computer over Wi-Fi (27 December 2026) | Same as above, plus a backup reaching the bin and a 3 MB file, run directly rather than in a browser | All passed |
 | The nginx example above in front of Apache `mod_dav` (27 December 2026) | Same as above, plus old backups reaching the bin and a backup over 1 MB, run directly rather than in a browser | All passed |
-| Apache on HTTPS serving `/dav` and proxying Biscuit on the same address (the reverse-proxy set-up above), driven in real Chrome | No-account sign-in, saving the server, live check in the browser, creating a space, **Back up now**, then restoring that backup into a fresh browser profile | All passed, no CSP or console errors |
+| Apache on HTTPS serving `/dav` and proxying Biscuit CRM on the same address (the reverse-proxy set-up above), driven in real Chrome | No-account sign-in, saving the server, live check in the browser, creating a space, **Back up now**, then restoring that backup into a fresh browser profile | All passed, no CSP or console errors |
 | Real Chrome, folder option (Chrome's private file system standing in for the folder picker; same File System Access API) | Live check, creating a space, a signed change file and key file written to disk with no private key in it, **Devices writing here**, **Back up now**, and the same signing key still present after Chrome was restarted | All passed |
 
 This was server software, not NAS hardware. To repeat it on your own NAS, enable its WebDAV service, create a share and an app-specific user, then run:

@@ -1,6 +1,6 @@
 # Your own website
 
-Marketing → **Website**. Make a website in Biscuit, then put it on your own hosting, with one button or by uploading it. It's yours, and it's free apart from your own web address. Biscuit doesn't host it.
+Marketing → **Website**. Make a website in Biscuit CRM, then put it on your own hosting, with one button or by uploading it. It's yours, and it's free apart from your own web address. Biscuit CRM doesn't host it.
 
 The full plan is in the [design](website-builder.md), and all of it is built, with [events](events.md), free or paid for.
 
@@ -30,7 +30,7 @@ There's room for 200 pieces.
 
 ## Your forms, booking, help and jobs
 
-Pages you've already put on the web from Biscuit can be part of the menu.
+Pages you've already put on the web from Biscuit CRM can be part of the menu.
 
 - **Add a link to the menu**, then choose a form, booking page, event, your help articles, a job, or any other address. A button can go to the same places.
 - **Coming events** lists the [events](events.md) people can book, with a link to each one's page on your relay. Ones that are over come off the next time you publish.
@@ -38,11 +38,11 @@ Pages you've already put on the web from Biscuit can be part of the menu.
 - They still run on your own relay. The website only links to them.
 - Marketing → Results counts people who come this way under **website**.
 
-If you take one down, Biscuit won't let you publish a website that still links to it.
+If you take one down, Biscuit CRM won't let you publish a website that still links to it.
 
 ## Check and publish
 
-Biscuit lists what has to be put right, such as a button that goes nowhere or a picture with no description, and what's worth a look. Then it shows what's changed since last time.
+Biscuit CRM lists what has to be put right, such as a button that goes nowhere or a picture with no description, and what's worth a look. Then it shows what's changed since last time.
 
 Only the MD, and anyone they choose under Business details, can publish it.
 
@@ -50,14 +50,14 @@ Only the MD, and anyone they choose under Business details, can publish it.
 
 ## Update it with one button
 
-Your website can run on your own free Cloudflare account, and Biscuit can update it there. Setting it up takes about 20 minutes, once: follow the [set-up guide](../workers/website/README.md). Connect each computer that should be able to do it.
+Your website can run on your own free Cloudflare account, and Biscuit CRM can update it there. Setting it up takes about 20 minutes, once: follow the [set-up guide](../workers/website/README.md). Connect each computer that should be able to do it.
 
 1. Open **Check and publish**, look at what's changed, and tick that you're happy.
-2. Press **Update my website** and keep Biscuit open. Only what's changed is sent.
+2. Press **Update my website** and keep Biscuit CRM open. Only what's changed is sent.
 
 - **It changes all at once.** If it stops part way, visitors keep seeing the old one. Press it again.
-- **If the website isn't what Biscuit last put there,** it stops and says so. A colleague may have just updated it. You choose whether to replace it.
-- **Biscuit never has your Cloudflare key.** It has a publishing token, which can change the website and nothing else.
+- **If the website isn't what Biscuit CRM last put there,** it stops and says so. A colleague may have just updated it. You choose whether to replace it.
+- **Biscuit CRM never has your Cloudflare key.** It has a publishing token, which can change the website and nothing else.
 - News and jobs still wait until someone presses it. It doesn't update by itself.
 
 It hasn't been run on a real Cloudflare account yet.
@@ -71,7 +71,7 @@ It hasn't been run on a real Cloudflare account yet.
 3. Give it a name, drop the ZIP in, and choose **Deploy site**. Its address ends in `.pages.dev`.
 4. Next time, open the same project and choose **Create a new deployment**.
 
-These steps come from [Cloudflare's guide](https://developers.cloudflare.com/pages/get-started/direct-upload/), read on 27 December 2026. They haven't been tried with a Biscuit website on a real account yet.
+These steps come from [Cloudflare's guide](https://developers.cloudflare.com/pages/get-started/direct-upload/), read on 27 December 2026. They haven't been tried with a Biscuit CRM website on a real account yet.
 
 **Another host:** unzip it and upload everything inside to the folder they give you, often called `public_html`.
 
@@ -88,13 +88,13 @@ Put the date it runs out in your calendar. If it lapses, somebody else can buy i
 
 ## Your address will be public
 
-If you work from home, the law can mean showing where you live. Biscuit asks you to say yes to that first. A website can be copied, so taking it down later may not undo it. Some businesses use an accountant's address, or a paid one. Check with them, and with [the guidance](https://www.nibusinessinfo.co.uk/content/business-websites-legal-requirements), that yours can be used.
+If you work from home, the law can mean showing where you live. Biscuit CRM asks you to say yes to that first. A website can be copied, so taking it down later may not undo it. Some businesses use an accountant's address, or a paid one. Check with them, and with [the guidance](https://www.nibusinessinfo.co.uk/content/business-websites-legal-requirements), that yours can be used.
 
 This isn't legal advice. Read the privacy page through: it's a starting point, and it has to match what you really do.
 
 ## Private by design
 
-- Only what you type or pick goes in it. Nothing appears because it's in Biscuit.
+- Only what you type or pick goes in it. Nothing appears because it's in Biscuit CRM.
 - It has no code, no cookies and no visitor counting, and it loads nothing from anyone else. So it needs no cookie banner.
 - Pictures are drawn again, so where and when they were taken is gone.
 - What a customer said goes in only once you tick that they agreed.

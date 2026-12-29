@@ -1,15 +1,15 @@
-# Biscuit Dual-Cloud Foundation
+# Biscuit CRM Dual-Cloud Foundation
 **Status:** Adopted engineering specification. Progress: milestone A done ([inventory.md](inventory.md)); milestone B started ([migration.md](migration.md), `packages/storage/src/contract/`); sync engine and cloud-enforced access control designed and built against a simulated cloud ([sync-and-access.md](sync-and-access.md)), with the Google and Microsoft adapters next.
 
 ## 1. Non-negotiable principles
 
-- Biscuit is permanently free.
-- Biscuit does not sell or provide customer business-data storage.
+- Biscuit CRM is permanently free.
+- Biscuit CRM does not sell or provide customer business-data storage.
 - Customers own their Google Workspace or Microsoft 365 accounts, data and storage costs.
 - Google Workspace and Microsoft 365 are equal first-class providers.
 - Customer business data must not be persisted on Biscuit-owned infrastructure.
-- Each business brings its own data, storage, accounts and permissions. Biscuit's own hosting is only the app and the short-lived requests it needs for sign-in and similar.
-- Anything that needs a server running all the time, messages sent or a paid service runs on an account the business owns. What it costs, if anything, is said before it's switched on. A feature that could only work with Biscuit paying for it isn't built.
+- Each business brings its own data, storage, accounts and permissions. Biscuit CRM's own hosting is only the app and the short-lived requests it needs for sign-in and similar.
+- Anything that needs a server running all the time, messages sent or a paid service runs on an account the business owns. What it costs, if anything, is said before it's switched on. A feature that could only work with Biscuit CRM paying for it isn't built.
 - Operational metadata must be minimised and kept separate from business data.
 - Security follows CIA: confidentiality, integrity and availability.
 - Security accountability follows AAA: authentication, authorisation and accounting/accountability.
@@ -137,7 +137,7 @@ Existing IndexedDB data must be exported and verified before migration.
 
 Migration must preserve record identities and relationships, show validation errors, support retries and avoid deleting the source until destination verification succeeds.
 
-Customers must be able to export their data in a provider-neutral format and move between Google and Microsoft without Biscuit lock-in.
+Customers must be able to export their data in a provider-neutral format and move between Google and Microsoft without Biscuit CRM lock-in.
 
 ## 10. Delivery milestones
 

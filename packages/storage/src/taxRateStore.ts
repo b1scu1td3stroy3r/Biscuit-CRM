@@ -20,7 +20,7 @@ export async function keepRates(r: TaxRates, told = false): Promise<void> {
   globalThis.dispatchEvent?.(new Event(RATES_EVENT));
 }
 
-function mayChange() { if (ukTax()) throw new Error('Biscuit works out UK VAT by itself, so a company in the UK has no rates of its own.'); }
+function mayChange() { if (ukTax()) throw new Error('Biscuit CRM works out UK VAT by itself, so a company in the UK has no rates of its own.'); }
 
 /** The first one becomes the usual one. */
 export async function addRate(name: string, parts: TaxPart[], usual = false): Promise<OwnCode> {
@@ -28,7 +28,7 @@ export async function addRate(name: string, parts: TaxPart[], usual = false): Pr
   const code = makeCode(name, parts), now = taxRates(), had = now.list.find((r) => r.code === code);
   if (had && !had.off) throw new Error('You have that rate already.');
   if (now.list.some((r) => !r.off && ownTax(r.code)!.name.toLowerCase() === ownTax(code)!.name.toLowerCase())) throw new Error(`There’s a rate called ${ownTax(code)!.name} already. Give this another name, or stop using that one first.`);
-  if (!had && now.list.length >= MAX_RATES) throw new Error(`Biscuit can keep ${MAX_RATES} rates.`);
+  if (!had && now.list.length >= MAX_RATES) throw new Error(`Biscuit CRM can keep ${MAX_RATES} rates.`);
   await keepRates({ list: had ? now.list.map((r) => (r.code === code ? { code } : r)) : [...now.list, { code }], usual: usual || !now.usual ? code : now.usual });
   return code;
 }

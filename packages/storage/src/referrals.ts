@@ -72,7 +72,7 @@ export function referrals(contacts: Contact[], invoices: Invoice[], credits: Cre
   for (const c of people) {
     if (!isReferred(c)) continue;
     const from = typeof c.referredById === 'number' && c.referredById !== c.id ? byId.get(c.referredById) : undefined;
-    const name = from ? from.company || from.name : tidy(c.referredBy) || 'Someone no longer in Biscuit';
+    const name = from ? from.company || from.name : tidy(c.referredBy) || 'Someone no longer in Biscuit CRM';
     const key = from ? `c:${from.id}` : `n:${name.toLowerCase()}`;
     const mine = invoices.filter((i) => i.status !== 'draft' && i.status !== 'void' && belongsTo(i, c as { id?: number; syncId?: string }));
     const had = given(c), first = firstPaid(mine, credits);

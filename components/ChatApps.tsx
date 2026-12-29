@@ -56,7 +56,7 @@ export function AddChatCard({ me, contacts, onAdded }: { me: string; contacts: C
     <section aria-label="WhatsApp and Messenger" className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs text-slate-300">
       <div className="flex flex-wrap items-center justify-between gap-2"><p><MessageCircle className="mr-1 inline h-3.5 w-3.5 text-amber-400" /> Has a customer messaged you on WhatsApp or Messenger?</p><button aria-expanded={open} onClick={() => setOpen(!open)} className={`${btn} bg-slate-800 text-slate-200`}>{open ? 'Not now' : 'Add it here'}</button></div>
       {open && <div className="space-y-2">
-        <p className="text-slate-400">Biscuit can’t see either app, so paste in what they said. Your team can then see it and answer it like anything else.</p>
+        <p className="text-slate-400">Biscuit CRM can’t see either app, so paste in what they said. Your team can then see it and answer it like anything else.</p>
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="space-y-1">On<select className={input} value={via} onChange={(e) => setVia(e.target.value as ChatApp)}><option value="whatsapp">WhatsApp</option><option value="messenger">Messenger</option></select></label>
           <label className="space-y-1">Who from<input className={input} maxLength={120} list="chat-customers" value={name} onChange={(e) => setName(e.target.value)} /></label>

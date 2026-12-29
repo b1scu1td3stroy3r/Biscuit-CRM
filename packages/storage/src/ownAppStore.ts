@@ -56,7 +56,7 @@ export function checkGroup(scope: BoardScope, me: EmployeeProfile, people: Emplo
   if (isLocked(scope)) { if (!inCharge(scope, me)) throw new Error('Only whoever made that group can make an app for it.'); return; }
   if (!justMe({ scope }) && !canApprove(me)) throw new Error('Only someone who manages people can make an app for others. You can make one that’s just for you.');
 }
-export async function checkRoom() { if (await db.workApps.count() >= MAX_APPS) throw new Error(`Biscuit holds up to ${MAX_APPS} apps. Remove one first.`); }
+export async function checkRoom() { if (await db.workApps.count() >= MAX_APPS) throw new Error(`Biscuit CRM holds up to ${MAX_APPS} apps. Remove one first.`); }
 
 /** An app as someone's changing it. A board is one there already, or a new one from a template. */
 export interface AppDesign { name: string; about?: string; icon: AppIcon; scope: BoardScope; boards: ({ id: string } | { name: string; template: string })[]; /** They've been told which of their own boards other people will get. */ share?: boolean }

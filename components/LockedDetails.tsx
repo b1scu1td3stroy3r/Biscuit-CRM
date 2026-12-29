@@ -95,7 +95,7 @@ export function WhoCanSee() {
   useEffect(() => { const s = liveQuery(loadLockView).subscribe({ next: setV, error: (e) => setMsg({ ok: false, text: why(e) }) }); return () => s.unsubscribe(); }, []);
   const act = async (f: () => Promise<unknown>, done: string) => {
     setBusy(true); setMsg(null);
-    try { await f(); setMsg({ ok: true, text: done }); const r = await runTeamSyncNow(); if (r && Object.keys(r.report.errors).length) setMsg({ ok: false, text: `${done} It hasn’t reached your team yet. Biscuit will keep trying.` }); } catch (e) { setMsg({ ok: false, text: why(e) }); }
+    try { await f(); setMsg({ ok: true, text: done }); const r = await runTeamSyncNow(); if (r && Object.keys(r.report.errors).length) setMsg({ ok: false, text: `${done} It hasn’t reached your team yet. Biscuit CRM will keep trying.` }); } catch (e) { setMsg({ ok: false, text: why(e) }); }
     setBusy(false);
   };
   if (!v) return <p className="text-xs text-slate-400">Loading…</p>;
@@ -116,7 +116,7 @@ export function WhoCanSee() {
       </section>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.text}</p>}
       {!!v.behind?.list.length && <section className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100">
-        <p>You can’t lock anything yet. These computers were used in the last 30 days and aren’t up to date. An older version could share a locked detail again, so open Biscuit on each one and let it sync.</p>
+        <p>You can’t lock anything yet. These computers were used in the last 30 days and aren’t up to date. An older version could share a locked detail again, so open Biscuit CRM on each one and let it sync.</p>
         <ul className="list-disc pl-4">{v.behind.list.map((b, n) => <li key={n}>{b.who.includes('@') ? b.who : b.who ? 'A computer on your folder or server' : 'Someone’s computer'}, last used {new Date(b.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</li>)}</ul>
       </section>}
       {v.claims.map((c) => <Claim key={`${c.owner}${c.cid}${c.detail}`} c={c} name={detailName(c.detail, v.fields)} now={ownerName(v.locks.find((l) => l.detail === c.detail)!, v.people)} />)}
@@ -154,8 +154,8 @@ function Group({ g, v, busy, act }: { g: LockView['groups'][number]; v: LockView
         return (
           <li key={m.id} className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span><b className="text-slate-100">{name}{me ? ' (you)' : ''}</b> <span className="text-slate-400">{m.account ?? ''}{me || ready.length ? '' : waiting.length ? ' can’t see anything until you’ve checked their code' : ' hasn’t opened this version of Biscuit yet. They’ll be let in once they have'}</span>{(!p || p.status === 'Dormant') && <span className="font-semibold text-rose-300"> has left the team</span>}</span>
-              {own && !me && <button disabled={busy} className="font-semibold text-rose-300 hover:underline" onClick={() => { if (confirm(`Take ${name} out of ${g.name}? Biscuit removes what it covers from their computer and they get nothing new. They could have copied what they’ve already seen.`)) void act(() => takeOutOfGroup(g.id, m), `${name} is out.`); }}>Take out</button>}
+              <span><b className="text-slate-100">{name}{me ? ' (you)' : ''}</b> <span className="text-slate-400">{m.account ?? ''}{me || ready.length ? '' : waiting.length ? ' can’t see anything until you’ve checked their code' : ' hasn’t opened this version of Biscuit CRM yet. They’ll be let in once they have'}</span>{(!p || p.status === 'Dormant') && <span className="font-semibold text-rose-300"> has left the team</span>}</span>
+              {own && !me && <button disabled={busy} className="font-semibold text-rose-300 hover:underline" onClick={() => { if (confirm(`Take ${name} out of ${g.name}? Biscuit CRM removes what it covers from their computer and they get nothing new. They could have copied what they’ve already seen.`)) void act(() => takeOutOfGroup(g.id, m), `${name} is out.`); }}>Take out</button>}
             </div>
             {own && !me && waiting.map((c) => <div key={c.fp} className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
               {accounts ? <p>A computer on <b>{c.account}</b> says it’s {name}’s, but you added them as {m.account ?? 'someone without an email'}. Only let it in if you’ve checked with them.</p> : <p>Ring {name} or ask in person: does their computer show <b className="font-mono">{c.code}</b>? They’ll find it in Messages, under New channel or message.</p>}
@@ -181,8 +181,8 @@ function Locked({ v, mine, busy, act }: { v: LockView; mine: LockView['groups'];
       d === NOTE && !was ? `Keep a private note on each customer, for ${g.name} only?` : `${was ? 'Move' : 'Lock'} “${name}” ${was ? 'to' : 'for'} ${g.name}?`,
       `Can see it: ${list(see)}.`, lose.length ? `Can’t see it: ${list(lose)}.` : '',
       d === COST ? 'This covers cost prices on stock, quotes, jobs and recipes, and the prices on purchase orders and suppliers’ quotes. People who can’t see them can still start orders and book in deliveries, but can’t price, approve or send an order, or check a supplier’s invoice. More quotes will wait for someone who can see margins.\n\nFinance isn’t covered: bills, bank lines and the accounts still show what each supplier was paid.' : '',
-      d === NOTE ? '' : 'What’s been shared already stays in the shared folder and in people’s backups. It isn’t shared again from now on. Changes a colleague makes before their Biscuit hears about this may be lost, so ask everyone to sync first.',
-      was && was.owner !== v.account ? `It’s ${ownerName(was, v.people)}’s now, so each colleague will be asked before their Biscuit follows you.` : '',
+      d === NOTE ? '' : 'What’s been shared already stays in the shared folder and in people’s backups. It isn’t shared again from now on. Changes a colleague makes before their Biscuit CRM hears about this may be lost, so ask everyone to sync first.',
+      was && was.owner !== v.account ? `It’s ${ownerName(was, v.people)}’s now, so each colleague will be asked before their Biscuit CRM follows you.` : '',
     ].filter(Boolean).join('\n\n');
     if (confirm(text)) void act(() => lockDetail(d, to), was ? 'Moved.' : d === NOTE ? 'Private notes are on. You’ll find one on each customer.' : 'Locked.');
   };

@@ -8,7 +8,7 @@ It's off until you turn it on, and set per browser: **Backups → Encrypt my bac
 
 1. **Choose a passphrase** of at least 15 characters. Four or five words that don't go together work well.
 2. **Save the recovery key.** It's shown once. Print it or write it down, and keep it away from the computer and from the place the backups go.
-3. **Type both back.** Biscuit makes a test backup and opens it with each one. Nothing is switched on unless both work.
+3. **Type both back.** Biscuit CRM makes a test backup and opens it with each one. Nothing is switched on unless both work.
 
 Then press **Back up now**. Once there's an encrypted backup, **Bin the readable backups** moves the old ones to the bin. Empty the bin yourself.
 
@@ -35,12 +35,12 @@ Then press **Back up now**. Once there's an encrypted backup, **Bin the readable
 - **Team sync.** Shared spaces are readable by everyone who can open them. That's how colleagues' computers read them.
 - **Documents, call recordings and exports** you save elsewhere.
 - **Backups made before,** including copies in a bin or in the storage provider's version history.
-- **Going back in time.** Someone who can write to the folder can delete newer backups or put an old one back. They can't change one. Biscuit shows the date from inside the backup, which can't be altered, so check it before restoring.
-- **A computer that's been taken over.** Malware or a bad browser extension can read what Biscuit can.
+- **Going back in time.** Someone who can write to the folder can delete newer backups or put an old one back. They can't change one. Biscuit CRM shows the date from inside the backup, which can't be altered, so check it before restoring.
+- **A computer that's been taken over.** Malware or a bad browser extension can read what Biscuit CRM can.
 
 ## How it works
 
-For anyone checking it, or who needs to open a backup without Biscuit. `packages/storage/src/backupLock.ts` does all of this with the browser's own Web Crypto.
+For anyone checking it, or who needs to open a backup without Biscuit CRM. `packages/storage/src/backupLock.ts` does all of this with the browser's own Web Crypto.
 
 The file is JSON: `format` (`biscuit-backup-encrypted`), `formatVersion` (`1`), `header` (JSON kept as text) and `data` (base64).
 
@@ -50,6 +50,6 @@ The file is JSON: `format` (`biscuit-backup-encrypted`), `formatVersion` (`1`), 
    - `header.recovery`: under a key from the recovery key's 160 random bits, by HKDF-SHA-256 with the given `salt` and the info `biscuit-backup-recovery`. The recovery key is those bits in Crockford base32, then four letters that catch typing mistakes.
 3. The browser keeps the backup key as a Web Crypto key that can only encrypt and can't be exported. It's left out of backups.
 
-The decrypted text is an ordinary Biscuit backup. `tests/backupLock.test.ts` opens one with Node's own crypto library from the description above, to prove it can be done without Biscuit.
+The decrypted text is an ordinary Biscuit CRM backup. `tests/backupLock.test.ts` opens one with Node's own crypto library from the description above, to prove it can be done without Biscuit CRM.
 
 Files that claim an unreasonable number of rounds are refused, so a planted file can't freeze the browser. An unencrypted file named as an encrypted one is refused too.

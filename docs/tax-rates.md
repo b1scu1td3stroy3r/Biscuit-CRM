@@ -1,8 +1,8 @@
 # Your own tax rates, outside the UK
 
-**Money → Tax rates**, or **Finance → Books and tax → Tax rates**. It's there for a company [outside the UK](countries.md). In the UK, Biscuit works out VAT by itself.
+**Money → Tax rates**, or **Finance → Books and tax → Tax rates**. It's there for a company [outside the UK](countries.md). In the UK, Biscuit CRM works out VAT by itself.
 
-**You type in the rates. Biscuit does the sums.** It doesn't know what you should charge, on what, or when you have to register. Ask your tax office or an accountant, and check again when rates change.
+**You type in the rates. Biscuit CRM does the sums.** It doesn't know what you should charge, on what, or when you have to register. Ask your tax office or an accountant, and check again when rates change.
 
 ## Adding a rate
 
@@ -23,7 +23,7 @@ A rate can't be edited, because that would change invoices you've already sent. 
 
 - **Invoices, quotes, credit notes and receipts** show each tax by name, with your tax number if your country has one. In Australia, an invoice with GST on it says Tax invoice.
 - **Bills, bank payments and expenses:** what you can claim back is kept apart, and the rest is part of the cost. If the tax typed from a bill or receipt doesn't match one of your rates, it all counts as cost.
-- **What you've charged and paid:** totals for any dates, by rate and by tax, to download as a spreadsheet. **It's not a tax return.** Biscuit doesn't know any other country's return, and sends nothing.
+- **What you've charged and paid:** totals for any dates, by rate and by tax, to download as a spreadsheet. **It's not a tax return.** Biscuit CRM doesn't know any other country's return, and sends nothing.
 - **From Xero or QuickBooks,** a line keeps the tax that was charged, even at a rate you haven't added.
 
 ## What it doesn't do

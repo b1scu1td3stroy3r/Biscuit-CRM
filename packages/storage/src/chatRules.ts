@@ -218,7 +218,7 @@ async function act(r: ChatRule, h: Hit, chat: Chat, now: Date): Promise<string |
     // An answer to something said there goes underneath it.
     const under = r.when.kind !== 'happens' && r.when.kind !== 'time' && r.when.room === r.then.room ? h.replyTo : undefined;
     const said = fillIn(r.then.text, fill);
-    if (!(await sayAs({ id: 'biscuit', name: 'Biscuit' }, r.then.room, said, id, { links, replyTo: under }))) return null;
+    if (!(await sayAs({ id: 'biscuit', name: 'Biscuit CRM' }, r.then.room, said, id, { links, replyTo: under }))) return null;
     return `Posted “${said.slice(0, 80)}”`;
   }
   const who: EmployeeProfile = [r.then.who, r.by].map((x) => x && findRef(chat.people.filter((p) => p.status !== 'Dormant'), x)).find(Boolean) || chat.me, team = who.department?.toLowerCase();
@@ -273,7 +273,7 @@ export async function runChatRules(now = new Date(), ready: () => boolean = caug
         let said = '';
         if (fresh.length > FLOOD) {
           said = `${fresh.length} at once, so it only said so`;
-          if (r.then.kind === 'post') await sayAs({ id: 'biscuit', name: 'Biscuit' }, r.then.room, `${sayWhen(r.when, () => 'here')}: ${fresh.length} at once, so they’re not listed one by one.`, await idFor(r, fresh.map((f) => f.key).sort().join()));
+          if (r.then.kind === 'post') await sayAs({ id: 'biscuit', name: 'Biscuit CRM' }, r.then.room, `${sayWhen(r.when, () => 'here')}: ${fresh.length} at once, so they’re not listed one by one.`, await idFor(r, fresh.map((f) => f.key).sort().join()));
           done++;
         } else {
           const all: string[] = [];

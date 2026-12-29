@@ -116,7 +116,7 @@ export async function listenForScams(o: { track?: MediaStreamTrack; onSign: (s: 
       if (e.results[i].isFinal) before = now.split(/\s+/).slice(-15).join(' ');
     }
   };
-  rec.onerror = (e) => { if (!['no-speech', 'aborted', 'network'].includes(e?.error)) finish('The browser stopped listening.'); else if (e.error === 'network') finish('The browser tried to use the internet for this, so Biscuit stopped it.'); };
+  rec.onerror = (e) => { if (!['no-speech', 'aborted', 'network'].includes(e?.error)) finish('The browser stopped listening.'); else if (e.error === 'network') finish('The browser tried to use the internet for this, so Biscuit CRM stopped it.'); };
   // Browsers end a session after a pause; carry on, unless it keeps ending at once.
   rec.onend = () => {
     if (!on) return;

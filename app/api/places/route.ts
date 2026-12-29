@@ -31,12 +31,12 @@ export async function GET(request: Request) {
       const url = asked.in === 'places' ? `https://api.postcodes.io/places?limit=50&q=${q}` : asked.in === 'outcodes' ? `https://api.postcodes.io/outcodes/${q}` : `https://api.postcodes.io/postcodes/${q}`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': WHO } });
       if (res.status === 404) return fine({ spots: [] });
-      if (!res.ok) return no('Biscuit couldn’t look up that place. Try again shortly.', 502);
+      if (!res.ok) return no('Biscuit CRM couldn’t look up that place. Try again shortly.', 502);
       return fine({ spots: readSpots(await res.json(), where) });
-    } catch { return no('Biscuit couldn’t look up that place. Try again shortly.', 502); }
+    } catch { return no('Biscuit CRM couldn’t look up that place. Try again shortly.', 502); }
   }
   const near = readNear(p);
-  if (!near) return no('That search isn’t one Biscuit can do.', 400);
+  if (!near) return no('That search isn’t one Biscuit CRM can do.', 400);
   if (asking >= AT_ONCE) return busy(5);
   asking++;
   try {

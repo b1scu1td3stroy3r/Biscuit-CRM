@@ -131,7 +131,7 @@ export default function CallScamHelper({ who, numberHeld, onClose }: Props) {
           <summary className="cursor-pointer text-sm font-semibold text-slate-200">Listen for warning signs (optional)</summary>
           <div className="mt-2 space-y-2 text-xs text-slate-300">
             {!support && <p>Checking this browser…</p>}
-            {support?.state === 'unsupported' && <p>This browser can’t recognise speech without sending it to a company’s servers, so Biscuit won’t listen here. Up-to-date Chrome or Edge on a computer may be able to. The questions above work everywhere.</p>}
+            {support?.state === 'unsupported' && <p>This browser can’t recognise speech without sending it to a company’s servers, so Biscuit CRM won’t listen here. Up-to-date Chrome or Edge on a computer may be able to. The questions above work everywhere.</p>}
             {support?.state === 'downloading' && <p>The browser is still downloading what it needs. Try again in a few minutes.</p>}
             {support?.state === 'download' && (
               <>
@@ -141,7 +141,7 @@ export default function CallScamHelper({ who, numberHeld, onClose }: Props) {
             )}
             {support?.state === 'ready' && (
               <>
-                <p>Your browser turns speech into words on this computer, and Biscuit checks them for things scammers say. Nothing is recorded, saved, sent, or shown to your manager. It misses things, so silence isn’t an all-clear.</p>
+                <p>Your browser turns speech into words on this computer, and Biscuit CRM checks them for things scammers say. Nothing is recorded, saved, sent, or shown to your manager. It misses things, so silence isn’t an all-clear.</p>
                 {state !== 'on' && <label className="flex items-start gap-2 text-slate-200"><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} className="mt-0.5" /> I’ve told everyone on the call that software is listening for signs of fraud.</label>}
                 {state === 'on' && <p role="status" className={words ? 'text-emerald-300' : 'font-semibold text-amber-300'}>{words ? 'Words are getting through.' : 'No words are getting through yet, so don’t rely on this. If it stays like this, stop and use the questions above.'}</p>}
                 {state === 'on' ? (

@@ -16,9 +16,9 @@ put() { printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" >/dev/null 2>&1 
 pull=$(openssl rand -hex 24); store=$(openssl rand -base64 32); phone=$(openssl rand -hex 24)
 ( umask 077
   printf 'PULL_TOKEN\n%s\n\nSTORAGE_KEY\n%s\n' "$pull" "$store" > "$out"
-  if [ "${1:-}" = --phone ]; then printf '\nINBOUND_TOKEN (for your phone system, not Biscuit)\n%s\n' "$phone" >> "$out"; fi )
+  if [ "${1:-}" = --phone ]; then printf '\nINBOUND_TOKEN (for your phone system, not Biscuit CRM)\n%s\n' "$phone" >> "$out"; fi )
 put SIGNING_SECRET "$(openssl rand -hex 24)"
 put PULL_TOKEN "$pull"
 put STORAGE_KEY "$store"
 if [ "${1:-}" = --phone ]; then put INBOUND_TOKEN "$phone"; fi
-echo "Saved in $out. Paste them into Biscuit, then delete that file."
+echo "Saved in $out. Paste them into Biscuit CRM, then delete that file."

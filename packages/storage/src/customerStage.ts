@@ -23,7 +23,7 @@ export async function advanceCustomer(contactId: number | undefined, event: 'bou
   const stage = c && stageAfter(c.stage, event);
   if (!stage) return null;
   // It has already happened, so no step stands in the way; any that were missed are logged.
-  await moveCustomer(contactId, stage, loadIdentity()?.name || 'Biscuit', event === 'bought' ? 'They bought' : 'Their order was dispatched');
+  await moveCustomer(contactId, stage, loadIdentity()?.name || 'Biscuit CRM', event === 'bought' ? 'They bought' : 'Their order was dispatched');
   globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
   return stage;
 }

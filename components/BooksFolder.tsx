@@ -21,7 +21,7 @@ const ownStorage = (p: TeamSyncSettings['provider']) => p === 'folder' || p === 
 function howToShare(p: TeamSyncSettings['provider'], name: string): string {
   if (p === 'google') return `In Google Drive, share “${name}” with the people who do the accounts, as Editors, and nobody else. Don’t put it inside the folder everyone uses.`;
   if (p === 'microsoft') return `In SharePoint, find “${name}” in the Biscuit folder and open Manage access. Everyone who can open the site can open it to begin with, so stop it taking its access from the site, then add only the people who do the accounts.`;
-  return `On your ${p === 'webdav' ? 'server' : 'computer or network drive'}, set “${name}” (in Biscuit, then Team) so only the people who do the accounts can open it. To begin with, anyone who can open the team folder can.`;
+  return `On your ${p === 'webdav' ? 'server' : 'computer or network drive'}, set “${name}” (in Biscuit CRM, then Team) so only the people who do the accounts can open it. To begin with, anyone who can open the team folder can.`;
 }
 
 function Who({ id }: { id: string }) {
@@ -31,7 +31,7 @@ function Who({ id }: { id: string }) {
   const wide = (list ?? []).filter((w) => w.inherited || w.kind === 'link');
   return (
     <div className="space-y-1">
-      {list === undefined ? <p>Asking who can open it…</p> : !list ? <p className="text-amber-200">Biscuit can’t see who can open it, so check in your storage.</p> : <>
+      {list === undefined ? <p>Asking who can open it…</p> : !list ? <p className="text-amber-200">Biscuit CRM can’t see who can open it, so check in your storage.</p> : <>
         <p>Your storage says these can open it:</p>
         <ul className="list-disc pl-5">{list.map((w) => <li key={`${w.name}${w.kind}`} className="[overflow-wrap:anywhere]">{w.name}{w.inherited && ', because of where the folder is'}</li>)}</ul>
         {wide.length > 0 && <p role="alert" className="text-rose-300">{wide.length === 1 ? 'One of these' : `${wide.length} of these`} may let in people who shouldn’t see the books. Change that first.</p>}
@@ -83,7 +83,7 @@ function Make({ settings, status, moving }: { settings: TeamSyncSettings; status
         <label className="flex items-start gap-2 text-slate-200"><input type="checkbox" className="mt-0.5" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Only people who should see the books can open “{made.spaceName}”.</label>
         <button type="button" disabled={!sure || !!doing || (!moving && wrong?.length !== 0)} className={go} onClick={() => act('Starting…', () => moveBooks(loadIdentity()?.name || 'a director', (d) => setDoing(`${d}…`)))}>{moving ? 'Carry on moving the books' : '2. Move the books'}</button>
       </>}
-      {doing && <p role="status">{doing} Keep Biscuit open.</p>}
+      {doing && <p role="status">{doing} Keep Biscuit CRM open.</p>}
       {moving && !doing && <Stop label="Stop, and leave the books where they were" />}
       {error && <p role="alert" className="text-rose-300">{error}</p>}
     </div>
@@ -130,7 +130,7 @@ function Kept({ who, director }: { who: string; director: boolean }) {
   const drop = async () => { if (!window.confirm('Take the books off this computer?\n\nOnly do this if you know they’ve really been moved.')) return; setBusy(true); try { await dropKept(); } catch (e) { setError(why(e)); } setBusy(false); };
   return (
     <div className={box}>
-      <p><b className="[overflow-wrap:anywhere]">{who || 'Somebody'}</b> has said the books are in a folder of their own now. If you weren’t expecting that, ask them, but not through Biscuit.</p>
+      <p><b className="[overflow-wrap:anywhere]">{who || 'Somebody'}</b> has said the books are in a folder of their own now. If you weren’t expecting that, ask them, but not through Biscuit CRM.</p>
       <p>Your copy is hidden, and nothing’s been removed. It goes when you choose the new folder, or say you don’t need it.</p>
       <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={quiet} onClick={drop}>Take them off this computer</button>{director && <Stop label="That’s wrong. Bring them back" />}</div>
       {error && <p role="alert" className="text-rose-300">{error}</p>}
@@ -158,7 +158,7 @@ export default function BooksFolder({ settings, status }: { settings: TeamSyncSe
   if (move?.doubt) return (
     <div className={box}>
       <p role="alert" className="text-amber-200"><b className="[overflow-wrap:anywhere]">{nameFor(move.by, devices) || 'Somebody'}</b> has said the books are in a folder of their own now, but they’re still in “{settings.spaceName}”.</p>
-      <p>Nothing’s been hidden or removed. Until this is settled, nothing about money is shared. If they really have moved, it sorts itself out the next few times whoever moved them syncs. If you weren’t expecting it, {director ? 'ask them, but not through Biscuit.' : 'tell a director.'}</p>
+      <p>Nothing’s been hidden or removed. Until this is settled, nothing about money is shared. If they really have moved, it sorts itself out the next few times whoever moved them syncs. If you weren’t expecting it, {director ? 'ask them, but not through Biscuit CRM.' : 'tell a director.'}</p>
       {director && <Stop label="That’s wrong. Carry on as before" />}
     </div>
   );

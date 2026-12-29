@@ -102,7 +102,7 @@ function Report() {
           </table></div>
         </>
       )}
-      {(r.unknown > 0 || r.undated > 0) && <p role="alert" className="text-xs text-amber-200">{[r.unknown > 0 && `${many(r.unknown, 'sale or cost')} in the books ${r.unknown === 1 ? 'has' : 'have'} no rate on ${r.unknown === 1 ? 'it' : 'them'}`, r.undated > 0 && `${many(r.undated, 'entry')} ${r.undated === 1 ? 'has' : 'have'} a date Biscuit can’t read`].filter(Boolean).join(', and ').replace(/entrys/, 'entries').replace(/sale or costs/, 'sales or costs')}, so {r.unknown + r.undated === 1 ? 'it isn’t' : 'they aren’t'} counted here.</p>}
+      {(r.unknown > 0 || r.undated > 0) && <p role="alert" className="text-xs text-amber-200">{[r.unknown > 0 && `${many(r.unknown, 'sale or cost')} in the books ${r.unknown === 1 ? 'has' : 'have'} no rate on ${r.unknown === 1 ? 'it' : 'them'}`, r.undated > 0 && `${many(r.undated, 'entry')} ${r.undated === 1 ? 'has' : 'have'} a date Biscuit CRM can’t read`].filter(Boolean).join(', and ').replace(/entrys/, 'entries').replace(/sale or costs/, 'sales or costs')}, so {r.unknown + r.undated === 1 ? 'it isn’t' : 'they aren’t'} counted here.</p>}
       <p className="text-xs text-slate-400">Sales count on the invoice’s date, not when they’re paid. This is a total to work from, not a tax return: check it with your accountant before you file anything.</p>
     </section>
   );
@@ -117,7 +117,7 @@ export default function TaxRates({ onChanged }: { onChanged?: () => void }) {
   const done = () => { setStopping(null); again((n) => n + 1); onChanged?.(); };
   return (
     <div className="max-w-4xl space-y-4">
-      <div><h2 className="text-lg font-bold">Tax rates</h2><p className="text-sm text-slate-300">Type in the rates you charge{country() !== 'XX' && ` in ${here().name}`}. Biscuit does the sums. It doesn’t know what you should charge, on what, or when to register, so check with your tax office or an accountant.</p></div>
+      <div><h2 className="text-lg font-bold">Tax rates</h2><p className="text-sm text-slate-300">Type in the rates you charge{country() !== 'XX' && ` in ${here().name}`}. Biscuit CRM does the sums. It doesn’t know what you should charge, on what, or when to register, so check with your tax office or an accountant.</p></div>
       <section className={card} aria-label="Your rates">
         <h3 className="font-bold">Your rates</h3>
         {!live.length && <p className="text-sm text-slate-400">None yet, so nothing you sell has tax added.</p>}

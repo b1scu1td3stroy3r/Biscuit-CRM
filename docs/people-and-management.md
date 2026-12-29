@@ -31,7 +31,7 @@ Posting on the ticker, reacting, sticky notes, phone calls and moving a deal bet
 
 ## The ticker
 
-Announcements, wins, level-ups and promotions from the last 14 days. Biscuit posts wins, level-ups and promotions itself. Team leaders and assistant managers can announce to their team, managers also to their department, directors to the whole company. Announcements can be pinned to the front for a day, a week or 30 days.
+Announcements, wins, level-ups and promotions from the last 14 days. Biscuit CRM posts wins, level-ups and promotions itself. Team leaders and assistant managers can announce to their team, managers also to their department, directors to the whole company. Announcements can be pinned to the front for a day, a week or 30 days.
 
 ## Training (Employee Hub → Training)
 
@@ -60,8 +60,8 @@ Management → **Appraisals**, for the people in your team. Nobody can open thei
 - **Start one** and it covers the time since the last. Whatever was agreed then is listed to look back on; the first one uses their goals. It saves as you type.
 - **Finish it** once you've talked it through. After that you can add notes, but not change it.
 - **Their copy** makes a PDF with everything in it and a line for each of you to sign. There's nowhere to write something they wouldn't see. Letters outside Western European alphabets come out as question marks in it.
-- A goal goes on their list in Biscuit only if you choose **Add to their goals**.
-- Whoever's most overdue is at the top. Biscuit doesn't send reminders.
+- A goal goes on their list in Biscuit CRM only if you choose **Add to their goals**.
+- Whoever's most overdue is at the top. Biscuit CRM doesn't send reminders.
 
 ### Where they're kept
 

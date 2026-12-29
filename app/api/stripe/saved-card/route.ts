@@ -15,12 +15,12 @@ const INVOICE_KEY = 'biscuit_invoice';
 const MOST_TRIES = 4;
 
 function explain(r: StripeReply | null) {
-  if (!r) return fail(502, 'Stripe couldn’t be reached. Try again in a moment: Biscuit checks what’s been charged first.', 'UNSURE');
+  if (!r) return fail(502, 'Stripe couldn’t be reached. Try again in a moment: Biscuit CRM checks what’s been charged first.', 'UNSURE');
   if (r.status === 401) return fail(401, 'Stripe no longer accepts your key. It may have expired: connect a new one.', 'NOT_CONNECTED');
   if (r.status === 403) return fail(403, `Your Stripe key can’t do this yet. In Stripe, edit it and allow Payment Intents: Write, Payment Methods: Write and Customers: Read. Stripe said: ${text(r.data.error?.message, 300)}`, 'NEEDS_PERMISSION');
   if (r.data.error?.code === 'resource_missing') return fail(409, 'That card isn’t in the Stripe account connected here. It may have been removed, or saved while a different account or test mode was connected.', 'CARD_GONE');
-  if (r.status === 409 || r.status === 429 || r.data.error?.type === 'idempotency_error') return fail(503, 'Stripe is busy with this payment. Wait a minute, then try again: Biscuit checks what’s been charged first.', 'UNSURE');
-  return fail(502, text(r.data.error?.message, 300) || 'Stripe had a problem. Try again in a moment: Biscuit checks what’s been charged first.', 'UNSURE');
+  if (r.status === 409 || r.status === 429 || r.data.error?.type === 'idempotency_error') return fail(503, 'Stripe is busy with this payment. Wait a minute, then try again: Biscuit CRM checks what’s been charged first.', 'UNSURE');
+  return fail(502, text(r.data.error?.message, 300) || 'Stripe had a problem. Try again in a moment: Biscuit CRM checks what’s been charged first.', 'UNSURE');
 }
 
 const receipt = (p: any) => ({ id: p.id, amount: p.amount_received / 100, date: new Date(Number(p.created) * 1000).toISOString().slice(0, 10) });
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!account) return fail(401, 'Connect your Stripe account first.', 'NOT_CONNECTED');
   const input = await req.json().catch(() => null);
   const currency = cardCurrency(input?.currency);
-  if (!currency) return fail(400, 'Biscuit can’t take card payments in that currency.');
+  if (!currency) return fail(400, 'Biscuit CRM can’t take card payments in that currency.');
 
   // Forgets a card for good.
   if (input?.remove !== undefined) {
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   let tries = 0, after = '';
   for (let page = 0; ; page++) {
     // Not knowing what's been charged means not charging.
-    if (page === 10) return fail(409, 'This customer has too many payments for Biscuit to check. Charge this one in Stripe and record it by hand.');
+    if (page === 10) return fail(409, 'This customer has too many payments for Biscuit CRM to check. Charge this one in Stripe and record it by hand.');
     const r = await stripeCall(account.secretKey, `/payment_intents?customer=${customer}&limit=100${after && `&starting_after=${after}`}`).catch(() => null);
     if (!r?.ok || !Array.isArray(r.data.data)) return explain(r);
     for (const p of r.data.data) {
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     if (!r.data.has_more) break;
     if (!INTENT.test(after)) return fail(502, 'Stripe’s answer didn’t make sense. Try again in a moment.', 'UNSURE');
   }
-  if (tries >= MOST_TRIES) return fail(402, `Their card has been turned down ${tries} times for this invoice, so Biscuit won’t try it again. Send them a card link instead.`, 'DECLINED');
+  if (tries >= MOST_TRIES) return fail(402, `Their card has been turned down ${tries} times for this invoice, so Biscuit CRM won’t try it again. Send them a card link instead.`, 'DECLINED');
 
   const body = new URLSearchParams({
     amount: String(pence), currency, customer, payment_method: method, off_session: 'true', confirm: 'true',
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   if (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) body.set('receipt_email', email);
   const r = await stripeCall(account.secretKey, '/payment_intents', body, `biscuit-repeat-${invoice}-${tries}`).catch(() => null);
   if (r?.ok && went(r.data, currency)) return NextResponse.json(receipt(r.data), noStore);
-  if (r?.ok) return fail(409, 'Stripe hasn’t finished with this payment yet. Look again later: Biscuit checks what’s been charged first.', 'UNSURE');
+  if (r?.ok) return fail(409, 'Stripe hasn’t finished with this payment yet. Look again later: Biscuit CRM checks what’s been charged first.', 'UNSURE');
   if (r?.status === 402) {
     if (r.data.error?.code === 'authentication_required') return fail(402, 'Their bank wants them to approve this payment. Send them a card link for it.', 'DECLINED');
     return fail(402, text(r.data.error?.message, 300) || 'Their card was turned down.', 'DECLINED');

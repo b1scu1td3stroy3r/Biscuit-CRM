@@ -15,15 +15,15 @@ It doesn't give advice, and it says so when it can't answer.
 
 ## How it works
 
-Biscuit recognises the question with ordinary rules (`packages/storage/src/ask.ts`), then works out the figures and writes the sentence itself. No AI is involved, so an answer can't be made up, and it works in every browser and offline.
+Biscuit CRM recognises the question with ordinary rules (`packages/storage/src/ask.ts`), then works out the figures and writes the sentence itself. No AI is involved, so an answer can't be made up, and it works in every browser and offline.
 
 ## The browser's own AI
 
-Some browsers have an AI that runs on the computer, such as Chrome 148 and later. If Biscuit doesn't recognise a question and that AI is ready, it's asked one thing: which of the questions above this is. It chooses from a fixed list, Biscuit checks the choice, and the figures still come from Biscuit. The answer says what the question was taken to mean.
+Some browsers have an AI that runs on the computer, such as Chrome 148 and later. If Biscuit CRM doesn't recognise a question and that AI is ready, it's asked one thing: which of the questions above this is. It chooses from a fixed list, Biscuit CRM checks the choice, and the figures still come from Biscuit CRM. The answer says what the question was taken to mean.
 
 The AI is given the question and nothing else: no figures and no names from your records. Chrome says nothing is sent to Google when it's used ([Prompt API](https://developer.chrome.com/docs/ai/prompt-api)).
 
-If the browser has the AI but hasn't fetched it, Biscuit offers to, after a question it can't answer. Chrome needs about 22 GB of free space and 16 GB of memory or a good graphics card. It isn't on phones. Nothing is downloaded unless you ask.
+If the browser has the AI but hasn't fetched it, Biscuit CRM offers to, after a question it can't answer. Chrome needs about 22 GB of free space and 16 GB of memory or a good graphics card. It isn't on phones. Nothing is downloaded unless you ask.
 
 The code is in `packages/storage/src/askAi.ts`.
 
