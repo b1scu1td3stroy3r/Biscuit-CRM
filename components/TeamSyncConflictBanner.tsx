@@ -25,7 +25,7 @@ export function SettingsAskedBanner({ onReview }: { onReview: () => void }) {
   const [asks, setAsks] = useState(teamSyncStatus().asks ?? []);
   useEffect(() => onTeamSyncStatus((s) => setAsks(s.asks ?? [])), []);
   if (!asks.length || !loadTeamSyncSettings()?.enabled) return null;
-  const what = [...new Set(asks.map((a) => (a.kind === 'businessDetails' ? 'bank details or invoice footer' : a.kind === 'vatNumber' ? 'VAT number' : 'approval rules')))].join(', ');
+  const what = [...new Set(asks.map((a) => (a.kind === 'businessDetails' ? 'bank details or invoice footer' : a.kind === 'vatNumber' ? 'VAT number' : a.kind === 'taxRates' ? 'tax rates' : a.kind === 'departmentTools' ? 'tools for each department' : 'approval rules')))].join(', ');
   return (
     <div role="alert" className="mb-3 px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
       <span className="flex items-center gap-2">

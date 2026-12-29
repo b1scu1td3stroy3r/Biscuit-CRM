@@ -35,14 +35,14 @@ import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, fingerprint, keyOf, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, syncableData, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, SWITCH_ID as LEDGER_SWITCH_ID, setLedgerSharing, settleLedger } from './ledgerSync';
-import { joinRates, mergeRates, sendRates, takeRates, TAX_RATES } from './taxRateSync';
+import { joinRates, sendRates, takeRates } from './taxRateSync';
 import { checkCurrency, joinCurrency, sendZone, takeZone } from './homeCurrencySync';
-import { home } from '../homeCurrency';
+import { home, ukTax } from '../homeCurrency';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { BANK_RULE, BANK_VOTE, Cast, castBankVote, followBankVotes, forgetBankVotes, setBankRule } from './bankVoteSync';
 import { followSetup, mayChangeSetup, sharedSetup } from './businessSetupSync';
 import { mergeCustomer } from './customerMerge';
-import { alreadyUsed, answer, Asked, believe, Believed, GuardedKind, isGuarded, View } from './whoChanged';
+import { ALL_GUARDED, alreadyUsed, answer, Asked, believe, Believed, GuardedKind, isGuarded, View } from './whoChanged';
 import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
 import { DETAIL_LABELS, followDetails, readDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import { followChat } from '../messageStore';
@@ -379,8 +379,10 @@ interface Saved {
   vatNumber?: string;
   /** The business details this device last agreed with the team (businessDetailsSync.ts). */
   details?: SeenDetails;
-  /** Whose changes to bank details, approval rules and the VAT number count here (whoChanged.ts). */
+  /** Whose changes to the business's own settings count here (whoChanged.ts). */
   believed?: Partial<Record<GuardedKind, Believed>>;
+  /** The kinds it's been asking about, so what was here before each isn't asked about. */
+  asked?: GuardedKind[];
 }
 
 const stateKey = (s: TeamSyncSettings) => `team:${s.provider}:${s.siteId || 'drive'}:${s.spaceId}`;
@@ -638,11 +640,12 @@ export function chooseDetails(choice: 'team' | 'mine') {
 }
 
 /** Who can decide for everyone. The others can only decide for their own computer. */
-const mayDecide = async (kind: GuardedKind) => (kind === 'businessSetup' ? mayChangeSetup() : ['MD', 'Finance'].includes(loadIdentity()?.role || ''));
+const mayDecide = async (kind: GuardedKind) => (kind === 'businessSetup' ? mayChangeSetup() : kind === 'departmentTools' ? ['MD', 'IT'].includes(loadIdentity()?.role || '') : ['MD', 'Finance'].includes(loadIdentity()?.role || ''));
 
 function viewsOf(engine: SyncEngine, spaceId: string, saved: Saved): Record<GuardedKind, View> {
-  const see = (k: GuardedKind) => believe(engine, spaceId, k, saved.believed?.[k]);
-  return { businessDetails: see('businessDetails'), businessSetup: see('businessSetup'), vatNumber: see('vatNumber') };
+  // A company in the UK has no rates of its own, so there's nothing to ask about.
+  const see = (k: GuardedKind): View => (k === 'taxRates' && ukTax() ? { data: null, asks: [] } : believe(engine, spaceId, k, saved.believed?.[k]));
+  return Object.fromEntries(ALL_GUARDED.map((k) => [k, see(k)])) as Record<GuardedKind, View>;
 }
 
 /** A person's answer about a change that's waiting. `yes` uses it. Finance or a director decides for everyone; anyone else, for this computer. */
@@ -699,7 +702,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       everyone.saved.newHere = newHere;
       const { engine, saved } = everyone;
       // Before anything new arrives: what a computer was using before it knew to ask stays, unasked.
-      saved.believed ??= alreadyUsed(engine, s.spaceId);
+      saved.believed = alreadyUsed(engine, s.spaceId, saved.asked, saved.believed);
+      saved.asked = ALL_GUARDED;
       const progress = (done: number, total: number) => { if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } }); };
       let joining: SyncReport | null = null;
       if (!saved.currency) {
@@ -718,7 +722,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         saved.currency = home();
       }
       sendZone(engine, s.spaceId);
-      sendRates(engine, s.spaceId);
+      sendRates(engine, s.spaceId, loadIdentity()?.name || s.actor || '', viewsOf(engine, s.spaceId, saved).taxRates);
       const notSynced = (e: StorageError): SyncReport => ({ ...nothingYet(), errors: { [money.place.spaceId]: e } });
       /** The second folder, once the first has gone. If the storage has said to slow down, or can't be reached, it isn't asked. */
       const syncMoney = async (asked: SyncReport) => {
@@ -807,7 +811,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
-      await takeRates(engine, s.spaceId); // once two people's changes are in one list
+      await takeRates(viewsOf(engine, s.spaceId, saved).taxRates);
       let vatNumber = saved.vatNumber, vatDiffers: string | undefined, newSetup = false;
       let details = saved.details, detailsDiffer: string[] = [];
       const views = viewsOf(engine, s.spaceId, saved);
@@ -822,7 +826,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         details = followed.seen;
         detailsDiffer = followed.differs.map((k) => DETAIL_LABELS[k]);
         newSetup = await followSetup(engine, s.spaceId, writes, views.businessSetup);
-        newSetup = await followDepartmentTools(engine, s.spaceId, writes) || newSetup;
+        newSetup = await followDepartmentTools(engine, s.spaceId, writes, views.departmentTools) || newSetup;
         if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || sharedDepartmentTools(engine, s.spaceId)?.at !== toolsBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) await pushMore(everyone);
       }
       if (money) await followBankVotes(money.engine, money.place.spaceId);
@@ -999,7 +1003,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === TAX_RATES && !versions.some((v) => v.deleted) ? mergeRates(was, versions.map((v) => v.data)) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

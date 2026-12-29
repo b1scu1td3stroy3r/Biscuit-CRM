@@ -1,6 +1,7 @@
 // packages/storage/src/sync/whoChanged.ts
 //
-// Whose changes to the business's bank details, approval rules and VAT number this
+// Whose changes to the business's bank details, approval rules, VAT number, tax rates
+// and department tools this
 // computer goes by. Roles are only checked on the screen of whoever makes a change,
 // and anyone who can write to the shared folder can write anything, under any name.
 // So what counts is the account the storage says wrote it (or on a folder or your
@@ -19,7 +20,9 @@
 // Everything else in the same records, such as the address, still goes straight to
 // everyone.
 
-import { approvalWords } from './whoChangedWords';
+import { approvalWords, taxWords, toolWords } from './whoChangedWords';
+import { tidyTools } from './departmentToolsSync';
+import { mergeRates, readRates } from './taxRateSync';
 import { DETAIL_LABELS, mergeDetails } from './businessDetailsSync';
 import { latestSetup } from './businessSetupSync';
 import { latestVatNumber } from './vatNumberSync';
@@ -28,7 +31,7 @@ import type { DetailKey } from '../invoiceSettings';
 import type { SyncEngine } from './engine';
 
 type Data = Record<string, any>;
-export type GuardedKind = 'businessDetails' | 'businessSetup' | 'vatNumber';
+export type GuardedKind = 'businessDetails' | 'businessSetup' | 'vatNumber' | 'taxRates' | 'departmentTools';
 export interface Change { what: string; from: string; to: string }
 /** `by` is the account or key, never a typed name. */
 export interface Asked { kind: GuardedKind; by: string; version: string; changes: Change[] }
@@ -79,7 +82,27 @@ const GUARDS: Record<GuardedKind, Guard> = {
     says: (d) => new Map(d ? [['VAT number', String(d.number ?? '').trim()]] : []),
     again: (d, others, by) => ({ ...d, by, at: after([d, ...others].map((x) => x.at)) }),
   },
+  taxRates: {
+    id: 'business-tax-rates',
+    merge: (all) => mergeRates(all),
+    keep: (_all, ours) => ours,
+    says: (d) => (d ? taxWords(readRates(d)) : new Map()),
+    again(d, others, by, about) {
+      const r = readRates(d), them = others.map(readRates), at = { ...r.at };
+      for (const x of r.list) if ([...taxWords({ list: [x], usual: null }).keys()].some((w) => w !== 'usual tax rate' && about.has(w))) at[x.code] = after([r, ...them].map((o) => o.at[x.code]));
+      return { ...r, at, by, usualAt: about.has('usual tax rate') ? after([r, ...them].map((o) => o.usualAt)) : r.usualAt };
+    },
+  },
+  departmentTools: {
+    id: 'department-tools',
+    merge: (all) => latestSetup(all),
+    keep: (_all, ours) => ours,
+    says: (d) => toolWords(tidyTools(d?.tools)),
+    again: (d, others, by) => ({ ...d, by, at: after([d, ...others].map((x) => x.at)) }),
+  },
 };
+/** What this looked after first. A copy of Biscuit from then has never asked about the rest. */
+const FIRST: readonly GuardedKind[] = ['businessDetails', 'businessSetup', 'vatNumber'];
 export const isGuarded = (kind: string): kind is GuardedKind => Object.hasOwn(GUARDS, kind);
 
 const low = (s: string) => s.trim().toLowerCase();
@@ -95,7 +118,7 @@ const whose = (engine: SyncEngine, spaceId: string, v: { version: string; data: 
 const said = (engine: SyncEngine, spaceId: string, kind: GuardedKind) => engine.said(GUARDS[kind].id).map((v) => whose(engine, spaceId, v));
 
 const differs = (from: Map<string, string>, to: Map<string, string>): Change[] =>
-  [...to].filter(([k, v]) => v !== (from.get(k) ?? '')).map(([what, v]) => ({ what, from: from.get(what) ?? '', to: v }));
+  [...new Set([...from.keys(), ...to.keys()])].filter((k) => (from.get(k) ?? '') !== (to.get(k) ?? '')).map((what) => ({ what, from: from.get(what) ?? '', to: to.get(what) ?? '' }));
 
 export function believe(engine: SyncEngine, spaceId: string, kind: GuardedKind, was: Believed | undefined): View {
   const g = GUARDS[kind], all = heads(engine, spaceId, kind);
@@ -114,12 +137,18 @@ export function believe(engine: SyncEngine, spaceId: string, kind: GuardedKind, 
 
 const setFirst = (engine: SyncEngine, kind: GuardedKind) => { const first = low(engine.firstAuthor(GUARDS[kind].id)); return known(first) ? [first] : []; };
 
-/** For a computer that was following the team before this was here: what it had, whoever said it. */
-export function alreadyUsed(engine: SyncEngine, spaceId: string): Partial<Record<GuardedKind, Believed>> {
-  return Object.fromEntries((Object.keys(GUARDS) as GuardedKind[]).flatMap((kind) => {
+export const ALL_GUARDED = Object.keys(GUARDS) as GuardedKind[];
+/**
+ * For a computer that was following the team before this was here: what it had, whoever
+ * said it. Only once for each kind (`asked`), and before anything new arrives, or a
+ * change that's waiting would count as already used.
+ */
+export function alreadyUsed(engine: SyncEngine, spaceId: string, asked: readonly GuardedKind[] | undefined, was: Partial<Record<GuardedKind, Believed>> | undefined): Partial<Record<GuardedKind, Believed>> {
+  const before = asked ?? (was ? FIRST : []);
+  return { ...was, ...Object.fromEntries(ALL_GUARDED.filter((k) => !before.includes(k)).flatMap((kind) => {
     const all = heads(engine, spaceId, kind);
     return all.length ? [[kind, { who: setFirst(engine, kind), data: GUARDS[kind].merge(all.map((h) => h.data)) }]] : [];
-  }));
+  })) };
 }
 
 /** Saves this person's own change. Anyone's that's waiting still waits. */

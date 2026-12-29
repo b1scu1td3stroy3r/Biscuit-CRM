@@ -10,6 +10,13 @@
 - An app from a file is shown to you before anything's made, and its automations start switched off.
 - Colleagues on an older version don't see photo columns, but don't lose them.
 
+**Tax rates and department tools are checked too** (29 December 2026)
+- The same check as for bank details: a change by anyone except the person who first set them waits until somebody whose job it is has said yes. For tax rates that's a director or Finance, and for department tools it's the MD or IT.
+- Before, anybody who could change files in the shared folder could change the tax a company outside the UK adds to its invoices. Biscuit shows each tax in a rate and whether it can be claimed back, so one that only looks the same stands out.
+- If two people change the list of rates while apart, both changes still count once they've been accepted.
+- Companies in the UK don't have a list of rates, so they're never asked.
+- Everyone needs to reload Biscuit. A computer on an older version still takes any change.
+
 **Boards that point at jobs, suppliers and stock** (29 December 2026)
 - New kinds of column: a job, a supplier, or something in stock. Start typing and choose from the list, then open the record from the item. ([guide](docs/boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock))
 - Customers, jobs, suppliers and stock items now show what your boards have about them, with a box to add more. You only see boards you can open.
