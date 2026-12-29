@@ -4,7 +4,7 @@ From 1 January 2027, the UK has rules for subscriptions sold to consumers: peopl
 
 Biscuit helps with one kind: **a service, at one price, with no trial, no minimum time and no notice to leave**. Think garden care, a website plan or a cleaning round.
 
-**It isn't legal advice, and no solicitor has checked it.** The wording and dates come from the Act, the Regulations and the [government's guidance](https://www.gov.uk/search/all?keywords=consumer+subscription+contracts+guidance&order=relevance). Read your page before you use it, and get advice if your business depends on it.
+**The wording has been checked, but it isn't legal advice.** It and the dates come from the Act, the Regulations and the [government's guidance](https://www.gov.uk/search/all?keywords=consumer+subscription+contracts+guidance&order=relevance). Read your page before you use it, and get advice if your business depends on it.
 
 ## What it doesn't do
 
