@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Subscriptions sold to people: clearer, and fairer when an email is late** (29 December 2026)
+- If the email with what they agreed to goes late, or the one after a year renews, they have 14 days from the day it goes. The email, their page and the refund all go by that. Before, a late one could give a date that had passed.
+- They're emailed when you end their subscription, not only when they do.
+- Your postal address is in the box at the top of their page. You can add the name customers know you by, and a separate address for legal documents.
+- Asking for an early start says plainly that they can still change their mind.
+- **Deploy your relay again** for their pages to know about late emails. ([guide](docs/subscriptions-for-people.md))
+
 **Team sync: retire the oldest change files** (29 December 2026)
 - The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
 

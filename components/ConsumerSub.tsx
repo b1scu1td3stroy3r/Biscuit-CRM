@@ -41,7 +41,7 @@ export default function ConsumerSub({ r, all, invoices, busy, act }: { r: Recurr
         </div>
       </> : <>
         <p className="text-slate-200">Subscribed on {longDay(ukDay(c.joined.at))}.{' '}
-          {c.ended ? <b>{c.ended.cooling ? `Cancelled on ${longDay(c.ended.lastDay)}, in time to change their mind.` : `Ended. The last day is ${longDay(c.ended.lastDay)}.`}</b> : <>Next payment {longDay(nextPayment(c, today))}. {!c.joined.early && today < startsOn(c) && <b className="text-amber-200">They didn’t ask you to start early, so don’t start before {longDay(startsOn(c))}.</b>}</>}</p>
+          {c.ended ? <b>{c.ended.cooling ? `Cancelled on ${longDay(c.ended.lastDay)}, in time to change their mind.` : `Ended. The last day is ${longDay(c.ended.lastDay)}.`}</b> : <>Next payment {longDay(nextPayment(c, today))}. {!c.joined.early && today < startsOn(c, today) && <b className="text-amber-200">They didn’t ask you to start early, so don’t start before {longDay(startsOn(c, today))}.</b>}</>}</p>
         {c.ended?.refund && <p className="text-amber-200">They’ll be told: “{c.ended.refund}” {c.ended.refund.startsWith('We’ll refund') && 'Biscuit CRM doesn’t send the money. Refund it in Stripe or from your bank, then add a credit note.'}</p>}
         {full && <p className="text-rose-300">{full.status === 'draft' ? 'Their draft invoice is still for the full price. Change it to what they owe, or delete it if that’s nothing.' : `${full.number} still asks for the full price. Credit the part they don’t owe.`}</p>}
         {stray.length > 0 && <p className="text-rose-300">{stray.map((i) => i.number || 'A draft').join(', ')} {stray.length === 1 ? 'is' : 'are'} for time after it ended. Void {stray.length === 1 ? 'it' : 'them'}, and refund anything paid.</p>}
@@ -68,7 +68,7 @@ function EndIt({ r, today, busy, act }: { r: RecurringInvoice; today: string; bu
     <div className="flex flex-wrap items-end gap-2">
       <label className={label}>Who’s ending it<select className={input} value={how} onChange={(e) => setHow(e.target.value as typeof how)}><option value="told">They told us, by phone, email or letter</option><option value="us">We are</option></select></label>
       <label className={label}>{how === 'told' ? 'The day they sent or said it' : 'The day you’re ending it'}<input type="date" max={today} className={input} value={day} onChange={(e) => setDay(e.target.value)} /></label>
-      <button disabled={busy || !day} className={`${btn} bg-rose-600 text-white`} onClick={() => act(async () => { const left = await endByHand(r.id, day, how); setOpen(false); if (left) throw new Error(left); return how === 'told' ? 'It’s ended. Send them the confirmation below.' : 'It’s ended. Let them know, and why.'; })}>End it</button>
+      <button disabled={busy || !day} className={`${btn} bg-rose-600 text-white`} onClick={() => act(async () => { const left = await endByHand(r.id, day, how); setOpen(false); if (left) throw new Error(left); return how === 'told' ? 'It’s ended. Send them the confirmation below.' : 'It’s ended. Send them the confirmation below, and tell them why if you can.'; })}>End it</button>
       <button className={quiet} onClick={() => setOpen(false)}>Cancel</button>
     </div>
   );
@@ -77,7 +77,7 @@ function EndIt({ r, today, busy, act }: { r: RecurringInvoice; today: string; bu
 function Offer({ r, all, busy, act }: { r: RecurringInvoice; all: RecurringInvoice[]; busy: boolean; act: Act }) {
   // What was written for the last one is usually right for the next.
   const last = all.filter((x) => x.consumer).sort((a, b) => b.consumer!.offeredAt.localeCompare(a.consumer!.offeredAt))[0]?.consumer?.copy;
-  const [f, setF] = useState({ about: '', complaints: last?.complaints || '', more: last?.more || '' });
+  const [f, setF] = useState({ about: '', complaints: last?.complaints || '', more: last?.more || '', trading: last?.trading || '', legal: last?.legal || '' });
   const [sub, setSub] = useState<PublicSub | null>(null);
   useEffect(() => { draftSub(r, f).then(setSub).catch(() => {}); }, [r, f]);
   if (!loadRelaySettings()) return <p className="basis-full text-xs text-amber-200">Their page to subscribe and cancel lives on your own relay. Connect it under Marketing → Website forms first.</p>;
@@ -87,6 +87,9 @@ function Offer({ r, all, busy, act }: { r: RecurringInvoice; all: RecurringInvoi
       <label className={label}>What they get, in full<textarea required rows={3} maxLength={1500} className={input} placeholder="A visit on the first Tuesday of each month to…" value={f.about} onChange={(e) => setF({ ...f, about: e.target.value })} /></label>
       <label className={label}>How you deal with complaints<textarea required rows={2} maxLength={800} className={input} placeholder="Email or call us. We reply within two working days and…" value={f.complaints} onChange={(e) => setF({ ...f, complaints: e.target.value })} /></label>
       <label className={label}>Anything else that applies (optional)<textarea rows={2} maxLength={1500} className={input} placeholder="A guarantee, a trade body’s code, or a dispute scheme you belong to" value={f.more} onChange={(e) => setF({ ...f, more: e.target.value })} /></label>
+      <p className="text-xs text-slate-400">The page shows {sub?.business ? <b>{sub.business}</b> : 'your business name'} as your legal name, from your invoice settings. If you’re a sole trader, that’s your own name.</p>
+      <label className={label}>The name customers know you by, if it’s different (optional)<input maxLength={120} className={input} value={f.trading} onChange={(e) => setF({ ...f, trading: e.target.value })} /></label>
+      <label className={label}>Your address for legal documents, if it’s different (optional)<textarea rows={2} maxLength={400} className={input} value={f.legal} onChange={(e) => setF({ ...f, legal: e.target.value })} /></label>
       {sub && <details className="text-xs text-slate-300"><summary className="cursor-pointer">See the page</summary><iframe title="Their page" sandbox="" srcDoc={renderJoin(sub)} className="mt-2 h-[520px] w-full rounded-lg bg-white" /></details>}
       <button disabled={busy} className={`${btn} bg-emerald-600 text-white`}>Put their page up</button>
     </form>
