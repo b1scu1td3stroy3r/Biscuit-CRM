@@ -33,7 +33,7 @@ describe('a business’s own HMRC application', () => {
     expect(credentialProblem(ID, SECRET, 'live')).toMatch(/sandbox or production/);
     expect(credentialProblem('short', SECRET, 'sandbox')).toMatch(/client ID/);
     expect(credentialProblem(ID, 'x', 'production')).toMatch(/client secret/);
-    expect(credentialProblem('BiscuitSharedClientId0001', SECRET, 'sandbox')).toMatch(/Biscuit’s own/);
+    expect(credentialProblem('BiscuitSharedClientId0001', SECRET, 'sandbox')).toMatch(/Biscuit CRM’s own/);
   });
 
   it('uses Biscuit’s application until the business saves its own, and never shows the secret', () => {
