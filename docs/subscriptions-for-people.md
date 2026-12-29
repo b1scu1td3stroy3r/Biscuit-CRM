@@ -9,7 +9,7 @@ Biscuit helps with one kind: **a service, at one price, with no trial, no minimu
 ## What it doesn't do
 
 - **Goods, downloads and streaming, trials and introductory prices.** These have more rules. Don't use this for them.
-- **Things the rules leave out,** such as childcare (including school-age teaching), rent, utilities, insurance, phone contracts and gambling. The guidance has the full list. Choose **The rules don't cover this one** for these.
+- **Things the rules leave out,** such as childcare (including school-age teaching), rent, utilities, insurance, phone contracts and gambling. The guidance has the full list. Choose **The rules don't cover this one** for these. It's up to you to check that they really are left out.
 - **Agreements before 1 January 2027.** Older rules apply to those.
 - **Selling on someone's doorstep.** That has extra duties.
 
@@ -18,12 +18,12 @@ Biscuit helps with one kind: **a service, at one price, with no trial, no minimu
 You need your own [relay](../workers/webhook-relay/README.md#deploy), at its latest version, because their page lives there. Your business name, address, email and phone number have to be filled in under invoice settings.
 
 1. **Finance → Invoices → New repeat.** Choose the customer, price and how often. Under **Who's buying**, choose **A person, for themselves**, then **They'll subscribe on a page of their own**.
-2. Say what they get and how you deal with complaints. **See the page** shows what they'll read. Then **Put their page up**.
+2. Say what they get and how you deal with complaints. The business name in your invoice settings should be your legal name, which is your own if you're a sole trader. If customers know you by another name, or legal documents go to a different address, add those too. **See the page** shows what they'll read. Then **Put their page up**.
 3. **Email them the page.** Nothing is billed until they press **Subscribe and pay…** on it.
 
 Billing starts the day they subscribe. The invoices are drafts to check and send, like any repeat invoice. Once an invoice is issued you can also ask to [keep their card](card-payments.md#charging-a-saved-card-for-repeat-invoices).
 
-If they didn't tick to start straight away, **don't start for 15 days**. Biscuit shows the date. If you do and they change their mind, they owe nothing.
+If they didn't tick to start straight away, **don't start for 15 days**. Biscuit shows the date, which is later if what they agreed to went late. If you do and they change their mind, they owe nothing.
 
 ## The emails
 
@@ -35,11 +35,13 @@ Biscuit lists each email with the date it's due, and turns it red when it's late
 | Reminder | About every six months, 21 to 7 days before a payment (6 to 2 if they pay weekly) |
 | Extra reminder, if they pay yearly | 45 to 30 days before |
 | New 14 days to cancel, if they pay yearly | The day it renews |
-| Confirmation that it's ended | Within 24 hours if they ended it online |
+| Confirmation that it's ended | Within 24 hours if they ended it online. By the next day if they told you, or if you ended it |
 
 **Send subscribers' emails from this computer** does it for you, from your own mailbox, while Biscuit is open. Tick it on one computer only. **If Biscuit is closed for more than a day, a confirmation can be late**, so open it every day.
 
 The law gives people a right to cancel, and sometimes to money back, if they aren't sent these.
+
+**If the first one, or the one after a year renews, goes late,** they have 14 days from the day it goes, and the email says so. If it never goes, they have about a year longer. Biscuit works out their refund, and what their page says, from the day you sent it. So if you send one from your own mail app or by post, press **I've sent it** the same day. This needs your relay at its latest version.
 
 ## Ending it
 
