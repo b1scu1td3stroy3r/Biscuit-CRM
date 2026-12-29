@@ -18,14 +18,16 @@ import { onOf, parseTime, saveTime, showTime, TimeEntry } from '../packages/stor
 import { hiddenApps, loadApps, taken } from '../packages/storage/src/ownAppStore';
 import { AppIcon, WorkApp } from '../packages/storage/src/ownApps';
 import { runBoardRules } from '../packages/storage/src/boardRules';
+import { allWrong, Checks, NeedsMore, saySum, Sum, typed } from '../packages/storage/src/boardSums';
 import BoardRules from './BoardRules';
+import { CheckRow, SumsEditor } from './BoardSums';
 import { AppEditor, AppPage, AppPic, appScopes, IconPicker, WhoFor } from './OwnApps';
 import { BoardForms, ItemStanding } from './TeamForms';
 import Portfolio from './Portfolio';
 import { dateFields, endField, groupFields, roadmap, startField } from '../packages/storage/src/roadmap';
 import { scopeLabel } from '../packages/storage/src/whiteboard';
 import { addComment, canRemove, cleanComment, isMe, markSeen, MAX_COMMENT, removeComment, SEEN_KEY, waitingFor, WorkComment } from '../packages/storage/src/workComments';
-import { arrange, byDate, deadlineField, dueOn, Field, FIELD_LABEL, FIELD_TYPES, FieldType, fromTemplate, isDone, isLate, Look, MAX_FIELDS, MAX_OPTIONS, optionOf, Ref, safeLink, showValue, statusFields, summarise, TEMPLATES, Tone, TONES, toRows, totals, WHEN_LABEL, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
+import { arrange, byDate, cleanValue, deadlineField, dueOn, Field, FIELD_LABEL, FIELD_TYPES, FieldType, fromTemplate, isDone, isLate, Look, MAX_FIELDS, MAX_OPTIONS, optionOf, Ref, safeLink, showValue, statusFields, summarise, TEMPLATES, Tone, TONES, toRows, totals, WHEN_LABEL, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 import { addItem, canApprove, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, makeApp, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
 import { homeUnit } from '../packages/storage/src/homeCurrency';
 
@@ -56,6 +58,8 @@ export default function WorkBoards({ me, appId, onApp, dashboards }: { me: Emplo
   /** An app that's just been made. */
   const [made, setMade] = useState<{ id: string; count: number; dashboardId?: string } | null>(null);
   const [error, setError] = useState('');
+  /** Something that needs more filling in before it can be saved. */
+  const [ask, setAsk] = useState<{ need: NeedsMore; done: (ok: boolean) => void } | null>(null);
   useEffect(() => {
     if (!me) return;
     const s = liveQuery(async () => {
@@ -66,7 +70,7 @@ export default function WorkBoards({ me, appId, onApp, dashboards }: { me: Emplo
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
-  const act: Act = async (f) => { setError(''); try { await f(); if (me) runBoardRules(me).catch(() => {}); return true; } catch (e) { setError(why(e)); return false; } };
+  const act: Act = async (f) => { setError(''); try { await f(); if (me) runBoardRules(me).catch(() => {}); return true; } catch (e) { if (e instanceof NeedsMore) return new Promise<boolean>((done) => setAsk({ need: e, done })); setError(why(e)); return false; } };
 
   if (!me) return <p className="text-sm text-slate-400">Boards need your name on the team list first. Add yourself under your profile, then come back.</p>;
   if (failed) return <p role="alert" className="text-sm text-rose-300">Boards couldn’t be loaded. Reload the page to try again.</p>;
@@ -81,9 +85,10 @@ export default function WorkBoards({ me, appId, onApp, dashboards }: { me: Emplo
   if (editing) return <AppEditor me={me} {...editing} apps={d.apps} taken={d.taken} boards={d.boards} people={d.people} scopes={scopesFor(me, d.people)} onClose={(id) => { setEditing(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
   const tab = !!here && !!inside?.boards.includes(here.board.id);
   const view = here && <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} back={tab ? null : inside ? inside.name : portfolio ? 'All projects' : 'Apps and boards'} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
-  if (inside && (!here || tab)) return <AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
-    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })}>{view}</AppPage>;
-  if (view) return view;
+  const asking = ask && <Ask key={ask.need.fields.join()} d={d} need={ask.need} onDone={(ok) => { ask.done(ok); setAsk(null); }} onMore={(need) => setAsk({ need, done: ask.done })} />;
+  if (inside && (!here || tab)) return <><AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
+    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })}>{view}</AppPage>{asking}</>;
+  if (view) return <>{view}{asking}</>;
 
   if (portfolio) return <Portfolio boards={d.boards} people={d.people} onBack={() => setPortfolio(false)} onOpen={(b, i) => { setGoto(i); setOpen(b); }} />;
 
@@ -171,7 +176,9 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
   const [rules, setRules] = useState(false);
   const [forms, setForms] = useState(false);
   const t = today();
-  const shown = useMemo(() => arrange(board, items, look), [board, items, look]);
+  const wrong = useMemo(() => allWrong(board, items, showValue), [board, items]);
+  const [onlyWrong, setOnlyWrong] = useState(false), narrowed = onlyWrong && wrong.size > 0;
+  const shown = useMemo(() => arrange(board, narrowed ? items.filter((i) => wrong.has(i.id)) : items, look), [board, items, look, narrowed, wrong]);
   const sums = totals(board, shown);
   const inUse = new Map<string, string>();
   for (const f of board.fields) if (f.type === 'person') for (const i of items) { const r = i.values[f.id] as Ref | undefined; if (r) inUse.set(r.id, findRef(d.people, r)?.name ?? r.name); }
@@ -204,7 +211,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
         </div>
       </div>
 
-      {forms && <BoardForms me={me} board={board} people={d.people} scopes={scopesFor(me, d.people)} />}
+      {forms && <BoardForms me={me} board={{ ...board, fields: typed(board) }} people={d.people} scopes={scopesFor(me, d.people)} />}
       {rules && <BoardRules me={me} board={board} boards={d.boards} people={d.people} />}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -221,6 +228,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
         <button disabled={!name.trim()} className={`${btn} bg-emerald-500 text-slate-950`}><Plus className="h-4 w-4" /> Add</button>
       </form>
       {error && !item && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+      {wrong.size > 0 && <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm"><span>{wrong.size} {wrong.size === 1 ? 'item needs' : 'items need'} something putting right.</span><button aria-pressed={narrowed} onClick={() => setOnlyWrong(!narrowed)} className={quiet}>{narrowed ? 'Show everything' : `Show ${wrong.size === 1 ? 'it' : 'them'}`}</button></div>}
       {!shown.length && <p className={`${card} text-sm text-slate-400`}>{items.length ? 'Nothing matches.' : 'Nothing here yet. Add the first item above.'}</p>}
 
       {now === 'table' && shown.length > 0 && (
@@ -228,12 +236,12 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
           <table className="w-full border-collapse text-sm">
             <thead className="bg-slate-900 text-xs text-slate-400"><tr>
               <th scope="col" aria-sort={look.sort?.field === 'name' ? (look.sort.down ? 'descending' : 'ascending') : undefined} className="min-w-48 bg-slate-900 px-3 py-2 text-left sm:sticky sm:left-0 sm:z-10">{head('name', 'Name')}</th>
-              {board.fields.map((f) => <th key={f.id} scope="col" aria-sort={look.sort?.field === f.id ? (look.sort.down ? 'descending' : 'ascending') : undefined} className="whitespace-nowrap px-2 py-2 text-left">{head(f.id, f.name)}</th>)}
+              {board.fields.map((f) => <th key={f.id} scope="col" aria-sort={look.sort?.field === f.id ? (look.sort.down ? 'descending' : 'ascending') : undefined} title={f.calc ? saySum(f.calc, board, d.boards) : undefined} className="whitespace-nowrap px-2 py-2 text-left">{head(f.id, f.name)}</th>)}
             </tr></thead>
             <tbody>
               {shown.map((i) => (
                 <tr key={i.id} className="border-t border-slate-800">
-                  <th scope="row" className="bg-slate-950 px-3 py-1 text-left font-semibold sm:sticky sm:left-0 sm:z-10"><button onClick={() => setItemId(i.id)} className="text-left hover:text-amber-300 hover:underline">{i.name}</button><Said n={said(i.id).length} />{isLate(board, i, t) && <span className="ml-2 text-xs font-normal text-rose-300">Late</span>}</th>
+                  <th scope="row" className="bg-slate-950 px-3 py-1 text-left font-semibold sm:sticky sm:left-0 sm:z-10"><button onClick={() => setItemId(i.id)} className="text-left hover:text-amber-300 hover:underline">{i.name}</button><Said n={said(i.id).length} />{isLate(board, i, t) && <span className="ml-2 text-xs font-normal text-rose-300">Late</span>}{narrowed && <span className="block text-xs font-normal text-amber-200">{wrong.get(i.id)!.join(' ')}</span>}</th>
                   {board.fields.map((f) => <td key={f.id} className="px-1 py-1"><Cell compact f={f} i={i} d={d} set={set} act={act} onOpen={() => setItemId(i.id)} /></td>)}
                 </tr>
               ))}
@@ -283,7 +291,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
 
       {now === 'roadmap' && shown.length > 0 && <RoadmapView board={board} items={shown} onOpen={setItemId} />}
 
-      {item && <ItemPanel key={item.id} onGo={onGo} comments={said(item.id)} board={board} item={item} d={d} error={error} set={set} act={act} me={me} onClose={() => { setItemId(null); act(async () => {}); }} />}
+      {item && <ItemPanel wrong={wrong.get(item.id) ?? []} key={item.id} onGo={onGo} comments={said(item.id)} board={board} item={item} d={d} error={error} set={set} act={act} me={me} onClose={() => { setItemId(null); act(async () => {}); }} />}
     </section>
   );
 }
@@ -304,6 +312,8 @@ function Cell({ f, i, d, set, act, compact, onOpen }: { f: Field; i: WorkItem; d
   const name = compact ? `${f.name}, ${i.name}` : f.name;
   const save = (x: unknown) => set(i, f.id, x);
 
+  // Worked out, so there's nothing to type in.
+  if (f.calc) return <span className={`block whitespace-nowrap text-sm tabular-nums ${compact ? 'px-2 py-1.5' : 'py-1'} ${v === undefined ? 'text-slate-400' : 'text-slate-100'}`}>{v !== undefined ? showValue(f, v) : f.broken ? (compact ? 'Can’t be worked out' : f.broken) : compact ? '' : 'Not known yet'}</span>;
   if (f.type === 'status') {
     const o = optionOf(f, i);
     return <select aria-label={name} value={o?.id ?? ''} onChange={(e) => save(e.target.value || undefined)} className={compact ? `min-w-28 rounded-full border-0 px-2.5 py-1 text-xs font-semibold ${o ? TONE[o.tone] : 'bg-slate-900 text-slate-400'}` : input}><option value="" className="bg-slate-900 text-slate-100">{compact ? '' : 'Not set'}</option>{f.options!.map((x) => <option key={x.id} value={x.id} disabled={x.manager && !d.approver} className="bg-slate-900 text-slate-100">{x.label}{x.manager && !d.approver ? ' (manager)' : ''}</option>)}</select>;
@@ -326,7 +336,7 @@ function Cell({ f, i, d, set, act, compact, onOpen }: { f: Field; i: WorkItem; d
       <option value="" className="bg-slate-900">{compact ? '' : 'None'}</option>{ref && !has && <option value={ref.id} className="bg-slate-900">{ref.name}</option>}{other.items.map((x) => <option key={x.id} value={x.id} className="bg-slate-900">{x.name}</option>)}
     </select>;
   }
-  if (f.type === 'notes' && compact) return <button aria-label={name} onClick={onOpen} className="block max-w-56 truncate px-2 py-1.5 text-left text-sm text-slate-300 hover:text-white">{v ? String(v) : <span className="text-slate-600">Add notes</span>}</button>;
+  if (f.type === 'notes' && compact) return <button aria-label={`${name}: ${v ? String(v) : 'Add notes'}`} onClick={onOpen} className="block max-w-56 truncate px-2 py-1.5 text-left text-sm text-slate-300 hover:text-white">{v ? String(v) : <span className="text-slate-600">Add notes</span>}</button>;
   return <Typed key={`${f.id}:${String(v ?? '')}`} f={f} v={v as string | number | undefined} box={box} name={name} compact={compact} save={save} />;
 }
 
@@ -351,11 +361,12 @@ function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | numbe
   );
 }
 
-function ItemPanel({ onGo, comments, board, item, d, error, set, act, me, onClose }: { onGo: (boardId: string, itemId: string) => void; comments: WorkComment[]; board: WorkBoard; item: WorkItem; d: Data; error: string; set: (i: WorkItem, field: string, value: unknown) => Promise<boolean>; act: Act; me: EmployeeProfile; onClose: () => void }) {
+function ItemPanel({ wrong, onGo, comments, board, item, d, error, set, act, me, onClose }: { /** What it needs putting right. */ wrong: string[]; onGo: (boardId: string, itemId: string) => void; comments: WorkComment[]; board: WorkBoard; item: WorkItem; d: Data; error: string; set: (i: WorkItem, field: string, value: unknown) => Promise<boolean>; act: Act; me: EmployeeProfile; onClose: () => void }) {
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     document.getElementById('board-item-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    // Not while something's being asked in front of it.
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.getElementById('board-asking')) onClose(); };
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('keydown', key); back?.focus?.(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -368,9 +379,10 @@ function ItemPanel({ onGo, comments, board, item, d, error, set, act, me, onClos
         </div>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <ItemStanding item={item} me={me} people={d.people} />
-        {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}</div>)}
+        {wrong.length > 0 && <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-amber-200">{wrong.map((w) => <li key={w}>{w}</li>)}</ul>}
+        {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}{f.calc && !f.broken && <span className="text-slate-500"> ({saySum(f.calc, board, d.boards)})</span>}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}</div>)}
         {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
-        {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours') && <TimeSpent me={me} board={board} item={item} act={act} />}
+        {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
         <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
         <p className="text-xs text-slate-500">{item.createdBy ? `Added by ${item.createdBy}` : 'Added'} on {item.createdAt.slice(0, 10).split('-').reverse().join('/')}{isDone(board, item) ? '. Finished.' : '.'} Changes save as you go.</p>
         <button onClick={async () => { if (confirm(`Delete “${item.name}”? This can’t be undone.`) && await act(() => deleteItem(me, item.id))) onClose(); }} className={`${quiet} text-rose-300`}><Trash2 className="h-3.5 w-3.5" /> Delete item</button>
@@ -480,6 +492,44 @@ function Ready({ n, onDashboard }: { n: number; onDashboard?: () => void }) {
   return <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><span>It’s ready, with {n} {n === 1 ? 'board' : 'boards'}. Everything on it is yours to change, and it’s in your menu.</span>{onDashboard && <button onClick={onDashboard} className={quiet}>Open the dashboard</button>}</div>;
 }
 
+/** Asks for what a board insists on, then saves it all together. */
+function Ask({ d, need, onDone, onMore }: { d: Data; need: NeedsMore; onDone: (ok: boolean) => void; /** One of the answers means something else has to be filled in too. */ onMore: (n: NeedsMore) => void }) {
+  const [values, setValues] = useState<WorkItem['values']>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>('input, select, textarea')?.focus();
+    // Esc is looked after by lib/dialogHelp.ts, which presses Cancel.
+    return () => back?.focus?.();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const latest = useRef(values), fields = need.fields.flatMap((id) => need.board.fields.find((f) => f.id === id) ?? []);
+  const set = async (_i: WorkItem, field: string, value: unknown) => {
+    const f = fields.find((x) => x.id === field)!, v = cleanValue(f, value);
+    if (v === undefined && value !== undefined && value !== false && value !== '') { setError(`${f.name}: that doesn’t fit.`); return false; }
+    const next = { ...latest.current }; if (v === undefined) delete next[field]; else next[field] = v;
+    latest.current = next; setValues(next); setError(''); return true;
+  };
+  const save = async () => {
+    // A box saves its words when it's left, and Enter or the button may come first.
+    (document.activeElement as HTMLElement | null)?.blur();
+    await new Promise((r) => setTimeout(r));
+    const left = fields.filter((f) => latest.current[f.id] === undefined);
+    if (left.length) return setError(`${left.map((f) => f.name).join(' and ')} still ${left.length === 1 ? 'needs' : 'need'} filling in.`);
+    setBusy(true);
+    try { await need.again(latest.current); onDone(true); } catch (e) { setBusy(false); if (e instanceof NeedsMore) onMore(e); else setError(why(e)); }
+  };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4">
+      <div ref={box} id="board-asking" role="dialog" aria-modal="true" aria-label={`Before saving ${need.item}`} className="max-h-full w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100">
+        <div><h2 className="text-base font-bold">Before you save “{need.item}”</h2><p className="text-xs text-slate-400">{need.board.name} needs {fields.length === 1 ? 'this' : 'these'} filled in.</p></div>
+        {fields.map((f) => <div key={f.id} className={label}><span>{f.name}</span><Cell f={f} i={{ id: 'asking', boardId: need.board.id, name: need.item, values, createdAt: '', updatedAt: '' }} d={d} set={set} act={async (g) => { try { await g(); return true; } catch (e) { setError(why(e)); return false; } }} /></div>)}
+        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        <div className="flex gap-2"><button disabled={busy} onClick={save} className={`${btn} bg-emerald-500 text-slate-950`}>Save</button><button onClick={() => onDone(false)} className={quiet}>Cancel</button></div>
+      </div>
+    </div>
+  );
+}
+
 /** How many comments an item has. */
 function Said({ n }: { n: number }) {
   return n ? <span className="ml-2 inline-flex items-center gap-0.5 align-middle text-xs font-normal text-slate-400"><MessageSquare aria-hidden="true" className="h-3 w-3" />{n}<span className="sr-only"> {n === 1 ? 'comment' : 'comments'}</span></span> : null;
@@ -574,7 +624,9 @@ function Designer({ me, people, boards, start, onClose }: { me: EmployeeProfile;
   const [name, setName] = useState(was?.name ?? start.name ?? '');
   const [about, setAbout] = useState(was?.about ?? start.about ?? '');
   const [scope, setScope] = useState(was?.scope ?? 'company');
-  const [fields, setFields] = useState<Field[]>(was?.fields ?? start.fields ?? []);
+  const [fields, setFields] = useState<Field[]>(was ? typed(was) : start.fields ?? []);
+  const [sums, setSums] = useState<Sum[]>(was?.sums ?? []);
+  const [checks, setChecks] = useState<Checks>(was?.checks ?? {});
   const [error, setError] = useState('');
   const patch = (id: string, p: Partial<Field>) => setFields((fs) => fs.map((f) => (f.id === id ? { ...f, ...p } : p.deadline ? { ...f, deadline: undefined } : f)));
   const move = (n: number, by: number) => setFields((fs) => { const next = [...fs]; const [f] = next.splice(n, 1); next.splice(n + by, 0, f); return next; });
@@ -585,9 +637,9 @@ function Designer({ me, people, boards, start, onClose }: { me: EmployeeProfile;
   const others = boards.filter((b) => b.board.id !== was?.id);
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setError('');
-    const gone = was?.fields.filter((f) => !fields.some((x) => x.id === f.id) && used(f)) ?? [];
+    const gone = (was ? typed(was) : []).filter((f) => !fields.some((x) => x.id === f.id) && used(f));
     if (gone.length && !confirm(`Remove ${gone.map((f) => `“${f.name}”`).join(' and ')} and what’s in ${gone.length === 1 ? 'it' : 'them'}?`)) return;
-    try { onClose((await saveWorkBoard(me, { name, about, scope, fields }, was?.id)).id); } catch (err) { setError(why(err)); }
+    try { onClose((await saveWorkBoard(me, { name, about, scope, fields, sums, checks }, was?.id)).id); } catch (err) { setError(why(err)); }
   };
   return (
     <form onSubmit={save} aria-label={was ? 'Change the board' : 'New board'} className="max-w-3xl space-y-4 text-slate-100">
@@ -612,11 +664,13 @@ function Designer({ me, people, boards, start, onClose }: { me: EmployeeProfile;
               {f.type === 'date' && <label className="flex items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" checked={!!f.deadline} onChange={(e) => patch(f.id, { deadline: e.target.checked || undefined })} /> This is the deadline: show items as late after it</label>}
               {f.type === 'item' && <label className={label}>Which board<select className={input} value={f.boardId ?? ''} onChange={(e) => patch(f.id, { boardId: e.target.value })}><option value="">Choose…</option>{others.map((b) => <option key={b.board.id} value={b.board.id}>{b.board.name}</option>)}</select></label>}
               {f.type === 'status' && <Options f={f} approver={canApprove(me)} onChange={(options) => patch(f.id, { options })} />}
+              <CheckRow f={f} fields={fields} checks={checks} onChange={setChecks} />
             </li>
           ))}
         </ol>
-        <button type="button" disabled={fields.length >= MAX_FIELDS} onClick={() => setFields([...fields, { id: newRecordId(), name: '', type: 'text' }])} className={quiet}><Plus className="h-3.5 w-3.5" /> Add a column</button>
+        <button type="button" disabled={fields.length + sums.length >= MAX_FIELDS} onClick={() => setFields([...fields, { id: newRecordId(), name: '', type: 'text' }])} className={quiet}><Plus className="h-3.5 w-3.5" /> Add a column</button>
       </div>
+      <SumsEditor id={was?.id} fields={fields} sums={sums} boards={boards} onChange={setSums} />
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button className={`${btn} bg-emerald-500 text-slate-950`}>{was ? 'Save changes' : 'Make the board'}</button><button type="button" onClick={() => onClose()} className={quiet}>Cancel</button></div>
     </form>

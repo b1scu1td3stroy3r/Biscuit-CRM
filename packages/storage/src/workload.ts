@@ -41,7 +41,7 @@ export function collectWork(s: Source): Work[] {
   for (const t of s.tasks) if (t.status !== 'Done') out.push({ personId: byName.get((t.assignee || '').trim().toLowerCase()), what: t.title, from: 'Task', hours: t.hours, start: t.startDate || undefined, due: t.dueDate || undefined });
   for (const { board, items } of s.boards) {
     const person = board.fields.find((f) => f.type === 'person');
-    const hours = board.fields.find((f) => f.type === 'hours');
+    const hours = board.fields.find((f) => f.type === 'hours' && !f.calc);
     const pct = board.fields.find((f) => f.type === 'percent');
     // A list of vehicles or applicants isn't work to plan. A board is, once it has a column for hours.
     if (!person || !hours) continue;

@@ -8,6 +8,7 @@
 // cleanItem check the shape of everything before a screen uses it.
 
 import { locale } from './country';
+import { addsUp, Checks, cleanChecks, cleanSums, sayDays, Sum } from './boardSums';
 import type { BoardScope } from './whiteboard';
 import { validDate } from './leave';
 import { home, homeUnit } from './homeCurrency';
@@ -32,6 +33,10 @@ export interface Field {
   deadline?: boolean;
   /** For 'item': the board it points at. */
   boardId?: string;
+  /** Worked out, not typed (boardSums.ts). Only on boards that have been loaded to show: it's never saved here. */
+  calc?: Sum;
+  /** Why it can't be worked out. */
+  broken?: string;
 }
 
 /** A person, customer or item: found by an ID every computer shares, with the name as it was in case they've gone. */
@@ -47,6 +52,9 @@ export interface WorkBoard {
   /** Who it's for: the same groups as the whiteboard. 'personal:' boards never leave this computer. */
   scope: BoardScope;
   fields: Field[];
+  /** Columns that work something out, and what the others insist on. Beside `fields`, where older versions leave them alone. */
+  sums?: Sum[];
+  checks?: Checks;
   createdById?: number;
   createdAt: string;
   updatedAt: string;
@@ -109,7 +117,7 @@ export function cleanValue(f: Field, v: unknown): Value | undefined {
 }
 
 function cleanField(x: any): Field | null {
-  if (!x || typeof x !== 'object' || !goodId(x.id) || !FIELD_TYPES.includes(x.type)) return null;
+  if (!x || typeof x !== 'object' || x.calc || !goodId(x.id) || !FIELD_TYPES.includes(x.type)) return null;
   const f: Field = { id: x.id, name: str(x.name, 60) || 'Untitled', type: x.type };
   if (f.type === 'status') {
     const seen = new Set<string>();
@@ -139,7 +147,8 @@ export function cleanFields(raw: unknown): Field[] {
 
 export function cleanBoard(x: any): WorkBoard | null {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || typeof x.scope !== 'string') return null;
-  return { ...x, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, app: str(x.app, 80) || undefined, fields: cleanFields(x.fields), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
+  const fields = cleanFields(x.fields), sums = cleanSums(x.sums, fields), checks = cleanChecks(x.checks, fields), { sums: _s, checks: _c, ...rest } = x;
+  return { ...rest, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, app: str(x.app, 80) || undefined, fields, ...(sums.length ? { sums } : {}), ...(Object.keys(checks).length ? { checks } : {}), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
 }
 
 export function cleanItem(x: any, fields: Field[]): WorkItem | null {
@@ -170,6 +179,7 @@ const uk = (d: string) => d.split('-').reverse().join('/');
 export function showValue(f: Field, v: Value | undefined): string {
   if (v === undefined) return '';
   if (isRef(v)) return v.name;
+  if (f.calc?.kind === 'days') return sayDays(Number(v), f.calc.way);
   switch (f.type) {
     case 'status': return f.options?.find((o) => o.id === v)?.label ?? '';
     case 'money': return Number(v).toLocaleString(locale(), { style: 'currency', currency: home() });
@@ -212,7 +222,7 @@ export function arrange(b: WorkBoard, items: WorkItem[], look: Look): WorkItem[]
 export function totals(b: Pick<WorkBoard, 'fields'>, items: WorkItem[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of b.fields) {
-    if (!['number', 'money', 'hours', 'percent'].includes(f.type)) continue;
+    if (!['number', 'money', 'hours', 'percent'].includes(f.type) || !addsUp(f)) continue;
     const ns = items.map((i) => i.values[f.id]).filter((v): v is number => typeof v === 'number');
     if (!ns.length) continue;
     const sum = ns.reduce((a, n) => a + n, 0);

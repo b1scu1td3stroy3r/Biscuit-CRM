@@ -10,6 +10,38 @@ A board is a list of anything you need to keep track of: vehicles, vacancies, bu
 
 A column's type can't be changed once it's saved. Add a new column instead.
 
+### Columns that work something out
+
+Open a board, press **Columns**, then **Add one that works something out**. You choose from lists, so there's no formula to type.
+
+| Kind | Example |
+|---|---|
+| Two columns put together | How many times price each |
+| Something from another board | What a van's repairs have cost, or how many it's had. Also the average, lowest and highest |
+| A date some time after another | Next service, 12 months after the last. It can be the deadline |
+| Days until or since a date | Days until the warranty ends |
+
+- **From another board** needs a column on that board that points at this one. **Leave out finished** counts only what's still to do.
+- **Totals can be used again on the same board,** such as budget less what's been spent. A total can't be added up a second time, so nothing goes round in circles.
+- **Blank means not known.** If a number is missing, the answer is blank, not nought. A van with no repairs has cost £0.00. A total leaves out linked items with nothing filled in. If none of them has a figure, it's blank.
+- **Answers aren't saved.** They're worked out each time, and nobody can type over them. If you can't open the other board, you don't see the total.
+- **They work in** sorting, dashboards, front pages, reminders by date, and downloads. Workload and time estimates only use hours somebody typed. **All projects** counts a cost that's worked out instead of the columns it comes from.
+
+### What a column insists on
+
+Under each column when you're changing a board:
+
+- **Has to be filled in,** always or only when another column has a certain choice, such as notes when a check failed.
+- **No less than** and **no more than,** for numbers.
+- **No two the same,** for text such as serial numbers. Capitals and spaces at the ends don't count.
+
+If something's missing when you add or change an item, Biscuit asks for it and saves it all together. Items that already break a new rule aren't changed: the board says how many there are, and **Show them** lists each with why. You can still work on them.
+
+- **Forms** follow the same rules, for the questions they ask. Anything they don't ask is listed on the board afterwards.
+- **Automations** aren't stopped by a rule, because nobody's there to ask. What they add is listed instead.
+- **Two people apart** can both use the same serial number. Once they've synced, the board points it out.
+- **Colleagues on an older version** don't see worked-out columns or follow the rules. They can still change the board without losing them.
+
 ### Apps: several boards that work together
 
 An app is a few boards with a page of their own: a front page, and a tab for each board. It's in your menu under **Your apps**.
@@ -51,7 +83,7 @@ Apps made before this are listed by name on the same screen. Press **Make this a
 
 Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
 
-What's planned next, such as columns that work something out, is in [building your own apps](app-builder.md).
+What's planned next, such as links to jobs and suppliers, is in [building your own apps](app-builder.md).
 
 ### Links between boards
 

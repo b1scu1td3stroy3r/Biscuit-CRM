@@ -91,6 +91,29 @@ describe('what isn’t in the books', () => {
     await bank('2026-11-20', 119.99); await bank('2026-11-28', 120); expect(await like()).toBeUndefined();
     await bank('2026-11-22', 120); expect(await like()).toBe('BANK, FASTER PAYMENT|2026-11-22');
   });
+  it('warns on the sale too, if its money went in as a sale', async () => {
+    const a = await bill([line(100)]), b = await bill([line(300)]); await pay(a.id, 120); await pay(b.id, 360); await wipe();
+    await db.journalEntries.add({ entryDate: '2026-11-21', reference: 'BANK', debitAccount: '1200 Bank Account', creditAccount: '4000 Sales Revenue', amount: 120, memo: 'ACME', createdAt: 1 } as any);
+    const seen = (await booksWaiting())!.waiting, of = (n: string) => seen.filter((w) => w.what.startsWith(n)).map((w) => [w.kind, w.like, !!w.asSale]);
+    expect(of(a.number)).toEqual([['sale', 'BANK, ACME|2026-11-21', true], ['payment', 'BANK, ACME|2026-11-21', true]]);
+    expect(of(b.number)).toEqual([['sale', undefined, false], ['payment', undefined, false]]);
+  });
+  it('comes right once the accountant has moved the money: the sale goes in, and the payment stays out', async () => {
+    const a = await bill([line(800)]); await pay(a.id, 960); const right = await books(); await wipe();
+    const at = { entryDate: '2026-11-21', createdAt: 1, amount: 960 } as any, bank = Object.keys(right).find((k) => k.startsWith('12'))!, owed = '1100 Trade Debtors', sales = Object.keys(right).find((k) => k.startsWith('4'))!;
+    await db.journalEntries.bulkAdd([{ ...at, reference: 'BANK', memo: 'ACME', debitAccount: bank, creditAccount: sales }, { ...at, reference: 'ACCOUNTANT', memo: 'Moved', debitAccount: sales, creditAccount: owed }]);
+    const sale = (await booksWaiting())!.waiting.find((w) => w.kind === 'sale')!; await putInBooks([sale.key]); expect(await books()).toEqual(right);
+  });
+  it('money taken off another bill isn’t a sale', async () => {
+    const a = await bill([line(100)]); await pay(a.id, 120); await wipe();
+    await db.journalEntries.add({ entryDate: '2026-11-21', reference: 'BANK', debitAccount: '1200 Bank Account', creditAccount: '1100 Trade Debtors', amount: 120, memo: 'ACME', createdAt: 1 } as any);
+    expect((await booksWaiting())!.waiting.map((w) => [w.kind, !!w.like, !!w.asSale])).toEqual([['sale', false, false], ['payment', true, false]]);
+  });
+  it('another invoice’s payment for the same amount isn’t this one', async () => {
+    const a = await bill([line(100)]), b = await bill([line(100)]); await pay(b.id, 120); const others = await db.journalEntries.toArray(); await pay(a.id, 120);
+    await wipe(); await db.journalEntries.bulkAdd(others.filter((e) => e.reference === b.number));
+    expect((await booksWaiting())!.waiting.map((w) => [w.kind, !!w.like])).toEqual([['sale', false], ['payment', false]]);
+  });
   it('won’t put a payment in without its sale', async () => {
     const a = await bill([line(100)]); await pay(a.id, 120); await wipe();
     const [sale, paid] = await keys();
