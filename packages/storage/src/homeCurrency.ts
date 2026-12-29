@@ -59,9 +59,9 @@ export const ukTax = (): boolean => current === 'GBP' && country() === 'GB';
 export const booksInPounds = (): boolean => current === 'GBP';
 export const NO_TAX = 'Biscuit doesn’t know the tax rules outside the UK, so it adds none until you type in your own rates, under Money, then Tax rates. It makes no tax returns.';
 /** Said where someone sets up a company that isn't in the UK or in pounds. */
-export const UK_SHAPED = 'The list of accounts, the layout of invoices and the files for an accountant follow UK habits, whatever the currency. If you sell to other countries, ask someone qualified whether you have to charge or report tax there.';
+export const UK_SHAPED = 'The list of accounts, the layout of invoices and the files for an accountant follow UK habits, whatever the currency. If you sell to other countries, ask someone qualified whether you have to charge or report tax there. Check your own country’s rules on keeping records and e-invoicing too.';
 /** Where a looked-up exchange rate comes from. */
-export const RATE_FROM = 'It’s a daily central bank rate from Frankfurter, not what your bank will give you. Amounts are rounded to the nearest penny or cent, and what’s unpaid isn’t revalued if the rate moves.';
+export const RATE_FROM = 'It’s a daily central bank rate from Frankfurter, not what your bank will give you. Amounts are rounded to the nearest penny or cent, and what’s unpaid isn’t revalued if the rate moves. Any difference when it’s paid goes to 7900 Exchange Rate Gains and Losses.';
 export const YOUR_RATES = 'Tax is worked out from the rates you typed in. Biscuit doesn’t check them, or know what they should be on.';
 /** Whether cards can be taken: in the company's own currency, if Stripe takes it. */
 export const takesCards = (): boolean => cardCurrency(current) !== null;
