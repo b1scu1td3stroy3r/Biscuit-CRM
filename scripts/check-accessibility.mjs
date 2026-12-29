@@ -130,6 +130,26 @@ const t0 = Date.now();
 await fresh();
 if (!only) for (const path of PUBLIC) { await page.goto(HOME + path); await wait(400); await check(path, Object.keys(LOOKS)); }
 
+// The terms, then the way in: someone starting with their own business has to tick the box first.
+if (!only) {
+  const main = () => page.getByRole('navigation', { name: 'Main' }), agree = () => page.getByRole('button', { name: 'Agree and open Biscuit' });
+  await fresh();
+  await page.goto(HOME);
+  await page.getByRole('button', { name: 'Use without a Google or Microsoft account' }).click();
+  await page.getByLabel('Your name').fill('Bo Baker');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await agree().waitFor({ timeout: 30_000 });
+  await check('agreeing to the terms', Object.keys(LOOKS));
+  await agree().click();
+  await wait(400);
+  if (await main().count()) crashes.add('Biscuit opened without the terms being agreed to');
+  await page.getByRole('checkbox').check();
+  await agree().click();
+  await main().waitFor({ timeout: 30_000 });
+  await page.reload();
+  await main().waitFor({ timeout: 30_000 }).catch(() => crashes.add('Biscuit asked for the terms to be agreed to twice'));
+}
+
 for (const view of ['simple', 'full']) {
   const nav = () => page.getByRole('navigation', { name: view === 'simple' ? 'Main' : 'Screens' }).getByRole('button');
   const begin = async () => { await start(); if (view === 'full') await showEverything(); };
