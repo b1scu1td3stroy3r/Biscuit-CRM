@@ -73,6 +73,9 @@
 - **The accountant's page** offers every account Biscuit uses, marks invoices as overdue, and says whether VAT goes by invoices or payments. Save a new file for your accountant to see that.
 - It's plainer about why VAT is left out of Income Tax figures, where exchange rates come from, and what stays UK-shaped in another currency.
 
+**A simpler logo** (29 December 2026)
+- The logo is now just the square biscuit, on every page, in browser tabs, on phone home screens and in shared links. Your own records, invoices and logo aren't affected.
+
 **Agreeing to the terms, and what they say** (28 December 2026)
 - Biscuit asks everyone to tick that they agree to the [terms of use](https://biscuitcrm.app/terms) before their business opens: once, and again if the terms change in a way that matters. **You'll see this the next time you open it.** Your records are as you left them, and you can save a copy without agreeing. The sample business doesn't ask.
 - The terms have a £100 limit if the wider one doesn't hold, and say more on calls and staff records, using Biscuit outside the UK, and data that passes through its server.
