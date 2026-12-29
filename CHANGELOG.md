@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Team sync: retire the oldest change files** (29 December 2026)
+- The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
+
 **Private apps** (29 December 2026, experimental)
 - Make a new app that only a group can read. Everything in it is encrypted before it leaves your computer, so nobody else in your team receives it, directors included. ([guide](docs/private-apps.md))
 - The groups are the ones in **Management → Who can see what**. Taking someone out removes the app from their computer.

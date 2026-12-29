@@ -68,6 +68,18 @@ const sameSpace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export type CheckedFiles = Map<string, 'here' | 'unsaid' | 'no'>;
 /** Held at once while they wait to be used. Any more are downloaded again. */
 const MOST_FRESH = 2_000;
+/**
+ * Change files written before spaces were named (before 27 December 2026) carry no
+ * space, so they're accepted in any space (see check/tooLate). The space field, which
+ * binds a file to its space, lives inside the signed payload, so a genuine space-named
+ * file can't be stripped of it — a space-less file is therefore one an old client
+ * signed. That legacy prefix stays trusted, but only during a migration window: after
+ * it, every active device has re-synced writing space-named files, and the only
+ * space-less files left are stale copies, which a colleague with write access to a
+ * shared folder could otherwise replay into another space. After this date they are
+ * no longer accepted; a genuinely old device only needs to sync once to rewrite them.
+ */
+const LEGACY_SPACELESS_UNTIL = Date.parse('2027-03-27T00:00:00Z');
 
 export interface SpaceDevice { deviceId: string; fp: string; actor?: string; createdAt: string }
 
@@ -78,11 +90,13 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
   private readonly saysFrom = new Map<string, Map<string, number>>(); // space → device → its first file that names the space
   private readonly signer: Signer;
   private readonly actor?: string;
+  private readonly now: number;
 
-  constructor(private readonly fs: FileBackend, opts: { signer?: Signer; actor?: string; checked?: CheckedFiles } = {}) {
+  constructor(private readonly fs: FileBackend, opts: { signer?: Signer; actor?: string; checked?: CheckedFiles; now?: number } = {}) {
     this.verified = opts.checked ?? new Map();
     this.signer = opts.signer ?? deviceSigner;
     this.actor = opts.actor;
+    this.now = opts.now ?? Date.now();
   }
 
   private team = 'Biscuit/Team';
@@ -135,7 +149,11 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
     try {
       const { space, ...batch } = JSON.parse(payload) as ChangeBatch & { space?: unknown };
       if (batch.deviceId !== deviceId || batch.seq !== seq) return unsigned;
-      if (space === undefined) return { ok: true, batch, space: 'unsaid' };
+      if (space === undefined) {
+        // Legacy, space-less file: trusted only during the migration window (see LEGACY_SPACELESS_UNTIL).
+        if (this.now >= LEGACY_SPACELESS_UNTIL) return { ok: false, why: 'was written before spaces were named and is too old to accept now' };
+        return { ok: true, batch, space: 'unsaid' };
+      }
       if (typeof space !== 'string' || !sameSpace(space, spaceId)) return { ok: false, why: 'was written for a different space' };
       return { ok: true, batch, space: 'here' };
     } catch { return unsigned; }
