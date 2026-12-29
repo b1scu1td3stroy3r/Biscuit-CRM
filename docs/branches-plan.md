@@ -99,13 +99,13 @@ In December 2026, a note saying "the books have moved" was believed because it w
 | Moving a customer to a branch where nobody would look | Both branches keep a note of the move and who made it |
 | Someone who can change Company turning bad | It can't be prevented, so it's made visible: a change to bank details or approval rules is shown to every director, with who the storage says made it, and needs a second person if the business has asked for that |
 
+**On a shared drive or your own server, the permissions are yours to set.** To begin with, anyone who can open the team folder can write to Company too. Biscuit has to test this, by trying to write, and say so before anyone relies on it.
+
 ## Keeping a log
 
 - **Changes to Company:** what changed, when, and who the storage says made it. Everyone who can read Company can read the log.
 - **Who opened a branch:** Biscuit writes a line in that branch when somebody from another branch or head office opens it, and the branch can see it. **Somebody using something other than Biscuit wouldn't leave one**, because they'd be opening the files directly. The real record is the one your storage keeps. What Google and Microsoft log, and on which plans, has to be checked before anyone's told to rely on it.
 - **A log is a file in the same folder**, so somebody who can write there could write a false line. They can't remove a line another computer already has without it showing.
-
-**On a shared drive or your own server, the permissions are yours to set.** To begin with, anyone who can open the team folder can write to Company too. Biscuit has to test this, by trying to write, and say so before anyone relies on it.
 
 ## The books and VAT
 
