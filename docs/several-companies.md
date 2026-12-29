@@ -34,9 +34,9 @@ Each company can save a locked file of its totals, and you can [see them side by
 - **A team space.** Their records would be mixed on everyone's computer.
 - **A phone and forms relay.** It hands each call and enquiry over once, so one company would get the other's.
 - **A customer portal.**
-- **Backups in a folder the other company's staff can open.** Biscuit checks when you choose one.
+- **Backups in a folder the other company's staff can open.** Biscuit CRM checks when you choose one.
 
-These are checked between your own companies in this browser. Biscuit can't see what you've set up on another computer.
+These are checked between your own companies in this browser. Biscuit CRM can't see what you've set up on another computer.
 
 ## How it works
 

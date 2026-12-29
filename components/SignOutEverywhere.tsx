@@ -49,11 +49,11 @@ export default function SignOutEverywhere({ onSignOut }: { onSignOut: () => void
     try {
       const res = await fetch('/api/auth/everywhere', { method: 'POST' });
       if (res.status === 401) throw new Error('This computer isn’t connected to Google or Microsoft just now. Sign out, sign in again, then come back here.');
-      if (!res.ok) throw new Error('Biscuit couldn’t do that just now. Try again in a minute.');
+      if (!res.ok) throw new Error('Biscuit CRM couldn’t do that just now. Try again in a minute.');
       const next = await res.json() as Answer;
       // One that was done before stays done: its cookie has gone, so a second try can't mention it.
       setAnswer((was) => ({ ...was, ...next }));
-    } catch (e) { setError(e instanceof TypeError ? 'You’re offline, or Biscuit can’t be reached. Nothing has been signed out.' : e instanceof Error ? e.message : String(e)); }
+    } catch (e) { setError(e instanceof TypeError ? 'You’re offline, or Biscuit CRM can’t be reached. Nothing has been signed out.' : e instanceof Error ? e.message : String(e)); }
     setBusy(false);
   };
   // Part of it may have worked, so this computer signs out too rather than carry on half connected.
@@ -67,27 +67,27 @@ export default function SignOutEverywhere({ onSignOut }: { onSignOut: () => void
           <button ref={close} type="button" onClick={leave} disabled={busy} aria-label="Close" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
         </div>
         {!cloud && !answer ? (
-          <p>You don’t sign in with Google or Microsoft here, so there’s nothing for Biscuit to end. {who?.provider === 'server' ? 'Change your password, or remove the app password, on your own server: that stops every computer that uses it.' : 'What you’ve typed in is only on this computer.'}</p>
+          <p>You don’t sign in with Google or Microsoft here, so there’s nothing for Biscuit CRM to end. {who?.provider === 'server' ? 'Change your password, or remove the app password, on your own server: that stops every computer that uses it.' : 'What you’ve typed in is only on this computer.'}</p>
         ) : done.length ? (
           <>
-            <p role="status" className="font-semibold text-emerald-300">Your {done.join(' and ')} sign-in with Biscuit has ended on every computer, including this one.</p>
+            <p role="status" className="font-semibold text-emerald-300">Your {done.join(' and ')} sign-in with Biscuit CRM has ended on every computer, including this one.</p>
             <p>A computer that’s in use can carry on for up to an hour, until the pass it already has runs out.</p>
           </>
         ) : !answer && (
           <>
-            <p>For a lost or stolen computer. It ends your {who?.provider === 'google' ? 'Google' : 'Microsoft'} sign-in with Biscuit on every computer, so none of them can sync, back up, send email or use your calendar until you sign in again. You’ll be signed out here too.</p>
+            <p>For a lost or stolen computer. It ends your {who?.provider === 'google' ? 'Google' : 'Microsoft'} sign-in with Biscuit CRM on every computer, so none of them can sync, back up, send email or use your calendar until you sign in again. You’ll be signed out here too.</p>
             <p><b className="text-white">It can’t delete what’s already on a computer.</b> Someone who can get into it could still read the records kept in its browser.</p>
           </>
         )}
         {left.length > 0 && <div role="alert" className="space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
-          {left.map(([p, r]) => <p key={p}>{r === 'no_drive' ? <>Your Microsoft account has no OneDrive, which Biscuit needs for this. Your {isPersonalEmail(who?.email || '') ? <Out href="https://account.live.com/consent/Manage">Microsoft account page</Out> : 'IT admin can end your sessions in Microsoft Entra, or you can from'} {!isPersonalEmail(who?.email || '') && <Out href="https://mysignins.microsoft.com/">My Sign-Ins</Out>} {isPersonalEmail(who?.email || '') && 'can remove Biscuit instead.'}</> : `${LABEL[p]} couldn’t be reached, so that sign-in hasn’t ended. Try again in a minute.`}</p>)}
+          {left.map(([p, r]) => <p key={p}>{r === 'no_drive' ? <>Your Microsoft account has no OneDrive, which Biscuit CRM needs for this. Your {isPersonalEmail(who?.email || '') ? <Out href="https://account.live.com/consent/Manage">Microsoft account page</Out> : 'IT admin can end your sessions in Microsoft Entra, or you can from'} {!isPersonalEmail(who?.email || '') && <Out href="https://mysignins.microsoft.com/">My Sign-Ins</Out>} {isPersonalEmail(who?.email || '') && 'can remove Biscuit CRM instead.'}</> : `${LABEL[p]} couldn’t be reached, so that sign-in hasn’t ended. Try again in a minute.`}</p>)}
         </div>}
         {answer && <div>
           <p className="font-semibold text-white">If a computer was lost or stolen, do these too:</p>
           <ul className="mt-2 list-disc space-y-1.5 pl-5">
             <li>Change your {done.join(' and ') || 'Google or Microsoft'} password, and use that company’s own page to sign out the lost computer.</li>
             <li>If you’d connected Stripe on it, <Out href="https://dashboard.stripe.com/apikeys">expire the key in Stripe</Out>.</li>
-            {ukTax() && <li>If you’d connected HMRC on it, <Out href="https://www.gov.uk/permission-software-tax-information">take away Biscuit’s permission at HMRC</Out>.</li>}
+            {ukTax() && <li>If you’d connected HMRC on it, <Out href="https://www.gov.uk/permission-software-tax-information">take away Biscuit CRM’s permission at HMRC</Out>.</li>}
             <li>Try Windows, Google or Apple’s “find my device”. It may be able to lock or wipe it.</li>
             <li>If it had customers’ or staff details on it, you may have to tell {ukTax() ? <Out href="https://ico.org.uk/for-organisations/report-a-breach/">the ICO</Out> : 'your data protection regulator'}, sometimes within 72 hours.</li>
           </ul>

@@ -23,11 +23,11 @@ Press **Display** at the top of any page. Choices show straight away and are kep
 
 ## Reading aloud and dictating
 
-Both happen on your computer. Some browsers also offer voices, or speech recognition, that send your words to a company. Biscuit won't use those. If your computer has no English voice of its own, it says so. Chrome on Linux often has none, and Dictate needs up-to-date Chrome or Edge on a computer, with a one-off download.
+Both happen on your computer. Some browsers also offer voices, or speech recognition, that send your words to a company. Biscuit CRM won't use those. If your computer has no English voice of its own, it says so. Chrome on Linux often has none, and Dictate needs up-to-date Chrome or Edge on a computer, with a one-off download.
 
 ## Dyslexia
 
-Cream, more space, bigger text and Read aloud are there to try, and nobody has to say why they want them. Biscuit doesn't screen for dyslexia. A screening test isn't a diagnosis, and the answer would be sensitive information about a member of staff. The [British Dyslexia Association](https://www.bdadyslexia.org.uk) explains what's available.
+Cream, more space, bigger text and Read aloud are there to try, and nobody has to say why they want them. Biscuit CRM doesn't screen for dyslexia. A screening test isn't a diagnosis, and the answer would be sensitive information about a member of staff. The [British Dyslexia Association](https://www.bdadyslexia.org.uk) explains what's available.
 
 ## PDFs
 
@@ -37,10 +37,10 @@ Invoices, credit notes, purchase orders, contracts and appraisals are tagged, in
 
 Every pull request is checked in two ways, and can't pass with a fault in either:
 
-- `npm run check:accessibility` opens Biscuit in Chrome with the sample business. It goes to the public pages and every main screen in seven looks, presses the buttons it finds, and checks each pop-up that opens: 26 of about 60 on 28 December 2026. It uses axe-core with the rules for WCAG 2.2 A and AA that a tool can test, and makes sure Esc closes each one.
+- `npm run check:accessibility` opens Biscuit CRM in Chrome with the sample business. It goes to the public pages and every main screen in seven looks, presses the buttons it finds, and checks each pop-up that opens: 26 of about 60 on 28 December 2026. It uses axe-core with the rules for WCAG 2.2 A and AA that a tool can test, and makes sure Esc closes each one.
 - `tests/labels.test.ts` reads the code of every screen, including pop-ups the first can't open, for a box, menu or picture button with no name.
 
-Tools find only some problems, so this isn't a claim that Biscuit meets the standard.
+Tools find only some problems, so this isn't a claim that Biscuit CRM meets the standard.
 
 Not done yet:
 

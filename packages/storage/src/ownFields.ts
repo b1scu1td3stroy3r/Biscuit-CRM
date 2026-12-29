@@ -145,7 +145,7 @@ export function testProblem(t: OwnTest, fields?: OwnField[]): string | null {
     case 'choice': return typeof t.value === 'string' && t.value && (!f || f.options?.some((o) => o.id === t.value)) ? null : 'Choose one from the list.';
     case 'least': case 'most': return Number.isFinite(t.value) ? null : 'Give a number.';
     case 'next': case 'last': return Number.isInteger(t.value) && (t.value as number) >= 0 && (t.value as number) <= 3650 ? null : 'Give a number of days up to 3,650.';
-    default: return 'One of these rules needs a newer version of Biscuit. Reload the page.';
+    default: return 'One of these rules needs a newer version of Biscuit CRM. Reload the page.';
   }
 }
 const day = (now: number, plus: number) => new Date(now + plus * 864e5).toISOString().slice(0, 10);

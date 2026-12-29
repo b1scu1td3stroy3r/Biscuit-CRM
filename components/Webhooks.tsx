@@ -36,7 +36,7 @@ export default function Webhooks() {
   return (
     <section aria-label="Tell other apps" className="space-y-3 border-t border-slate-800 pt-5 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="text-base font-bold">Tell other apps</h2><p className="max-w-2xl text-xs text-slate-400">Sends a message to an app such as Zapier or Make, or your own code, when something happens here. This is called a webhook. It works while Biscuit is open on the computer that switched it on, and catches up when you open it again. Messages leave your business, so you choose what goes.</p></div>
+        <div><h2 className="text-base font-bold">Tell other apps</h2><p className="max-w-2xl text-xs text-slate-400">Sends a message to an app such as Zapier or Make, or your own code, when something happens here. This is called a webhook. It works while Biscuit CRM is open on the computer that switched it on, and catches up when you open it again. Messages leave your business, so you choose what goes.</p></div>
         {relay && allowed && !draft && <button onClick={() => { setMsg(null); setDraft({ name: '', url: '', events: [], contactDetails: false }); }} className={`${btn} bg-rose-600 text-white`}><Plus className="h-3.5 w-3.5" /> New webhook</button>}
       </div>
       {!allowed && <p className="text-xs text-slate-400">Only the MD or IT can change these.</p>}

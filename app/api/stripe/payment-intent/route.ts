@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
 
   const input = await req.json().catch(() => null);
   const currency = cardCurrency(input?.currency);
-  if (!currency) return fail(400, 'Biscuit can’t take card payments in that currency.');
+  if (!currency) return fail(400, 'Biscuit CRM can’t take card payments in that currency.');
 
   // Payments that went through for an invoice, so one that never got recorded (the tab was closed) can be found.
   if (input?.check === true) {

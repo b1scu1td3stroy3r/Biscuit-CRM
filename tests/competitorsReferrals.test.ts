@@ -132,7 +132,7 @@ describe('referrals', () => {
   });
   it('groups by whoever sent them, customer or not, and survives their record going', () => {
     const rows = referrals([person(1), person(2, { referredById: 1, referredBy: 'P1' }), person(3, { referredBy: 'Sam ' }), person(4, { referredBy: 'sam' }), person(5, { referredById: 99, referredBy: 'Old Co' }), person(6, { referredById: 6 }), person(7)], [], [], undefined);
-    expect(rows.map((r) => [r.name, r.people.length]).sort()).toEqual([['Old Co', 1], ['P1', 1], ['Sam', 2], ['Someone no longer in Biscuit', 1]]);
+    expect(rows.map((r) => [r.name, r.people.length]).sort()).toEqual([['Old Co', 1], ['P1', 1], ['Sam', 2], ['Someone no longer in Biscuit CRM', 1]]);
     expect(rows[0].people[0].state).toBe('none');
   });
   it('saves who sent them, and the reward once', async () => {

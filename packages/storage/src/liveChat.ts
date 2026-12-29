@@ -96,7 +96,7 @@ async function connect(): Promise<void> {
 function again() {
   clearInterval(ping); clearTimeout(retry);
   ws = null;
-  set({ status: 'connecting', problem: 'Biscuit can’t reach your relay, so visitors can’t see you’re here. Trying again.' });
+  set({ status: 'connecting', problem: 'Biscuit CRM can’t reach your relay, so visitors can’t see you’re here. Trying again.' });
   retry = setTimeout(() => void connect(), pause);
   pause = Math.min(pause * 2, 60_000);
 }

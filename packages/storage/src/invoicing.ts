@@ -327,7 +327,7 @@ export function invoiceGaps(inv: Pick<Invoice, 'billingAddress'>, company: Compa
  */
 export function lateInvoiceNote(inv: Pick<Invoice, 'supplyDate' | 'lines'>, company: Pick<CompanyDetails, 'vatNumber'>, today: string): string | null {
   if (!ukTax() || !company.vatNumber?.trim() || !inv.supplyDate || !inv.lines.some((l) => rateFor(l.vatCode) > 0) || daysBetween(inv.supplyDate, today) <= 14) return null;
-  return 'You supplied this more than 14 days ago, so its VAT normally belongs to the supply date. Biscuit records it on the invoice date: if that’s in a different VAT period, check with your accountant.';
+  return 'You supplied this more than 14 days ago, so its VAT normally belongs to the supply date. Biscuit CRM records it on the invoice date: if that’s in a different VAT period, check with your accountant.';
 }
 
 /** Issues a draft: fixes number, dates and rate. */

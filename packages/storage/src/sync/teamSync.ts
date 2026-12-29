@@ -352,7 +352,7 @@ export async function resolveSharePointSite(siteUrl: string, fetchImpl: typeof f
   const res = await fetchImpl(`https://graph.microsoft.com/v1.0/sites/${u.hostname}:${path || '/'}?$select=id,displayName`, {
     headers: { Authorization: `Bearer ${await getMicrosoftAccessToken()}` },
   });
-  if (res.status === 403) throw new Error('Biscuit does not have access to SharePoint sites yet. An admin needs to grant the Sites permission first.');
+  if (res.status === 403) throw new Error('Biscuit CRM does not have access to SharePoint sites yet. An admin needs to grant the Sites permission first.');
   if (!res.ok) throw new Error(`SharePoint could not find that site (${res.status}).`);
   const d = await res.json();
   return { id: d.id, name: d.displayName };
@@ -571,10 +571,10 @@ export function onTeamSyncStatus(l: (s: TeamSyncStatus) => void): () => void {
 /** What a sync error means for the person looking at it, instead of the provider's own wording. */
 export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provider' | 'spaceName'>): string {
   if (s.provider === 'folder' || s.provider === 'webdav') {
-    return e.kind === 'not_found' ? `Biscuit can't find “${s.spaceName}” any more, so nothing is being sent or received. Check the folder or server is connected and hasn't been moved.` : e.message;
+    return e.kind === 'not_found' ? `Biscuit CRM can't find “${s.spaceName}” any more, so nothing is being sent or received. Check the folder or server is connected and hasn't been moved.` : e.message;
   }
   const where = s.provider === 'google' ? 'Google Drive' : 'SharePoint';
-  if (e.kind === 'quota' && !/\(507\)$/.test(e.message)) return `${where} has asked Biscuit to slow down. Nothing is lost, and it will carry on by itself.`;
+  if (e.kind === 'quota' && !/\(507\)$/.test(e.message)) return `${where} has asked Biscuit CRM to slow down. Nothing is lost, and it will carry on by itself.`;
   if (e.kind === 'not_found') return `You can no longer open “${s.spaceName}”. It was unshared or deleted, so nothing is being sent or received. Ask its owner to share it with you again in ${where}.`;
   if (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message)) return `You can view “${s.spaceName}” but not change it. Your own changes stay on this device until its owner gives you edit access in ${where}.`;
   return e.message;
@@ -610,7 +610,7 @@ export async function storageAnswers(key: string, ask: () => Promise<Result<Spac
   if (got === 'late') return `The shared folder or server isn’t answering. Check it’s connected. ${waiting}`;
   if (got.ok || got.error.kind === 'permission_denied') return null; // the run itself reports a permission problem
   return got.error.kind === 'not_found'
-    ? `Biscuit can’t find the shared space. Check the network drive or server is connected, and that the folder hasn’t been moved or deleted. ${waiting}`
+    ? `Biscuit CRM can’t find the shared space. Check the network drive or server is connected, and that the folder hasn’t been moved or deleted. ${waiting}`
     : `The shared folder or server can’t be reached. Check it’s connected. ${waiting}`;
 }
 
@@ -871,7 +871,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
       let mended = 0, nowInMoney: string | undefined, removed = false, kept = false, back = false;
       for (const x of sides) if (canWrite(x)) {
-        try { mended += await x.engine.mend(x.place.spaceId); } catch (e) { console.warn('Biscuit: this computer’s own change files couldn’t be checked this time.', e); }
+        try { mended += await x.engine.mend(x.place.spaceId); } catch (e) { console.warn('Biscuit CRM: this computer’s own change files couldn’t be checked this time.', e); }
       }
       const conflicts = sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType) && !isGuarded(c.entityType));
       // Someone who can only view has nothing the team is waiting for.
@@ -914,7 +914,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         }
         if (canWrite(everyone) && !nowInMoney && !sentMoney && !saved.doubt) {
           try { if ((await engine.cleanFiles(s.spaceId, storeFor(s))).done && sayReady(engine, s.spaceId, { clean: true })) await pushMore(everyone); }
-          catch (e) { console.warn('Biscuit: this computer’s old files will be cleaned another time.', e); }
+          catch (e) { console.warn('Biscuit CRM: this computer’s old files will be cleaned another time.', e); }
         }
       }
       if (!move && arrived(everyone) && calledOff(engine, s.spaceId) && (s.inMoney || s.money || saved.split || saved.doubt)) {
@@ -971,7 +971,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         // Everything is saved and on screen by now, so this can't lose anything.
         try {
           if (await x.engine.summarise(x.place.spaceId, storeFor(s))) await save(x.place, { ...x.saved, engine: x.engine.exportState() });
-        } catch (e) { console.warn('Biscuit: summing up this computer’s changes will be tried again later.', e); }
+        } catch (e) { console.warn('Biscuit CRM: summing up this computer’s changes will be tried again later.', e); }
       }
       return { report: whole, recorded, applied, conflicts };
     } catch (err) {
@@ -1088,7 +1088,7 @@ export async function shareBankRule(r: { on: boolean; owners: Record<string, str
     await save(place, { ...saved, engine: engine.exportState() });
   });
   const done = await runTeamSyncNow();
-  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
+  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit CRM will keep trying.');
 }
 
 /** The computers writing to this team's folder or server. Empty on Google and SharePoint, which know who people are. */
@@ -1111,7 +1111,7 @@ export async function shareBankVote(c: Cast): Promise<void> {
     await save(place, { ...saved, engine: engine.exportState() });
   });
   const done = await runTeamSyncNow();
-  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
+  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit CRM will keep trying.');
 }
 
 const CLOSE_EVERY_MS = 12_000;
@@ -1224,7 +1224,7 @@ export async function beforeMoving(): Promise<string[]> {
   if (!ledgerSharing(engine, at)?.on) out.push('Share the accounts first, so all of the books are in one place, and let everyone sync.');
   else if (!hasAgreed(saved)) out.push('Somebody’s switched on sharing the accounts, and this computer’s aren’t shared yet. Answer that first, below.');
   const behind = notReady(engine, at, Date.now(), true);
-  if (behind.length) out.push(`These need to open Biscuit again, so they have the new version: ${[...new Set(behind.map((b) => b.who || 'an unnamed computer'))].join(', ')}. An older one would go on sending bills to everyone.`);
+  if (behind.length) out.push(`These need to open Biscuit CRM again, so they have the new version: ${[...new Set(behind.map((b) => b.who || 'an unnamed computer'))].join(', ')}. An older one would go on sending bills to everyone.`);
   const clashes = teamSyncStatus().conflicts.filter((c) => FOLDER_OF.get(c.entityType) === 'money').length;
   if (clashes) out.push(`Settle the ${clashes === 1 ? 'change' : `${clashes} changes`} to the books that two people made differently.`);
   const rule = engine.get('bank-rule'), me = engine.authorOf({ spaceId: at, version: null }).toLowerCase();

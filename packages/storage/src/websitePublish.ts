@@ -22,7 +22,7 @@ async function ask(s: WebsiteLink, path: string, init: RequestInit, fetchImpl: t
   if (isSample()) throw new Error('This is the sample business, so nothing goes on the web from here.');
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
   let res: Response;
-  try { res = await fetchImpl(`${s.url}/_publish/${path}`, { ...init, redirect: 'error', credentials: 'omit', cache: 'no-store', headers: { ...init.headers, Authorization: `Bearer ${s.token}` } }); } catch { throw new WebsiteError('Biscuit couldn’t reach your website. Check that you’re online, then try again.'); }
+  try { res = await fetchImpl(`${s.url}/_publish/${path}`, { ...init, redirect: 'error', credentials: 'omit', cache: 'no-store', headers: { ...init.headers, Authorization: `Bearer ${s.token}` } }); } catch { throw new WebsiteError('Biscuit CRM couldn’t reach your website. Check that you’re online, then try again.'); }
   const told = await res.json().catch(() => null);
   if (res.ok && told) return told;
   if (res.status === 401) throw new WebsiteError('Your website refused the publishing token. If it was changed, connect again with the new one.', 401);
@@ -39,8 +39,8 @@ export async function connectWebsite(url: string, token: string, fetchImpl: type
   if (!s.token) throw new Error('Paste the publishing token.');
   const other = usedByAnotherCompany(KEY, (v) => v.url === s.url);
   if (other) throw new Error(`${other} already uses that website. Each company needs its own, or one would replace the other’s.`);
-  const told = await ask(s, 'site?check', {}, fetchImpl).catch((e) => { throw e instanceof WebsiteError && e.status === 404 ? new Error('That address answered, but it isn’t set up for Biscuit to update.') : e; });
-  if (told.biscuit !== 'website') throw new Error('That address answered, but it isn’t set up for Biscuit to update.');
+  const told = await ask(s, 'site?check', {}, fetchImpl).catch((e) => { throw e instanceof WebsiteError && e.status === 404 ? new Error('That address answered, but it isn’t set up for Biscuit CRM to update.') : e; });
+  if (told.biscuit !== 'website') throw new Error('That address answered, but it isn’t set up for Biscuit CRM to update.');
   if (told.key === 'strong') throw new Error('The website’s Cloudflare key can do more than change the website. If it got out, someone could change your other pages too. Delete that key, make one for this Worker only, and run set-keys.sh again.');
   if (told.key !== 'ok') throw new Error(`The website’s Cloudflare key couldn’t be checked. ${told.key === 'bad' ? 'It may have run out, or be for something else.' : 'Try again in a minute.'}${told.why ? ` (${String(told.why).slice(0, 300)})` : ''}`);
   globalThis.localStorage?.setItem(KEY, JSON.stringify(s));

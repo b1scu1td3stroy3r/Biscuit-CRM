@@ -230,7 +230,7 @@ describe('automation emails', () => {
     // Approved again for the new address, it gets as far as the mailbox.
     await approveEmail('r', at, 'someone.else@example.com');
     await runAutomations(at);
-    expect((await db.automationRuns.get('r'))!.log.at(-1)!.text).toContain('allow Biscuit to send email');
+    expect((await db.automationRuns.get('r'))!.log.at(-1)!.text).toContain('allow Biscuit CRM to send email');
   });
   it('carry signed unsubscribe links', async () => {
     localStorage.setItem('biscuit_relay_settings', JSON.stringify({ url: 'https://relay.test', pullToken: 'p', storageKey: newStorageKey() }));

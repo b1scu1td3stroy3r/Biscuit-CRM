@@ -42,7 +42,7 @@ export async function withPayLink(inv: Invoice, call: Ask = askLinks, terms?: st
   // A link in the wrong currency would ask for a different amount of money.
   if (home() !== 'GBP' && made.currency !== home().toLowerCase()) {
     await call({ close: made.id }).catch(() => {});
-    throw new Error('Stripe didn’t say which currency that link is in, so it wasn’t used. Reload Biscuit and try again.');
+    throw new Error('Stripe didn’t say which currency that link is in, so it wasn’t used. Reload Biscuit CRM and try again.');
   }
   const payLink: PayLink = { id: made.id, url: made.url, amount: owed, turn, ...(terms ? { terms } : {}) };
   await db.invoices.update(inv.id, { payLink, updatedAt: new Date().toISOString() });

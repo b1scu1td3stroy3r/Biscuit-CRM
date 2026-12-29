@@ -145,7 +145,7 @@ export async function answer(a: ApiAsk, k: ApiKey, now = new Date()): Promise<Ap
       } else if (id) {
         const c = await findCustomer(id), d = details(b, ['name', 'company', 'email', 'phone', 'website', 'address']);
         // Invoices and links to pay go to this address, so whoever has the key can't point them somewhere else.
-        if (d.email !== undefined && c.email && d.email !== c.email.toLowerCase()) throw new No(409, 'email_kept', 'An email address that’s already there can only be changed by a person in Biscuit.');
+        if (d.email !== undefined && c.email && d.email !== c.email.toLowerCase()) throw new No(409, 'email_kept', 'An email address that’s already there can only be changed by a person in Biscuit CRM.');
         if (d.email === '') delete d.email;
         if (d.name === '') throw new No(422, 'bad_value', '"name" can’t be empty.');
         if (!Object.keys(d).length) throw new No(422, 'bad_value', 'There’s nothing to change.');
@@ -174,7 +174,7 @@ export async function answer(a: ApiAsk, k: ApiKey, now = new Date()): Promise<Ap
   } catch (e) {
     if (e instanceof No) return { status: e.status, body: { error: { code: e.code, message: e.message } } };
     console.error('[api]', e);
-    return { status: 500, body: { error: { code: 'broken', message: 'Something went wrong in Biscuit.' } } };
+    return { status: 500, body: { error: { code: 'broken', message: 'Something went wrong in Biscuit CRM.' } } };
   }
 }
 async function save(c: Contact, d: Partial<Contact>, at: string) {

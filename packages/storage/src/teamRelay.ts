@@ -111,7 +111,7 @@ export class TeamDesk {
     try { m = JSON.parse(raw); } catch {}
     if (typeof m?.text !== 'string' || !m.text.trim()) return json({ error: 'Send JSON with "text".' }, 400);
     if (m.text.length > 4000) return json({ error: 'The most is 4,000 characters.' }, 400);
-    if (m.reply_to !== undefined && (typeof m.reply_to !== 'string' || !/^[\w-]{1,80}$/.test(m.reply_to))) return json({ error: '"reply_to" should be a message_id Biscuit sent you.' }, 400);
+    if (m.reply_to !== undefined && (typeof m.reply_to !== 'string' || !/^[\w-]{1,80}$/.test(m.reply_to))) return json({ error: '"reply_to" should be a message_id Biscuit CRM sent you.' }, 400);
     if ((await kv.bump(`botm:${id}`, 60)) > BOT_PER_MINUTE || (await kv.bump(`botd:${id}`, 86_400)) > BOT_PER_DAY) return json({ error: 'Too many. Wait a while.' }, 429);
     const at = new Date(this.now()).toISOString(), eid = newEventId(this.now());
     // Which token it used goes with it, so Biscuit can drop ones from a token that's been changed.

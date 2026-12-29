@@ -26,7 +26,7 @@ export async function dictate(o: { onWords: (words: string) => void; onStop: (wh
   rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { const w = String(e.results[i][0]?.transcript || '').slice(0, 2000); if (w.trim()) o.onWords(w); } };
   rec.onerror = (e) => {
     if (e?.error === 'not-allowed') finish('The browser needs your permission to use the microphone.');
-    else if (e?.error === 'network') finish('The browser tried to use the internet for this, so Biscuit stopped it.');
+    else if (e?.error === 'network') finish('The browser tried to use the internet for this, so Biscuit CRM stopped it.');
     else if (!['no-speech', 'aborted'].includes(e?.error)) finish('The browser stopped listening.');
   };
   // Browsers end a session after a pause; carry on, unless it keeps ending at once.

@@ -143,7 +143,7 @@ function kindOf(s: Sum, b: WorkBoard, boards: Loaded[], alone: boolean): Kind {
       const most = s.what === 'lowest' || s.what === 'highest';
       return isNumber(k.type) && !(k.type === 'percent' && s.what === 'total') ? k : k.type === 'date' && most ? k : { broken: 'That column can’t be added up that way.' };
     }
-    default: return { broken: 'This was added by a newer version of Biscuit.' };
+    default: return { broken: 'This was added by a newer version of Biscuit CRM.' };
   }
 }
 
@@ -266,7 +266,7 @@ export function saySum(s: Sum, b: Pick<WorkBoard, 'fields' | 'sums'>, boards: Lo
       const o = boards.find((x) => x.board.id === s.board)?.board;
       return !o ? 'From a board you can’t open' : `${s.what === 'count' ? 'How many' : `${{ total: 'Total', average: 'Average', lowest: 'Lowest', highest: 'Highest' }[s.what]} ${name(s.of!, o)}`} on ${o.name}${s.open ? ', not finished' : ''}`;
     }
-    default: return 'Added by a newer version of Biscuit';
+    default: return 'Added by a newer version of Biscuit CRM';
   }
 }
 

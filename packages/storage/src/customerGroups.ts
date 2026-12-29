@@ -82,7 +82,7 @@ const goodDays = (d: unknown) => d === null || whole(d, 1, 3650);
 
 /** What's wrong with a rule, or null. */
 export function ruleProblem(r: Rule, fields?: OwnField[]): string | null {
-  if (!KINDS.has(r?.kind)) return 'One of these rules needs a newer version of Biscuit. Reload the page.';
+  if (!KINDS.has(r?.kind)) return 'One of these rules needs a newer version of Biscuit CRM. Reload the page.';
   if ('days' in r && !(r.kind === 'added' ? whole(r.days, 1, 3650) : goodDays(r.days))) return 'Give a number of days from 1 to 3,650.';
   switch (r.kind) {
     case 'paid': return Number.isFinite(r.amount) && r.amount >= 0 ? null : 'Give an amount in pounds.';

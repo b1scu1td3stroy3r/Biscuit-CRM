@@ -112,7 +112,7 @@ const ROUNDING = 0.05;
 export function creditProblem(e: { refund: number; tooMuch: number }): string | null {
   if (e.refund <= 0 || e.tooMuch <= ROUNDING) return null;
   const left = Math.max(0, p(e.refund) - p(e.tooMuch)) / 100;
-  return `${left > 0 ? `Only ${formatMoney(left, home())} of what they’ve paid is left to refund` : 'There’s nothing left to refund'}, so this is ${formatMoney(e.tooMuch, home())} too much. If they paid more than Biscuit shows, record that payment on the invoice first.`;
+  return `${left > 0 ? `Only ${formatMoney(left, home())} of what they’ve paid is left to refund` : 'There’s nothing left to refund'}, so this is ${formatMoney(e.tooMuch, home())} too much. If they paid more than Biscuit CRM shows, record that payment on the invoice first.`;
 }
 
 /** Lines from a customer's dispatched orders that could still come back, with what they were charged. */

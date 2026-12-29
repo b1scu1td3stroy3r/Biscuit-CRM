@@ -51,7 +51,7 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
     }
   };
 
-  if (!takesCards()) return <p className="text-xs text-slate-300">Biscuit can’t take card payments in {home()} yet. You can still record a card payment you took another way.</p>;
+  if (!takesCards()) return <p className="text-xs text-slate-300">Biscuit CRM can’t take card payments in {home()} yet. You can still record a card payment you took another way.</p>;
   if (!status) return <p className="text-xs text-slate-400">Checking Stripe…</p>;
 
   if (status.connected) {
@@ -86,13 +86,13 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
       onSubmit={(e) => { e.preventDefault(); send({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publishableKey, secretKey }) }); }}
       className="space-y-3 text-xs text-slate-300"
     >
-      <p>Take card payments into <b className="text-white">your own Stripe account</b>. Biscuit takes no cut and never holds the money.</p>
+      <p>Take card payments into <b className="text-white">your own Stripe account</b>. Biscuit CRM takes no cut and never holds the money.</p>
       <ol className="list-decimal pl-4 space-y-1 text-slate-400">
         <li>
           Open your <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer" className="text-purple-300 underline inline-flex items-center gap-0.5">Stripe API keys <ExternalLink className="w-3 h-3" /></a> and choose <b>Create secret key</b>.
         </li>
         <li>Allow <b>Payment Intents: Write</b>. To send customers a link to pay an invoice, or sell places at events, also allow <b>Payment Links: Write</b> and <b>Checkout Sessions: Read</b>. To charge saved cards for repeat invoices, also allow <b>Payment Methods: Write</b> and <b>Customers: Read</b>. Nothing else.</li>
-        <li>Save it in your password manager: Stripe shows a live key once, and signing out of Biscuit disconnects it.</li>
+        <li>Save it in your password manager: Stripe shows a live key once, and signing out of Biscuit CRM disconnects it.</li>
       </ol>
       <label className="block space-y-1">
         <span className="font-semibold">Publishable key</span>

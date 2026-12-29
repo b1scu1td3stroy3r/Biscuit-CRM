@@ -70,7 +70,7 @@ export default function RotaDesk({ me }: { me: EmployeeProfile }) {
       </td>
     );
   };
-  const print = () => { if (!printHtml(rotaHtml(week, rows, inWeek, business))) setNote({ ok: false, text: 'Your browser blocked the window. Allow pop-ups for Biscuit, then try again.' }); };
+  const print = () => { if (!printHtml(rotaHtml(week, rows, inWeek, business))) setNote({ ok: false, text: 'Your browser blocked the window. Allow pop-ups for Biscuit CRM, then try again.' }); };
   return (
     <section aria-label="Rota" className="space-y-4 text-slate-100">
       <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
@@ -98,7 +98,7 @@ export default function RotaDesk({ me }: { me: EmployeeProfile }) {
           </tbody>
         </table>
       </div>
-      {writes ? <p className="text-xs text-slate-400">Drafts stay on this computer until you publish them. After that, changes reach the team by themselves. The warnings use the usual limits for people over 18. Biscuit doesn’t know anyone’s age: under-18s can’t work more than 8 hours a day or 40 a week.</p> : <p className="text-xs text-slate-400">Your manager publishes the rota. Ask them about swaps, or about a shift that’s down as “Nobody yet”.</p>}
+      {writes ? <p className="text-xs text-slate-400">Drafts stay on this computer until you publish them. After that, changes reach the team by themselves. The warnings use the usual limits for people over 18. Biscuit CRM doesn’t know anyone’s age: under-18s can’t work more than 8 hours a day or 40 a week.</p> : <p className="text-xs text-slate-400">Your manager publishes the rota. Ask them about swaps, or about a shift that’s down as “Nobody yet”.</p>}
       {form && <ShiftForm me={me} f={form} d={d} mine={mine} onClose={(text) => { setForm(null); if (text) setNote({ ok: true, text }); }} />}
     </section>
   );

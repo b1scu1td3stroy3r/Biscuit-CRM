@@ -152,7 +152,7 @@ function FixedAssets() {
             <label className={label}>When<input type="date" max={today()} className={input} value={selling.on} onChange={(e) => setSelling({ ...selling, on: e.target.value })} /></label>
             <label className={label}>Sold for, before VAT ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={selling.amount} placeholder="0 if scrapped" onChange={(e) => setSelling({ ...selling, amount: e.target.value })} /></label>
           </div>
-          <p className="text-xs text-slate-400">Record the money you got as usual too, with an invoice or its bank line, so the VAT is right. Biscuit moves it out of your sales figure here.</p>
+          <p className="text-xs text-slate-400">Record the money you got as usual too, with an invoice or its bank line, so the VAT is right. Biscuit CRM moves it out of your sales figure here.</p>
           <div className="flex gap-2"><button type="submit" className={`${btn} bg-purple-600 text-white`}>Take it off</button><button type="button" onClick={() => setSelling(null)} className={`${btn} border border-slate-600`}>Cancel</button></div>
         </form>
       )}

@@ -63,7 +63,7 @@ export default function CallFigures({ contacts, phone, me, currentUser }: { cont
         <section className={card}><h4 className="mb-1 text-xs font-bold text-slate-200">Quoted for after a call</h4>{f.asked.length ? <ul className="space-y-1 text-xs text-slate-300">{f.asked.map((a) => <li key={a.what} className="flex justify-between gap-3"><span className="min-w-0 break-words">{a.what}</span><span className="shrink-0">{a.n} {a.n === 1 ? 'customer' : 'customers'}</span></li>)}</ul> : <p className="text-xs text-slate-400">No quotes made within {ASKED_DAYS} days of a call.</p>}</section>
         <section className={card}><h4 className="mb-1 text-xs font-bold text-slate-200">Customers who first came by phone</h4><p className="text-xs text-slate-300">{f.phoneLeads.n ? `${f.phoneLeads.n} so far, invoiced ${gbp(f.phoneLeads.sales)} in this time.` : 'None yet. New callers added from a pop-up or the ring-back list are counted, or choose Phone call as someone’s lead source.'}</p></section>
       </div>
-      <p className="text-[11px] text-slate-400">“After a call” means invoiced within {AFTER_DAYS} days of someone speaking to them, counted for whoever spoke to them last. It doesn’t prove the call was why. Only calls logged in Biscuit count, so don’t use these on their own to judge anyone.</p>
+      <p className="text-[11px] text-slate-400">“After a call” means invoiced within {AFTER_DAYS} days of someone speaking to them, counted for whoever spoke to them last. It doesn’t prove the call was why. Only calls logged in Biscuit CRM count, so don’t use these on their own to judge anyone.</p>
     </div>
   );
 }

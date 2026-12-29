@@ -80,7 +80,7 @@ export async function transcribe(sound: Sound, o: { onLines: (lines: Line[]) => 
     rec.onerror = (e) => {
       const why = e?.error;
       if (!on || why === 'no-speech') return;
-      if (why === 'network') return fail('The browser tried to use the internet for this, so Biscuit stopped it.');
+      if (why === 'network') return fail('The browser tried to use the internet for this, so Biscuit CRM stopped it.');
       if (why !== 'aborted') return fail('The browser stopped listening, so nothing more is being written down.');
       // Starting one stopped the other: this browser only listens to one thing at a time.
       if (sides.length === 2 && who !== 'louder' && ++taken >= 2) queueMicrotask(oneEar);
@@ -138,7 +138,7 @@ export function twoSides(left: Float32Array, right: Float32Array): boolean {
 
 /** Plays a recording, silently, to the speech recognition. It takes as long as the call did. */
 export async function transcribeFile(file: Blob, o: { onLines: (lines: Line[]) => void; onProgress: (seconds: number, of: number) => void; signal: AbortSignal }): Promise<Transcript & { seconds: number }> {
-  if (file.size > MAX_RECORDING) throw new Error('That recording is over 200 MB, which is more than Biscuit can open.');
+  if (file.size > MAX_RECORDING) throw new Error('That recording is over 200 MB, which is more than Biscuit CRM can open.');
   const ctx = new AudioContext();
   try {
     const audio = await file.arrayBuffer().then((b) => ctx.decodeAudioData(b)).catch(() => { throw new Error('The browser can’t open that recording. Try an MP3, M4A, WAV or WebM file.'); });

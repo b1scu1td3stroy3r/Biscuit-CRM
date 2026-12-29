@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**“Ask about your money” understands “can I cover my bills”** (29 December 2026)
+- Questions like can I cover my bills, can we afford the wages, or can I pay my suppliers now get the cash-flow answer, instead of being turned away.
+
 **Subscriptions sold to people: clearer, and fairer when an email is late** (29 December 2026)
 - If the email with what they agreed to goes late, or the one after a year renews, they have 14 days from the day it goes. The email, their page and the refund all go by that. Before, a late one could give a date that had passed.
 - They're emailed when you end their subscription, not only when they do.
@@ -26,6 +29,10 @@
 - Texts to your number arrive in the customer inbox, and you can text back. If one doesn't arrive, Biscuit says why.
 - It can text a mobile that didn't get through, and you can ring customers from your business's number.
 - It uses your own Twilio account, which charges you. Deploy your relay again first.
+
+**Biscuit CRM in full** (29 December 2026)
+- The app, its messages and its guides now say Biscuit CRM instead of just Biscuit. Biscuit Intelligence is now Call Intelligence, and the browser extension is called Biscuit CRM quick actions.
+- **Nothing in your storage is renamed.** Backups and shared files stay in the folder called Biscuit, and your relay carries on without being deployed again.
 
 **Clearer terms, and more kept out of the logs** (29 December 2026)
 - The [terms of use](https://biscuitcrm.app/terms) have changed, so Biscuit CRM asks everyone to agree again. **You confirm that you have authority to agree for your business, or permission from a director, partner or owner.** Your records are as you left them.

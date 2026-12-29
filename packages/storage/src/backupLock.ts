@@ -157,7 +157,7 @@ function readSealed(text: string): { header: Header; head: string; data: string 
   const bad = () => new BackupError('invalid_backup', 'This encrypted backup is damaged.');
   let file: any, header: any;
   try { file = JSON.parse(text); header = JSON.parse(file.header); } catch { throw bad(); }
-  if (typeof file.formatVersion !== 'number' || file.formatVersion > VERSION) throw new BackupError('invalid_backup', 'This backup was made by a newer version of Biscuit.');
+  if (typeof file.formatVersion !== 'number' || file.formatVersion > VERSION) throw new BackupError('invalid_backup', 'This backup was made by a newer version of Biscuit CRM.');
   const rounds = header?.passphrase?.rounds;
   if (typeof header?.keyId !== 'string' || !/^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(header.keyId) || !isWrap(header.passphrase) || !isWrap(header.recovery) || typeof header.iv !== 'string' || typeof file.data !== 'string') throw bad();
   // The file is untrusted until it opens, so it can't ask for hours of work.

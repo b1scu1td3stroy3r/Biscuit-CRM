@@ -190,10 +190,10 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
   }
   const p = parsed as Record<string, unknown>;
   if (p.format !== BACKUP_FORMAT) {
-    throw new BackupError('invalid_backup', 'This file is not a Biscuit backup.');
+    throw new BackupError('invalid_backup', 'This file is not a Biscuit CRM backup.');
   }
   if (typeof p.formatVersion !== 'number' || p.formatVersion > BACKUP_FORMAT_VERSION) {
-    throw new BackupError('invalid_backup', 'This backup was made by a newer version of Biscuit.');
+    throw new BackupError('invalid_backup', 'This backup was made by a newer version of Biscuit CRM.');
   }
   if (!p.tables || typeof p.tables !== 'object' || Array.isArray(p.tables)) {
     throw new BackupError('invalid_backup', 'Backup has no tables.');
@@ -496,7 +496,7 @@ export async function backupTo(
   if (isSample()) throw new BackupError('drive_error', 'This is the sample business, so there’s nothing to back up. Start with your own business first.');
   const keep = Math.max(1, opts.keep ?? DEFAULT_BACKUPS_KEPT);
   // Another tab may have signed someone else in: this page's data must not go to their cloud.
-  const stillOurs = () => { if (!workspaceIsCurrent()) throw new BackupError('drive_error', 'Someone else has signed in to Biscuit in this browser. Reload the page.'); };
+  const stillOurs = () => { if (!workspaceIsCurrent()) throw new BackupError('drive_error', 'Someone else has signed in to Biscuit CRM in this browser. Reload the page.'); };
   stillOurs();
   const lock = await savedBackupLock();
   if (!lock && !getLastVerifiedBackup(target.provider) && (await target.list()).some(isEncryptedFile)) {
@@ -591,7 +591,7 @@ export async function binReadableBackups(target: BackupTarget): Promise<{ moved:
   const last = getLastVerifiedBackup(target.provider);
   const files = await target.list();
   if (!last?.encrypted || !files.some((f) => f.id === last.fileId && isEncryptedFile(f))) {
-    throw new BackupError('locked', `Make an encrypted backup to ${target.label} first. Biscuit won’t remove the readable ones until there is one.`);
+    throw new BackupError('locked', `Make an encrypted backup to ${target.label} first. Biscuit CRM won’t remove the readable ones until there is one.`);
   }
   const readable = files.filter((f) => !isEncryptedFile(f));
   for (const f of readable) await target.bin(f.id);
@@ -602,7 +602,7 @@ export async function binReadableBackups(target: BackupTarget): Promise<{ moved:
 /** The newest backup, checked and validated. */
 export async function fetchLatestFrom(target: BackupTarget, secret?: string): Promise<{ file: DriveBackupFile } & OpenedBackup> {
   const [latest] = await target.list();
-  if (!latest) throw new BackupError('not_found', `No Biscuit backups were found in ${target.label}.`);
+  if (!latest) throw new BackupError('not_found', `No Biscuit CRM backups were found in ${target.label}.`);
   return fetchBackup(target, latest, secret);
 }
 

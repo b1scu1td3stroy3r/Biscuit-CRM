@@ -22,7 +22,7 @@ function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
   // Team sync says whether the team shares its accounts, and when a run has finished.
   const [run, setRun] = useState('');
   useEffect(() => onTeamSyncStatus((s) => setRun(`${s.lastRunAt}|${!!s.ledger?.on}`)), []);
-  useEffect(() => { const s = liveQuery(() => booksWaiting()).subscribe({ next: setFound, error: (e) => console.warn('Biscuit: checking what isn’t in the books failed.', e) }); return () => s.unsubscribe(); }, [run]);
+  useEffect(() => { const s = liveQuery(() => booksWaiting()).subscribe({ next: setFound, error: (e) => console.warn('Biscuit CRM: checking what isn’t in the books failed.', e) }); return () => s.unsubscribe(); }, [run]);
   const list = found?.waiting ?? [], left = found?.left ?? [];
   if (!list.length && !left.length && !said) return null;
 
@@ -77,7 +77,7 @@ function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
             {canAdd && mover(w) && moveIt(w)}
             {whatGoesIn(w)}</li>)}
         </ul>
-        <p className="text-xs">Each counts from the date shown. <b>Check the dates against any {booksInPounds() ? 'VAT return' : 'tax return'} you’ve already sent,</b> because Biscuit doesn’t know which those are. {vatDate} If one falls inside a return you’ve sent, untick it and leave it here for your accountant. {booksInPounds() && 'They’ll correct it on your next return, or tell HMRC if it’s a large amount.'}</p>
+        <p className="text-xs">Each counts from the date shown. <b>Check the dates against any {booksInPounds() ? 'VAT return' : 'tax return'} you’ve already sent,</b> because Biscuit CRM doesn’t know which those are. {vatDate} If one falls inside a return you’ve sent, untick it and leave it here for your accountant. {booksInPounds() && 'They’ll correct it on your next return, or tell HMRC if it’s a large amount.'}</p>
         {canAdd ? <div className="flex flex-wrap gap-2">
           <button disabled={busy || !chosen.length} onClick={() => act(async () => { const n = await putInBooks(chosen.map((w) => w.key)); return n ? `${things(n)} put in the books.` : 'Those were already in the books.'; })} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{chosen.length ? `Put ${things(chosen.length)} in the books` : 'Put in the books'}</button>
           <button disabled={busy || !chosen.length} onClick={() => act(async () => { await leaveOut(chosen.map((w) => w.key)); return `${things(chosen.length)} left out. You can bring ${chosen.length === 1 ? 'it' : 'them'} back below.`; })} className="rounded-lg border border-amber-400/50 px-3 py-2 text-xs font-bold disabled:opacity-50">Leave {chosen.length === 1 ? 'it' : 'them'} out</button>

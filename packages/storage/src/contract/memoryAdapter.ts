@@ -224,7 +224,7 @@ export class MemoryAdapter implements StorageAdapter {
     const fault = this.takeFault<{ imported: number }>();
     if (fault) return fault;
     if (data?.format !== 'biscuit-portable' || data.formatVersion !== 1 || !Array.isArray(data.records)) {
-      return fail('invalid', 'This is not a Biscuit portable export.');
+      return fail('invalid', 'This is not a Biscuit CRM portable export.');
     }
     for (const r of data.records) {
       if (!isRecordId(r?.meta?.id) || typeof r.meta.entityType !== 'string') return fail('invalid', 'The export contains a malformed record.');

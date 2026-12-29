@@ -78,7 +78,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
         {reason === REASONS[0] && (
           <div className="space-y-2">
             <p className="text-xs font-semibold text-slate-300">What came back</p>
-            {lines.length === 0 ? <p className="text-[11px] text-slate-400">No dispatched orders for this customer in Biscuit. Enter the amount below, and use Count in Procurement if stock has come back.</p> : (
+            {lines.length === 0 ? <p className="text-[11px] text-slate-400">No dispatched orders for this customer in Biscuit CRM. Enter the amount below, and use Count in Procurement if stock has come back.</p> : (
               <ul className="space-y-1.5 max-h-56 overflow-y-auto">
                 {lines.map((l) => (
                   <li key={key(l)} className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 flex flex-wrap items-center gap-2">
@@ -142,7 +142,7 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
   if (!notes.length && !refunds.length) return null;
 
   const paid = async (r: Refund) => {
-    if (!confirm(`Have you paid ${r.counterparty} ${gbp(r.grossAmount)}? Biscuit records it but doesn’t send money.`)) return;
+    if (!confirm(`Have you paid ${r.counterparty} ${gbp(r.grossAmount)}? Biscuit CRM records it but doesn’t send money.`)) return;
     try {
       const at = new Date().toISOString();
       await settleSupplierBill(r.id, dayHere(at), vatBasis, { timestamp: at });

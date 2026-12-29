@@ -9,7 +9,7 @@ A private app is for a few people and one subject, such as grievances, pay revie
 You need team sync, and yourself on the team list.
 
 1. **Management → Who can see what → New group.** Name it and tick who's in it. You're in it already, and in charge of it. If you're on the simple view, **More → Show everything** brings up Management. On a shared folder or your own server, [check each person's code](field-permissions.md#using-it).
-2. **Apps and boards → New app.** Under **Who it's for**, choose **Locked for…** your group. Biscuit says who'll be able to read it, and who hasn't been let in yet.
+2. **Apps and boards → New app.** Under **Who it's for**, choose **Locked for…** your group. Biscuit CRM says who'll be able to read it, and who hasn't been let in yet.
 3. It works like any other app, with a small padlock beside its name. Nobody else sees that it's there.
 
 | To | Do this |
@@ -34,11 +34,11 @@ The rest of this page is why it works this way, and what's next.
 
 | | Locked for a group | A shared folder of its own |
 | :--- | :--- | :--- |
-| Set up by | Whoever makes the app, in Biscuit | Someone who can make and share folders in Google, Microsoft or on your server |
+| Set up by | Whoever makes the app, in Biscuit CRM | Someone who can make and share folders in Google, Microsoft or on your server |
 | Works on | Every kind of storage | The same, but on some a new folder is open to the whole team until somebody changes that |
 | Built already | The keys, the groups and the code checks, for [locked details](field-permissions.md) and [private channels](messages.md#how-private-channels-work) | One extra folder, [Money](folders-plan.md). A record's kind decides its folder, so two apps can't have different ones yet |
 | Other people can tell | That something's there, who changed it and when | Nothing |
-| Other people can damage it | They can delete or write over locked files. Biscuit has to put them back | No. The storage refuses them |
+| Other people can damage it | They can delete or write over locked files. Biscuit CRM has to put them back | No. The storage refuses them |
 | Good for | A few people and one subject | A department, a branch, or hundreds of people |
 
 If a company later has a folder for HR, an app could live there instead, with no lock needed. That comes with [branches](folders-plan.md#then-branches), and nothing here gets in its way.
@@ -69,7 +69,7 @@ So locking the board and its items isn't enough. The other places have to be clo
 | 2 | Can one board in an app be private? | **No, the whole app or none of it.** Otherwise links and totals between its boards would give things away |
 | 3 | Who's in charge? | **Whoever makes the group, and only them,** as for locked details. The MD isn't let in automatically |
 | 4 | Do other people see that it's there? | **Not on screen.** Someone who looks in the shared folder could tell that a locked app exists, but not its name |
-| 5 | Can an app you already have be made private? | **Not at first.** Everything it ever held is still in the shared folder. Later, Biscuit could make a private copy, and say plainly that the old one can't be taken back |
+| 5 | Can an app you already have be made private? | **Not at first.** Everything it ever held is still in the shared folder. Later, Biscuit CRM could make a private copy, and say plainly that the old one can't be taken back |
 | 6 | Can people outside the group fill in its forms? | **Not at first, but it's worth adding.** "Report a concern" needs it. They'd be able to send, but not read |
 | 7 | What can leave the app? | **Nothing by itself.** See [below](#closing-the-other-places) |
 | 8 | If two people change the same item while apart? | **The later one shows, with the other beside it to choose from,** as for locked details |
@@ -119,7 +119,7 @@ That was measured before it was built, outside a browser, on a development compu
 | Attack | Defence | What's left |
 | :--- | :--- | :--- |
 | Reading it with the browser's tools, or in the shared folder | It never arrives unlocked | Who wrote what and when, how many records there are, and roughly how big |
-| Changing your role or department in Biscuit | Roles have no say. Keys go to computers, by account | None known |
+| Changing your role or department in Biscuit CRM | Roles have no say. Keys go to computers, by account | None known |
 | Deleting or writing over locked records | Ignored, and put back by any computer in the group that has them | It may be missing until one of those is on |
 | Making an app with the same name, to trick someone into using it | It's a separate app, and shows whose account it came from | Someone who doesn't look |
 | Someone in the group writes something false | It can't leave the app, or change anything outside it | They can change anything in it, as in any app, and could make a change look like a colleague's |
@@ -127,7 +127,7 @@ That was measured before it was built, outside a browser, on a development compu
 | A lost computer | Take it out of the group | What's already on it, unless its disk is encrypted |
 | Whoever runs your Google or Microsoft account | They can't open what's locked | They could reset a colleague's password and sign in as them |
 
-**If the only person in a group leaves or loses their computer, the app is gone,** apart from their backups. So Biscuit asks for at least two people.
+**If the only person in a group leaves or loses their computer, the app is gone,** apart from their backups. So Biscuit CRM asks for at least two people.
 
 **Private doesn't mean exempt.** People can still ask what you hold about them, so whoever answers those requests needs to be in the group, or to ask it. This isn't legal advice.
 
@@ -144,7 +144,7 @@ Steps 1 to 3 stay marked experimental until somebody outside the project has tri
 
 ## How it was checked
 
-**Tested automatically,** with whole copies of Biscuit sharing a pretend Google Drive: two people in the group, a director outside it, and someone attacking the shared folder.
+**Tested automatically,** with whole copies of Biscuit CRM sharing a pretend Google Drive: two people in the group, a director outside it, and someone attacking the shared folder.
 
 - A marker word went in every part of a private app: its name, boards, columns, items, comments, photos and what automations wrote. None of it was on the director's computer, in her backup, or readable in the shared folder.
 - Locked records were deleted and written over six times. Nothing was lost.

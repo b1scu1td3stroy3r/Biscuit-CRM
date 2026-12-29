@@ -130,7 +130,7 @@ export default function GettingStarted({ identity, onOpen }: Props) {
     }] : []),
     ...(cloud ? [{
       id: 'mail',
-      title: 'Let Biscuit send email',
+      title: 'Let Biscuit CRM send email',
       text: 'Invoices and reminders go from your own mailbox. Without this, they open in your email app.',
       done: mail.canSend || !!state.skipped.mail,
       go: 'Allow', onGo: () => (identity?.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail()),

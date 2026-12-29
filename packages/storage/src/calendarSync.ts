@@ -27,7 +27,7 @@ export function dayAfter(date: string): string {
 
 // Colleagues can often read each other's calendars, so the entry only says the
 // person is away, never the type of leave or their note.
-const LEAVE_TEXT = 'Booked in Biscuit.';
+const LEAVE_TEXT = 'Booked in Biscuit CRM.';
 
 /** An event ID as one part of an address. Left as it is, "../" in one could turn a calendar call into a Drive one. */
 function eventPath(id: string): string {
@@ -37,7 +37,7 @@ function eventPath(id: string): string {
 
 export async function syncTaskToGoogleCalendar(accessToken: string, task: CalendarSyncPayload): Promise<string> {
   const event = {
-    summary: `[Biscuit Milestone] ${task.title} - ${task.companyName}`,
+    summary: `[Biscuit CRM Milestone] ${task.title} - ${task.companyName}`,
     description: `Project phase for ${task.companyName}.\nProgress: ${task.progress}%\nLast modified: ${task.updatedAt || new Date().toISOString()}`,
     start: {
       date: task.startDate,

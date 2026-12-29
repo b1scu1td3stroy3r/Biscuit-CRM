@@ -1,6 +1,6 @@
 'use client';
 
-// Biscuit Intelligence: calls that were written down, how they went, and what
+// Call Intelligence: calls that were written down, how they went, and what
 // to work on. Everything's worked out on this computer (packages/storage/src/callReview.ts).
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -73,11 +73,11 @@ export default function CallIntelligence({ me, contacts, openId, onOpenContact }
   return (
     <section aria-labelledby="intelligence-title" className="space-y-4 text-slate-100">
       <div>
-        <h2 id="intelligence-title" className="text-lg font-bold">Biscuit Intelligence</h2>
+        <h2 id="intelligence-title" className="text-lg font-bold">Call Intelligence</h2>
         <p className="text-sm text-slate-400">See how calls went, what to try next time, and which deals need you.</p>
         <p className="mt-1 text-xs text-slate-400">Marks can be wrong. Before you use them on staff, tell people, and check whether you need a <a href="https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/" target="_blank" rel="noopener noreferrer" className="underline">data protection impact assessment</a>. A person should make any decision about someone’s job.</p>
       </div>
-      <div role="tablist" aria-label="Biscuit Intelligence" className="flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label="Call Intelligence" className="flex flex-wrap gap-1.5">
         {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`${btn} ${tab === t.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`}>{t.icon}{t.label}</button>)}
       </div>
       {tab === 'calls' && <Calls me={mine} all={all} contacts={contacts} onOpen={setOpen} />}
@@ -193,7 +193,7 @@ function Add({ me, all, contacts, onDone, onClose }: { me: EmployeeProfile; all:
         <button disabled={!text.trim()} onClick={() => read(text)} className={main}>Read it</button>
       </> : <>
         {got.names.length ? <fieldset className="space-y-1.5"><legend className="mb-1 text-sm font-semibold">Who was on your side?</legend>{got.names.map((n) => <label key={n} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ours.includes(n)} onChange={(e) => setOurs(e.target.checked ? [...ours, n] : ours.filter((x) => x !== n))} /> {n}</label>)}</fieldset>
-          : <p className="text-xs text-amber-300">There are no names in this, so Biscuit can’t tell who said what. You can say who’s who on the next screen.</p>}
+          : <p className="text-xs text-amber-300">There are no names in this, so Biscuit CRM can’t tell who said what. You can say who’s who on the next screen.</p>}
         <div className="flex gap-2"><button disabled={!!got.names.length && !ours.length} onClick={() => save(toLines(got, ours), 'transcript', { names: got.names }).catch((e) => setError(why(e)))} className={main}>Go through it</button><button onClick={() => setGot(null)} className={quiet}>Use something else</button></div>
       </>) : speech.support?.state !== 'ready' ? (speech.support ? <SpeechNote speech={speech} /> : <p className="text-xs text-slate-400">Checking this browser…</p>) : <>
         <label className={label}><span>The recording</span><input type="file" accept="audio/*,video/webm,video/mp4" disabled={busy} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className={input} /></label>
@@ -261,7 +261,7 @@ function Review({ me, r, all, contact, onBack, onMoved, onOpenContact }: { me: E
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-200">{error}</p>}
       {said && <p role="status" className="text-xs text-emerald-300">{said}</p>}
-      {unsure && <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-200">Biscuit can’t tell who said what here. In the transcript, press “Someone” beside a line to say who it was. The marks get better as you do.</p>}
+      {unsure && <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-200">Biscuit CRM can’t tell who said what here. In the transcript, press “Someone” beside a line to say who it was. The marks get better as you do.</p>}
 
       <CallUpdates key={r.id} me={me} r={r} nextDay={nextDay} onJump={jump} />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -321,9 +321,9 @@ function Review({ me, r, all, contact, onBack, onMoved, onOpenContact }: { me: E
 
           <div className={`${card} space-y-3`}>
             <h3 className="text-sm font-bold">Who can see this</h3>
-            {r.madeById === me.id ? <label className={label}><span>Share with the team’s space</span><select disabled={busy} value={r.shared} onChange={(e) => run(async () => { const v = e.target.value as Sharing; if (v === 'all' && !window.confirm('Share everything that was said on this call? Anyone who can open the team’s shared space can read it, not just your manager.\n\nYou can stop sharing later. That takes it off their Biscuit, but the files already in the space keep what was said.')) return; onMoved((await setSharing(me, r.id, v)).id); })} className={input}><option value="no">Nobody else: it stays on this computer</option><option value="score">The score and marks, but not what was said</option><option value="all">Everything, including what was said</option></select></label> : <p className="text-sm text-slate-300">Shared with you by the person who made it.</p>}
-            <p className="text-xs text-slate-400">Biscuit shows a shared call to {own ? 'you' : r.employeeName} and whoever manages {own ? 'you' : 'them'}, but the files in the shared space can be opened by anyone with access to it.{r.wasShared && r.shared !== 'all' ? ' This was shared in full before, so the files there still hold what was said.' : ''}</p>
-            <p className="text-xs text-slate-300">What was said is deleted from Biscuit after {day(r.keepUntil)}{r.shared === 'all' || r.wasShared ? ', but not from the files in the shared space' : ''}. <button disabled={busy} onClick={() => run(() => keepLonger(me, r.id))} className="text-amber-300 underline">Keep it {all.rules.keepDays} days from today</button></p>
+            {r.madeById === me.id ? <label className={label}><span>Share with the team’s space</span><select disabled={busy} value={r.shared} onChange={(e) => run(async () => { const v = e.target.value as Sharing; if (v === 'all' && !window.confirm('Share everything that was said on this call? Anyone who can open the team’s shared space can read it, not just your manager.\n\nYou can stop sharing later. That takes it off their Biscuit CRM, but the files already in the space keep what was said.')) return; onMoved((await setSharing(me, r.id, v)).id); })} className={input}><option value="no">Nobody else: it stays on this computer</option><option value="score">The score and marks, but not what was said</option><option value="all">Everything, including what was said</option></select></label> : <p className="text-sm text-slate-300">Shared with you by the person who made it.</p>}
+            <p className="text-xs text-slate-400">Biscuit CRM shows a shared call to {own ? 'you' : r.employeeName} and whoever manages {own ? 'you' : 'them'}, but the files in the shared space can be opened by anyone with access to it.{r.wasShared && r.shared !== 'all' ? ' This was shared in full before, so the files there still hold what was said.' : ''}</p>
+            <p className="text-xs text-slate-300">What was said is deleted from Biscuit CRM after {day(r.keepUntil)}{r.shared === 'all' || r.wasShared ? ', but not from the files in the shared space' : ''}. <button disabled={busy} onClick={() => run(() => keepLonger(me, r.id))} className="text-amber-300 underline">Keep it {all.rules.keepDays} days from today</button></p>
             <button disabled={busy} onClick={() => run(async () => { if (window.confirm('Delete this call’s words and marks for good? The call log and any recording stay where they are.')) { await deleteReview(me, r.id); onBack(); } })} className={`${quiet} text-rose-300`}><Trash2 className="h-4 w-4" /> Delete</button>
           </div>
         </div>
@@ -363,7 +363,7 @@ function Example({ me, r, from, to, onDone }: { me: EmployeeProfile; r: CallRevi
   useEffect(() => { draftExample(r, from, to).then(setLines).catch((e) => setError(why(e))); }, [r.id, from, to]);
   return (
     <div className="mb-3 space-y-2 rounded-xl border border-sky-500/40 bg-slate-950 p-3">
-      <p className="text-xs text-slate-300">The whole team can read this one. Biscuit has taken out the names and numbers it knows about, so check for anything else that says who the customer is.</p>
+      <p className="text-xs text-slate-300">The whole team can read this one. Biscuit CRM has taken out the names and numbers it knows about, so check for anything else that says who the customer is.</p>
       <label className={label}><span>Title</span><input value={f.title} maxLength={120} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Asking about budget without it being awkward" className={input} /></label>
       <label className={label}><span>What it’s an example of (optional)</span><input value={f.topic} maxLength={60} list="call-topics" onChange={(e) => setF({ ...f, topic: e.target.value })} className={input} /></label>
       <datalist id="call-topics">{r.card.criteria.map((c) => <option key={c.id} value={c.label} />)}</datalist>
@@ -462,7 +462,7 @@ function SetUp({ me, all }: { me: EmployeeProfile; all: Everything }) {
         <li key={c.id} className={`${card} flex flex-wrap items-center gap-3`}>
           <div className="min-w-0 flex-1 basis-56"><h3 className="break-words text-sm font-semibold">{c.name}</h3><p className="break-words text-xs text-slate-400">{c.criteria.map((k) => k.label).join(', ')}</p></div>
           {may && <button aria-label={`Edit ${c.name}`} onClick={() => { setMsg(null); setEdit({ id: c.id, name: c.name, criteria: c.criteria }); }} className={quiet}>Edit</button>}
-          {may && (changed || !starter) && <button onClick={() => { if (window.confirm(changed ? 'Put this one back to how Biscuit had it?' : 'Delete this scorecard?')) run(() => deleteCard(me, c.id), changed ? 'Put back.' : 'Deleted.'); }} className={quiet}>{changed ? 'Put it back' : 'Delete'}</button>}
+          {may && (changed || !starter) && <button onClick={() => { if (window.confirm(changed ? 'Put this one back to how Biscuit CRM had it?' : 'Delete this scorecard?')) run(() => deleteCard(me, c.id), changed ? 'Put back.' : 'Deleted.'); }} className={quiet}>{changed ? 'Put it back' : 'Delete'}</button>}
         </li>
       ); })}</ul>
       {may && <button onClick={() => { setMsg(null); setEdit({ name: '', criteria: [] }); }} className={quiet}><Plus className="h-4 w-4" /> New scorecard</button>}

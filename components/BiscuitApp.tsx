@@ -608,7 +608,7 @@ function Dashboard() {
     } catch (wsErr) {
       console.warn('Workspace provisioning fallback:', wsErr);
       provisionedRef.current = false;
-      setSignInError('Signed in with Google, but Biscuit could not set up your workspace. Try again.');
+      setSignInError('Signed in with Google, but Biscuit CRM could not set up your workspace. Try again.');
     } finally {
       setIdentityPending(false);
     }
@@ -654,7 +654,7 @@ function Dashboard() {
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
   useEffect(() => (identity ? startApi() : undefined), [!!identity]);
-  useEffect(() => (identity ? startMailbox(() => loadIdentity()?.name || 'Biscuit') : undefined), [!!identity]);
+  useEffect(() => (identity ? startMailbox(() => loadIdentity()?.name || 'Biscuit CRM') : undefined), [!!identity]);
   useEffect(() => (identity ? startChatServices() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
@@ -756,7 +756,7 @@ function Dashboard() {
     if (!result) return;
     const messages: Record<string, string> = {
       connected: 'Microsoft 365 is connected. OneDrive backups will now run every ten minutes.',
-      org_approved: 'Biscuit is now approved for your whole organisation. Colleagues can sign in without asking an admin.',
+      org_approved: 'Biscuit CRM is now approved for your whole organisation. Colleagues can sign in without asking an admin.',
       cancelled: 'Microsoft sign-in was cancelled.',
       invalid_state: 'Microsoft sign-in could not be verified. Please try again.',
       not_configured: 'Microsoft sign-in is not set up on this server yet.',
@@ -1240,7 +1240,7 @@ function Dashboard() {
       ...(hasTill ? [more('Till', 'till', 'Sell over the counter, for cash or card')] : []),
       more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
       more('Calls', 'telephony', 'Dial, and log what was said'),
-      { label: 'Biscuit Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
+      { label: 'Call Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
       more('Quick actions', 'templates', 'Type / and a word to write it for you'),
       { label: 'Customer inbox', text: 'Enquiries, chats and tickets in one place', view: 'customer-services', onPick: () => { setTicketsAsked(0); goTo('customer-services'); } },
@@ -1694,7 +1694,7 @@ function Dashboard() {
                       viewMode === 'intelligence' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
                     }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-slate-400" /> Biscuit Intelligence
+                    <Sparkles className="w-3.5 h-3.5 text-slate-400" /> Call Intelligence
                   </button>
                 )}
 
@@ -1997,7 +1997,7 @@ function Dashboard() {
         />
       )}
 
-      {/* Screen: Biscuit Intelligence. For anyone who makes calls. */}
+      {/* Screen: Call Intelligence. For anyone who makes calls. */}
       {viewMode === 'intelligence' && (isMD || allowedTabs.includes('telephony')) && (
         <CallIntelligence me={currentProfile} contacts={contacts} openId={callToOpen} onOpenContact={(c) => setSelectedDealForDrawer(c)} />
       )}

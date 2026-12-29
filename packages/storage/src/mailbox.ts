@@ -62,7 +62,7 @@ const change = (p: Partial<Mailbox>) => db.transaction('rw', db.settings, async 
 export async function startReading(join: boolean, now = new Date()): Promise<void> {
   if (isSample()) throw new Error('The sample business can’t read a mailbox. Start with your own first.');
   const s = await ensureMicrosoftSession();
-  if (!s?.inbox || !s.userEmail) throw new Error('Allow Biscuit to read your Outlook first.');
+  if (!s?.inbox || !s.userEmail) throw new Error('Allow Biscuit CRM to read your Outlook first.');
   const was = await loadMailbox();
   if (was && !sameAddress(was.account, s.userEmail)) await db.customerMail.clear();
   await db.settings.put({ key: MAILBOX, value: { on: true, account: s.userEmail, startedAt: now.toISOString(), upTo: new Date(now.getTime() - DAYS_BACK * 86_400_000).toISOString(), join, never: was && sameAddress(was.account, s.userEmail) ? was.never : [] } satisfies Mailbox, updatedAt: now.toISOString() });
@@ -104,15 +104,15 @@ const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').sli
 /** The same words, allowing for a signature or a cut at the end of one of them. */
 export function sameWords(a: string, b: string): boolean { const x = words(a), y = words(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 20 && (x.startsWith(y) || y.startsWith(x)))); }
 
-class Slow extends Error { constructor(public seconds: number) { super('Outlook asked Biscuit to slow down. It’ll carry on by itself.'); } }
+class Slow extends Error { constructor(public seconds: number) { super('Outlook asked Biscuit CRM to slow down. It’ll carry on by itself.'); } }
 async function get(path: string, token: string, f: typeof fetch): Promise<any> {
   // The next page's address comes from the answer, so make sure the token only ever goes to Microsoft.
   const url = path.startsWith('https://') ? path : `${GRAPH}${path}`;
-  if (!url.startsWith('https://graph.microsoft.com/')) throw new Error('Outlook sent something Biscuit couldn’t read.');
+  if (!url.startsWith('https://graph.microsoft.com/')) throw new Error('Outlook sent something Biscuit CRM couldn’t read.');
   const res = await f(url, { headers: { Authorization: `Bearer ${token}`, Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
   if (res.status === 429 || res.status === 503) throw new Slow(Number(res.headers.get('retry-after')) || 120);
-  if (res.status === 401 || res.status === 403) throw new Error('Outlook won’t let Biscuit read it any more. Allow it again.');
-  if (!res.ok) throw new Error(`Outlook had a problem (${res.status}). Biscuit will try again.`);
+  if (res.status === 401 || res.status === 403) throw new Error('Outlook won’t let Biscuit CRM read it any more. Allow it again.');
+  if (!res.ok) throw new Error(`Outlook had a problem (${res.status}). Biscuit CRM will try again.`);
   return res.json();
 }
 let folders: { account: string; f: Outside } | null = null;
@@ -167,7 +167,7 @@ export async function readMail(by: string, f: typeof fetch = (u, o) => fetch(u, 
   try {
     const s = await ensureMicrosoftSession();
     if (!s) return 0; // offline, or signed out: nothing's wrong with the mailbox
-    if (!s.inbox) throw new Error('Outlook won’t let Biscuit read it any more. Allow it again.');
+    if (!s.inbox) throw new Error('Outlook won’t let Biscuit CRM read it any more. Allow it again.');
     if (!sameAddress(s.userEmail, box.account)) throw new Error(`This reads ${box.account}, and you’re signed in as ${s.userEmail}.`);
     const contacts = await db.contacts.toArray(), out = await outside(box.account, s.accessToken, f), customers = customerAddresses(contacts, box.account, box.never);
     await tidy(contacts);
@@ -196,7 +196,7 @@ export async function readMail(by: string, f: typeof fetch = (u, o) => fetch(u, 
 /** Older emails with one customer, when someone asks. The latest 50. */
 export async function readOlder(c: Pick<Contact, 'id' | 'email'>, by: string, f: typeof fetch = (u, o) => fetch(u, o)): Promise<number> {
   const box = await loadMailbox(), s = await ensureMicrosoftSession(), a = lower(c.email);
-  if (!box?.on || !s?.inbox || !sameAddress(s.userEmail, box.account)) throw new Error('Biscuit isn’t reading your Outlook at the moment.');
+  if (!box?.on || !s?.inbox || !sameAddress(s.userEmail, box.account)) throw new Error('Biscuit CRM isn’t reading your Outlook at the moment.');
   if (c.id === undefined || !isEmail(a) || box.never.includes(a)) throw new Error('There’s no email address to look for.');
   const out = await outside(box.account, s.accessToken, f), only = new Map([[a, c.id]]);
   const got = await get(`messages?$select=${HEADERS}&$search=${encodeURIComponent(`"participants:${a}"`)}&$top=50`, s.accessToken, f);

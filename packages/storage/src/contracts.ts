@@ -178,12 +178,12 @@ export const lostLetters = (s: string) => [...new Set([...pdfText(s)].filter((ch
 export function termsProblem(c: Terms): string | null {
   if (!c.title.trim()) return 'Give it a title.';
   if (!c.partyName.trim()) return 'Say who it’s with.';
-  if (c.text.length > MOST_TEXT) return 'That’s too long to keep in Biscuit. Attach the signed copy instead.';
+  if (c.text.length > MOST_TEXT) return 'That’s too long to keep in Biscuit CRM. Attach the signed copy instead.';
   if (c.value != null && !(Number.isFinite(c.value) && c.value >= 0)) return 'Check what it’s worth.';
   if ((c.start && !day(c.start)) || (c.end && !day(c.end))) return 'Check the dates.';
   if (c.start && c.end && c.end < c.start) return 'It ends before it starts.';
   if (c.renewMonths != null && whole(c.renewMonths, 1, 120) == null) return 'Say how many months it renews for, from 1 to 120.';
-  if (c.renewMonths && !c.end) return 'Add the last day of the first term, so Biscuit knows when it renews.';
+  if (c.renewMonths && !c.end) return 'Add the last day of the first term, so Biscuit CRM knows when it renews.';
   if (c.noticeDays != null && whole(c.noticeDays, 0, 1000) == null) return 'Say how many days’ notice, as a whole number.';
   return null;
 }

@@ -23,14 +23,14 @@ Add up to five people, one after another: their manager, a team leader, manager 
 - **Turning it down** needs a reason. The person who sent it sees it under **What you've sent**, and can take one back while it's waiting.
 - **Afterwards,** the form can set a choice on the board, such as Approved or Declined. If that choice needs a manager, only a manager can make or change the form.
 - **Changing the form** doesn't change what's already been sent.
-- **If nobody's left to ask,** Biscuit says so, and nothing is sent or moved on. The one exception is the owner of a business with no other director: that step is passed over, with a note on the item saying why.
+- **If nobody's left to ask,** Biscuit CRM says so, and nothing is sent or moved on. The one exception is the owner of a business with no other director: that step is passed over, with a note on the item saying why.
 
 People find what's waiting for them at the top of **Forms**. Managers see it in Management → Approvals too. Nothing is emailed.
 
 ## Good to know
 
-- With team sync on, everyone in your shared space receives the records, whoever the form or board is for. These are rules in Biscuit, not a security boundary, so don't use a form for anything medical or very private.
-- If two people decide the same step before their computers have caught up, Biscuit asks which to keep. If it was turned down, later steps stop.
+- With team sync on, everyone in your shared space receives the records, whoever the form or board is for. These are rules in Biscuit CRM, not a security boundary, so don't use a form for anything medical or very private.
+- If two people decide the same step before their computers have caught up, Biscuit CRM asks which to keep. If it was turned down, later steps stop.
 - What you've typed is lost if you close the form before sending it.
 
 **Not yet:** photos and signatures on a form, reminders to people who haven't agreed, sending one to people outside the business (use [website forms](marketing.md)), and several people agreeing quotes and purchase orders, which still need one.

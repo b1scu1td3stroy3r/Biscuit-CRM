@@ -1,4 +1,4 @@
-# Branches: how thousands of people could use one Biscuit
+# Branches: how thousands of people could use one Biscuit CRM
 
 **Status, 29 December 2026: decided apart from VAT, and nothing here is built.** It's step 8 of [the folder plan](folders-plan.md), and it changes what that plan suggested. Don't start it until the Money folder has worked for a real team on real storage.
 
@@ -36,7 +36,7 @@ Separate branches are the safe way to start. What could go wrong if they stayed 
 | Records that don't match, such as different account codes | The codes, tax rates and rules come from Company, so a branch can't invent its own |
 | Head office needing to search everywhere | **A finder could be added without starting again**, in the same way as totals: each branch sends a small locked list with only a customer's name, postcode and branch. Whether head office may hold that is a privacy question, so it isn't in the first version. A search of full records would still need a different design |
 
-**There's no Biscuit server to enforce rules on.** That's on purpose: the business's data never reaches one. So a rule is only as strong as one of these, and never relies on what a screen hides:
+**There's no Biscuit CRM server to enforce rules on.** That's on purpose: the business's data never reaches one. So a rule is only as strong as one of these, and never relies on what a screen hides:
 
 1. **Google, Microsoft or your server refuses it.** This decides who can open or change a folder.
 2. **Every computer that receives a change checks who made it**, and holds it if they shouldn't have ([already built](sync-and-access.md) for bank details, rules, VAT and tax rates).
@@ -49,7 +49,7 @@ Separate branches are the safe way to start. What could go wrong if they stayed 
 | **Branch** (one each) | Customers, quotes, orders, jobs, stock, invoices, that branch's staff, leave, tasks and messages | People in the branch | The same people |
 | **Branch money** (one each, if wanted) | Ledger, bank lines, bills, suppliers' bank checks | Whoever does that branch's accounts | The same people |
 
-**The kind of record still decides its folder**, as it does now, so nobody's asked and nothing goes in the wrong one. Of the 120 kinds Biscuit shares, 39 have links to other records. With this split, only one would link from Company into a branch: price rules made for particular customers. Those stay in the branch.
+**The kind of record still decides its folder**, as it does now, so nobody's asked and nothing goes in the wrong one. Of the 120 kinds Biscuit CRM shares, 39 have links to other records. With this split, only one would link from Company into a branch: price rules made for particular customers. Those stay in the branch.
 
 Announcements to everybody go in Company. Conversations are in the branch. That deals with what the folder plan couldn't solve, which was messages for 5,000 people in one folder.
 
@@ -70,7 +70,7 @@ What's given up is one screen showing several branches together.
 **It was tried.** Two branches and a read-only Company folder ran on pretend storage with about six lines changed, then the change was thrown away. Customers stayed in their branch, a handbook page reached both, and all of today's tests for the Money folder still passed. It found two things to build:
 
 - Somebody who can only read Company could still edit a handbook page on their own computer. Nobody else got it, but they were left looking at their own version, with Team sync complaining. **Those screens have to be read-only for them.**
-- Biscuit refuses to let two workspaces share a folder, on purpose. **Company has to be the one exception.**
+- Biscuit CRM refuses to let two workspaces share a folder, on purpose. **Company has to be the one exception.**
 
 ## Size
 
@@ -94,17 +94,17 @@ In December 2026, a note saying "the books have moved" was believed because it w
 | Making a folder of their own called Company | A person chooses it, and sees who made it, as they do with Money. No shared record ever says where it is |
 | Saying "this branch has closed" or "you've moved" | Nothing's removed from any computer because a record said so. Only the storage refusing them counts, and then only after the wait [already built](folders-plan.md#joining-and-leaving) |
 | Emptying the branch folder | Same as today: it's their branch, and they can write to it. Backups are the answer, so each branch needs somebody who backs up |
-| Reading another branch | Google, Microsoft or your server refuses them. Changing their role in Biscuit does nothing |
+| Reading another branch | Google, Microsoft or your server refuses them. Changing their role in Biscuit CRM does nothing |
 | Sending head office false totals | Each file is locked with a code for that branch alone, not one code for the group as now. Head office sees who sent it, and what changed since last time |
 | Moving a customer to a branch where nobody would look | Both branches keep a note of the move and who made it |
 | Someone who can change Company turning bad | It can't be prevented, so it's made visible: a change to bank details or approval rules is shown to every director, with who the storage says made it, and needs a second person if the business has asked for that |
 
-**On a shared drive or your own server, the permissions are yours to set.** To begin with, anyone who can open the team folder can write to Company too. Biscuit has to test this, by trying to write, and say so before anyone relies on it.
+**On a shared drive or your own server, the permissions are yours to set.** To begin with, anyone who can open the team folder can write to Company too. Biscuit CRM has to test this, by trying to write, and say so before anyone relies on it.
 
 ## Keeping a log
 
 - **Changes to Company:** what changed, when, and who the storage says made it. Everyone who can read Company can read the log.
-- **Who opened a branch:** Biscuit writes a line in that branch when somebody from another branch or head office opens it, and the branch can see it. **Somebody using something other than Biscuit wouldn't leave one**, because they'd be opening the files directly. The real record is the one your storage keeps. What Google and Microsoft log, and on which plans, has to be checked before anyone's told to rely on it.
+- **Who opened a branch:** Biscuit CRM writes a line in that branch when somebody from another branch or head office opens it, and the branch can see it. **Somebody using something other than Biscuit CRM wouldn't leave one**, because they'd be opening the files directly. The real record is the one your storage keeps. What Google and Microsoft log, and on which plans, has to be checked before anyone's told to rely on it.
 - **A log is a file in the same folder**, so somebody who can write there could write a false line. They can't remove a line another computer already has without it showing.
 
 ## The books and VAT
@@ -119,8 +119,8 @@ Each branch's own books are complete, because everything it sells and buys is in
 
 **An accountant has to agree all of this before any of it is built.** The questions:
 
-1. **Is it one legal entity, and how is it registered?** This plan is for one company with one VAT number. HMRC also has [two other ways](https://www.gov.uk/guidance/group-and-divisional-registration-vat-notice-7002), and they can't be combined. Separate companies can form a VAT group and send one return. One company can register its divisions separately, each with a return of its own, and then adding them up would be wrong. Should Biscuit ask which it is, and refuse to add up branches that are registered separately?
-2. **Do all the branches use the same scheme and the same dates?** Biscuit would refuse to add up any that don't. Is that enough to stop something being counted twice or missed? What about a branch on a special scheme, such as a margin scheme?
+1. **Is it one legal entity, and how is it registered?** This plan is for one company with one VAT number. HMRC also has [two other ways](https://www.gov.uk/guidance/group-and-divisional-registration-vat-notice-7002), and they can't be combined. Separate companies can form a VAT group and send one return. One company can register its divisions separately, each with a return of its own, and then adding them up would be wrong. Should Biscuit CRM ask which it is, and refuse to add up branches that are registered separately?
+2. **Do all the branches use the same scheme and the same dates?** Biscuit CRM would refuse to add up any that don't. Is that enough to stop something being counted twice or missed? What about a branch on a special scheme, such as a margin scheme?
 3. **How should stock moving between branches be recorded?** HMRC says supplies between divisions of one company are [outside the scope of VAT](https://www.gov.uk/hmrc-internal-manuals/vat-groups/vgroups09350), and that VAT invoices mustn't be issued for them. Does the same go for ordinary branches, and what about a branch outside the UK? How should partial exemption, imports, and goods taken for private use be handled?
 
 Also: does passing the figures by file meet HMRC's rules on keeping digital records?
@@ -132,12 +132,12 @@ Also: does passing the figures by file meet HMRC's rules on keeping digital reco
 **Nothing's cleared until every step before it is done**, and a dropped connection at any point leaves the customer whole in Leeds.
 
 1. **Sent.** Somebody in Leeds saves a locked file with the customer, their quotes and jobs. Leeds shows them as moving, and keeps everything. It can be called off.
-2. **Arrived.** Somebody in Bristol opens it. Biscuit checks that all of it is there before saving any of it. The copies get new IDs, and say where they came from. Opening the same file twice doesn't make two.
+2. **Arrived.** Somebody in Bristol opens it. Biscuit CRM checks that all of it is there before saving any of it. The copies get new IDs, and say where they came from. Opening the same file twice doesn't make two.
 3. **Confirmed.** Bristol saves a reply that lists what arrived. Leeds opens it, and it has to match what was sent. If it doesn't, Leeds shows what's missing.
 4. **Moved.** In Leeds the customer can be read but not changed, so the two copies can't drift apart.
-5. **Cleared**, by a person, not by itself. Biscuit asks for a backup first. **A short history stays in both branches:** who moved them, when, where to, and what was sent. It doesn't keep the customer's details.
+5. **Cleared**, by a person, not by itself. Biscuit CRM asks for a backup first. **A short history stays in both branches:** who moved them, when, where to, and what was sent. It doesn't keep the customer's details.
 
-**Unpaid invoices stay with the branch that issued them at first.** Moving money owed from one set of books to another is a question for the accountant. Leeds' old files and backups still have the customer's details, and Biscuit says so.
+**Unpaid invoices stay with the branch that issued them at first.** Moving money owed from one set of books to another is a question for the accountant. Leeds' old files and backups still have the customer's details, and Biscuit CRM says so.
 
 **If somebody asks for a copy of what you hold on them, every branch has to look.** The same goes for deleting it. Head office needs a list of the branches to ask, with who's answered.
 
@@ -181,4 +181,4 @@ Each is a pull request of its own. Nothing changes for a team without branches.
 - Show live records from several branches on one screen.
 - Stop somebody copying what they're allowed to see.
 - Reach a computer that never goes online again.
-- Make Biscuit ready for a multinational by itself. [What code can't answer](groups-and-bigger-companies.md#what-code-cant-answer) still stands: who's liable, and who picks up the phone.
+- Make Biscuit CRM ready for a multinational by itself. [What code can't answer](groups-and-bigger-companies.md#what-code-cant-answer) still stands: who's liable, and who picks up the phone.

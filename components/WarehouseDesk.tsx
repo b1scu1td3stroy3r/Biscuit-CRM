@@ -126,7 +126,7 @@ function Unknown({ scan, d, onDone }: { scan: Scan; d: Data; onDone: (sku: strin
   const code = scan.gtin && scan.text.length > 14 ? scan.gtin : scan.text;
   return (
     <div className={`${card} space-y-2 text-sm`}><p>Nothing here has <b className="break-all font-mono">{code}</b>.</p>
-      <label className={label}>If it’s one of your items, choose it and Biscuit will remember the barcode<select className={input} value="" onChange={async (e) => { const i = d.items.find((x) => String(x.id) === e.target.value); if (!i) return; if (i.barcode && !window.confirm(`${i.name} has the barcode ${i.barcode}. Replace it?`)) return; try { await setBarcode(i.id!, code); onDone(i.sku); } catch (x) { setError(why(x)); } }}><option value="">Choose…</option>{[...d.items].sort((a, b) => a.name.localeCompare(b.name)).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.sku})</option>)}</select></label>
+      <label className={label}>If it’s one of your items, choose it and Biscuit CRM will remember the barcode<select className={input} value="" onChange={async (e) => { const i = d.items.find((x) => String(x.id) === e.target.value); if (!i) return; if (i.barcode && !window.confirm(`${i.name} has the barcode ${i.barcode}. Replace it?`)) return; try { await setBarcode(i.id!, code); onDone(i.sku); } catch (x) { setError(why(x)); } }}><option value="">Choose…</option>{[...d.items].sort((a, b) => a.name.localeCompare(b.name)).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.sku})</option>)}</select></label>
       {error && <p role="alert" className="text-rose-300">{error}</p>}
     </div>
   );

@@ -40,7 +40,7 @@ export default function EquipmentDesk({ equipment, log, contacts, jobs, by, onBo
         <p className="text-xs text-slate-400">Customers’ equipment and your own, with whatever’s due first.</p>
         <button onClick={() => setEditing('new')} className={quiet}><Plus className="h-4 w-4" /> Add equipment</button>
       </div>
-      {!rows.length && <p className={`${card} text-sm text-slate-400`}>Nothing here yet. Add a boiler you service, or your own van, and Biscuit works out when it’s next due.</p>}
+      {!rows.length && <p className={`${card} text-sm text-slate-400`}>Nothing here yet. Add a boiler you service, or your own van, and Biscuit CRM works out when it’s next due.</p>}
       {rows.length > 0 && <ul className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-slate-900/40">
         {rows.map(({ e, next, due, job }) => (
           <li key={e.id}><button onClick={() => setOpen(e.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 p-3 text-left hover:bg-slate-800/50">

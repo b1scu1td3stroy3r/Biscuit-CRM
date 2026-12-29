@@ -36,8 +36,8 @@ export const keepCountry = (c: Where) => db.settings.put({ key: COUNTRY_KEY, val
 
 /** Where the company is, and what it keeps its books in. The country can still change once there are amounts, but not if it would change the tax or how old dates are read. */
 export async function chooseCountry(where: Where, currency: string, clock?: string): Promise<void> {
-  if (clock !== undefined && !isZone(clock)) throw new Error('Biscuit doesn’t know that time zone.');
-  if (!isCountry(where)) throw new Error('Biscuit doesn’t know that country.');
+  if (clock !== undefined && !isZone(clock)) throw new Error('Biscuit CRM doesn’t know that time zone.');
+  if (!isCountry(where)) throw new Error('Biscuit CRM doesn’t know that country.');
   if (booksDiffer(country(), where) && await hasAmounts()) throw new Error(`This company already has amounts in it, so it can’t move to ${where === 'XX' ? 'another country' : countryInfo(where).name}. Add another company there instead.`);
   await chooseHome(currency);
   await keepCountry(where);
@@ -50,14 +50,14 @@ export const ZONE_NEW = 'biscuit_home_zone_new';
 export const keepZone = (z: string) => db.settings.put({ key: ZONE_KEY, value: { zone: z }, updatedAt: new Date().toISOString() });
 /** The clock the business keeps. It can change at any time: a shift at 9:00 is still at 9:00, on the new clock. */
 export async function chooseZone(z: string): Promise<void> {
-  if (!isZone(z)) throw new Error('Biscuit doesn’t know that time zone.');
+  if (!isZone(z)) throw new Error('Biscuit CRM doesn’t know that time zone.');
   await keepZone(z);
   setZone(z);
   try { globalThis.localStorage?.setItem(ZONE_NEW, '1'); } catch { /* storage blocked: colleagues choose it themselves */ }
 }
 
 export async function chooseHome(currency: string): Promise<void> {
-  if (!(HOME_CURRENCIES as readonly string[]).includes(currency)) throw new Error('Biscuit can’t keep books in that currency.');
+  if (!(HOME_CURRENCIES as readonly string[]).includes(currency)) throw new Error('Biscuit CRM can’t keep books in that currency.');
   if (currency === home()) return;
   if (await hasAmounts()) throw new Error('This company already has amounts in it, so its currency can’t change. Add another company for the other currency.');
   await keepHome(currency);

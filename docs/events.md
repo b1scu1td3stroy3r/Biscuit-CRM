@@ -18,14 +18,14 @@ You can't set fewer places than are booked already.
 
 - Each person gets a page of their own, with a calendar file and a button to cancel. Tell them to keep its address, or send it with **Write to people**.
 - Your relay counts the places, so the last one can't go twice.
-- Biscuit copies the list every minute while it's open. **Check for bookings** does it now.
+- Biscuit CRM copies the list every minute while it's open. **Check for bookings** does it now.
 - Someone who rings can be added by hand. The relay checks there's room.
 
 People who book aren't added to your customers, and booking doesn't mean they've agreed to marketing.
 
 ## Taking payment
 
-People pay you directly, by card, through your own Stripe account. Biscuit takes no fee. Stripe charges its usual one.
+People pay you directly, by card, through your own Stripe account. Biscuit CRM takes no fee. Stripe charges its usual one.
 
 **Set it up once:**
 
@@ -45,13 +45,13 @@ Try it in Stripe's test mode first, which has its own keys and its own webhook s
 
 **Write to everyone who's paid**, starting from **You're booked in**. The law asks you to send buyers what they've agreed to before the day, and that message has it in.
 
-**Refunds:** Biscuit never refunds anyone. It lists who should have their money back and opens the payment in Stripe. You refund it there, then tick it off. People are listed when:
+**Refunds:** Biscuit CRM never refunds anyone. It lists who should have their money back and opens the payment in Stripe. You refund it there, then tick it off. People are listed when:
 
 - you cancel the event, or take them off
 - they cancel in time, or after you've changed the day or time
 - they paid too late and it was full, paid twice, or paid for nothing.
 
-**Your books:** press **Put them in the books**. Each booking is one sale on the day it was paid, with no name on it, and waits under Stripe Balance for the payout. Refunds you've ticked off go in the same way. You need to see the money side of Biscuit to do it. Sales count when they're paid, not on the day of the event, so ask your accountant if you sell a long way ahead.
+**Your books:** press **Put them in the books**. Each booking is one sale on the day it was paid, with no name on it, and waits under Stripe Balance for the payout. Refunds you've ticked off go in the same way. You need to see the money side of Biscuit CRM to do it. Sales count when they're paid, not on the day of the event, so ask your accountant if you sell a long way ahead.
 
 **If Stripe can't reach your relay**, a payment won't show. **Check for bookings** asks Stripe directly, on a computer with Stripe connected.
 
@@ -61,9 +61,9 @@ If you change the price, anyone part way through paying keeps the old one.
 
 Tickets are sold in the currency your company [keeps its books in](home-currency.md), any but the Chinese yuan. People see it written out, such as "$20 CAD", before they pay.
 
-- **Deploy your relay again first.** One from before 29 December 2026 would put a pound sign on the price, so Biscuit won't publish to it.
-- **Tax** is one of [your own rates](tax-rates.md), and comes out of the price. If your customers expect tax to be added on top, put the price up to cover it: Biscuit can't add it at the end.
-- **Refund rules differ by country.** Outside the UK and Ireland, Biscuit doesn't ask about leisure events, because that rule is theirs. It doesn't know yours. Check what you have to offer, and choose how long people can cancel for.
+- **Deploy your relay again first.** One from before 29 December 2026 would put a pound sign on the price, so Biscuit CRM won't publish to it.
+- **Tax** is one of [your own rates](tax-rates.md), and comes out of the price. If your customers expect tax to be added on top, put the price up to cover it: Biscuit CRM can't add it at the end.
+- **Refund rules differ by country.** Outside the UK and Ireland, Biscuit CRM doesn't ask about leisure events, because that rule is theirs. It doesn't know yours. Check what you have to offer, and choose how long people can cancel for.
 - It hasn't been tried with a real Stripe account. Use Stripe's test mode first.
 
 ## When it's full
@@ -72,7 +72,7 @@ With a waiting list, people can ask for a place. **You decide who gets one:** pr
 
 ## On the day
 
-Tick people off as they arrive. It works with no signal, and a colleague's Biscuit gets the ticks through team sync. Or print the list.
+Tick people off as they arrive. It works with no signal, and a colleague's Biscuit CRM gets the ticks through team sync. Or print the list.
 
 ## Writing to people
 
@@ -87,7 +87,7 @@ Anyone with no email address is named, so you can ring them.
 ## Names, and how long they're kept
 
 - On your relay, names and answers are locked. How many places each booking has isn't. It's all deleted 30 days after the event.
-- In Biscuit, the guest list is deleted 1, 3, 6 or 12 months after, whichever you choose. How many booked and came is kept. If someone's still owed a refund, or a sale isn't in your books, the list waits until that's done.
+- In Biscuit CRM, the guest list is deleted 1, 3, 6 or 12 months after, whichever you choose. How many booked and came is kept. If someone's still owed a refund, or a sale isn't in your books, the list waits until that's done.
 - Your team can see the list through team sync.
 - People may tell you about their health or access needs under **Anything we should know?** Treat that with care, and don't copy it anywhere else.
 

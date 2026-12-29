@@ -211,7 +211,7 @@ function Outside({ room, chat, open, last }: { room: Room; chat: Chat; open: boo
       {!here ? <p className="text-amber-200">They can’t see it yet. {open ? 'Give them access below.' : 'Press Their page to give them access.'}</p>
         : !on ? <p className="text-amber-200">This computer isn’t connected to your portal, so messages go once one that is has them.</p>
           : run?.error ? <p role="alert" className="text-rose-200">Their page isn’t being updated. {run.error}</p>
-            : <p className="flex flex-wrap items-center gap-2">Biscuit doesn’t tell them by itself. <button disabled={busy} onClick={tell} className={quiet}><Mail className="h-3.5 w-3.5" /> Email them to say there’s a message</button></p>}
+            : <p className="flex flex-wrap items-center gap-2">Biscuit CRM doesn’t tell them by itself. <button disabled={busy} onClick={tell} className={quiet}><Mail className="h-3.5 w-3.5" /> Email them to say there’s a message</button></p>}
       {said && <p role={said.ok ? 'status' : 'alert'} className={said.ok ? 'text-emerald-200' : 'text-rose-200'}>{said.text}</p>}
       {open && <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-3"><PageAccess who={p.who} by={chat.me.name} /></div>}
     </div>
@@ -231,7 +231,7 @@ function People({ room, chat, act }: { room: Room; chat: Chat; act: Act }) {
         return (
           <li key={m.id} className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span><b className="text-slate-100">{p?.name ?? m.name}{me ? ' (you)' : ''}</b> <span className="text-slate-400">{m.account ?? ''}{!me && (ready.length ? '' : waiting.length ? ' can’t open it until you’ve checked their code' : ' hasn’t opened this version of Biscuit yet. They’ll be let in once they have')}</span>{left && <span className="font-semibold text-rose-300"> has left the team</span>}</span>
+              <span><b className="text-slate-100">{p?.name ?? m.name}{me ? ' (you)' : ''}</b> <span className="text-slate-400">{m.account ?? ''}{!me && (ready.length ? '' : waiting.length ? ' can’t open it until you’ve checked their code' : ' hasn’t opened this version of Biscuit CRM yet. They’ll be let in once they have')}</span>{left && <span className="font-semibold text-rose-300"> has left the team</span>}</span>
               {canAdd && !me && <button className="font-semibold text-rose-300 hover:underline" onClick={() => { if (confirm(`Take ${m.name} out? They keep what they’ve already received, and won’t be able to read anything new.`)) act(() => takeOut(room.id, m)); }}>Take out</button>}
             </div>
             {room.mine && !me && waiting.map((c) => (
@@ -260,7 +260,7 @@ function WithOutside({ chat, make, records }: { chat: Chat; make: (f: () => Prom
   return (
     <div className={`${card} space-y-2`}>
       <h2 className="flex items-center gap-2 font-bold"><Handshake className="h-4 w-4 text-amber-300" /> Message a customer or supplier</h2>
-      <p className="text-xs text-slate-400">They read it and answer on a private page of their own, with no account to set up. Your whole team can see the conversation. They never see anything else in Biscuit.</p>
+      <p className="text-xs text-slate-400">They read it and answer on a private page of their own, with no account to set up. Your whole team can see the conversation. They never see anything else in Biscuit CRM.</p>
       <input type="search" aria-label="Find a customer or supplier" className={input} placeholder="Start typing their name" value={words} onChange={(e) => setWords(e.target.value)} />
       {q.length >= 2 && (found.length ? <div className="flex flex-wrap gap-2">{found.map((f) => <button key={`${f.what}${f.who}`} className={quiet} onClick={() => make(() => openOutside(chat.me, f.who))}>{f.name} <span className="font-normal text-slate-400">{f.what}</span></button>)}</div> : <p className="text-xs text-slate-400">Nobody by that name in your customers or suppliers.</p>)}
     </div>
@@ -291,7 +291,7 @@ function NewRoom({ chat, shared, act, onMade, onTeamSync, records }: { records: 
           <label className="flex items-start gap-2"><input type="radio" name="who" className="mt-1" checked={secret} disabled={!shared} onChange={() => setSecret(true)} /><span>Only people I choose<span className="block text-xs text-slate-400">{shared ? 'Encrypted, so nobody else can read it even in the shared folder. For HR, pay and anything sensitive.' : 'Needs team sync.'}</span></span></label>
         </fieldset>
         {secret ? <fieldset className="space-y-1 text-sm"><legend className="mb-1 text-xs text-slate-300">People, besides you</legend>{others.map((p) => <label key={p.id} className="flex items-center gap-2"><input type="checkbox" checked={who.includes(p.id!)} onChange={(e) => setWho(e.target.checked ? [...who, p.id!] : who.filter((x) => x !== p.id))} /> {p.name} <span className="text-xs text-slate-400">{p.email}</span></label>)}
-          <p className="pt-1 text-xs text-slate-400">The keys stay in each person’s browser. If everyone in it clears their browser or loses their computer, nobody can get these messages back, and Biscuit can’t either.</p></fieldset>
+          <p className="pt-1 text-xs text-slate-400">The keys stay in each person’s browser. If everyone in it clears their browser or loses their computer, nobody can get these messages back, and Biscuit CRM can’t either.</p></fieldset>
           : <label className="block space-y-1 text-xs text-slate-300">What it’s for (optional)<input className={input} maxLength={300} value={about} onChange={(e) => setAbout(e.target.value)} /></label>}
         <button disabled={!name.trim()} className={`${btn} bg-emerald-500 text-slate-950`}>Make the channel</button>
       </form>
@@ -367,7 +367,7 @@ const canTell = () => typeof Notification !== 'undefined';
 function Alerts() {
   const [state, setState] = useState(canTell() ? Notification.permission : 'denied');
   if (!canTell() || state === 'granted') return null;
-  return state === 'denied' ? <p className="flex gap-1.5 px-2.5 text-xs text-slate-400"><ShieldAlert className="h-3.5 w-3.5 shrink-0" /> Pop-ups are blocked for Biscuit in this browser’s settings.</p>
+  return state === 'denied' ? <p className="flex gap-1.5 px-2.5 text-xs text-slate-400"><ShieldAlert className="h-3.5 w-3.5 shrink-0" /> Pop-ups are blocked for Biscuit CRM in this browser’s settings.</p>
     : <button className={`${quiet} w-full`} onClick={async () => setState(await Notification.requestPermission())}><Bell className="h-3.5 w-3.5" /> Tell me on this computer</button>;
 }
 
@@ -392,7 +392,7 @@ export function MessagesButton({ onOpen, on }: { onOpen: (m?: Message) => void; 
       if (first || !canTell() || Notification.permission !== 'granted' || (on && document.visibilityState === 'visible' && document.hasFocus())) continue;
       const room = chat.rooms.find((r) => r.id === m.room);
       // Pop-ups can show on a locked screen, so a private one doesn't say what it says.
-      try { const n = new Notification(room?.kind === 'open' ? `${m.by.name} in ${room.name}` : `${m.by.name} sent a private message`, { body: room?.kind === 'open' ? inShort(m).slice(0, 140) : 'Open Biscuit to read it.', tag: m.id }); n.onclick = () => { window.focus(); onOpen(m); n.close(); }; } catch { /* some phones don't allow these */ }
+      try { const n = new Notification(room?.kind === 'open' ? `${m.by.name} in ${room.name}` : `${m.by.name} sent a private message`, { body: room?.kind === 'open' ? inShort(m).slice(0, 140) : 'Open Biscuit CRM to read it.', tag: m.id }); n.onclick = () => { window.focus(); onOpen(m); n.close(); }; } catch { /* some phones don't allow these */ }
     }
   }, [chat]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = waiting.length;

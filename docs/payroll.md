@@ -1,11 +1,11 @@
 # Payroll
 
-Finance → Payroll, or Money → Wages and PAYE. Biscuit keeps what each payday cost and what's still to pay. **It doesn't work out tax, pay anyone or tell HMRC.**
+Finance → Payroll, or Money → Wages and PAYE. Biscuit CRM keeps what each payday cost and what's still to pay. **It doesn't work out tax, pay anyone or tell HMRC.**
 
 ## Each payday
 
 1. Run the payroll in software HMRC recognises. [HMRC's own](https://www.gov.uk/basic-paye-tools) is free for employers with fewer than 10 employees, and makes payslips. It doesn't work out pension contributions.
-2. **Add a payday**, with the totals for everyone paid that day. Biscuit checks that gross pay less what was taken out comes to the take-home pay.
+2. **Add a payday**, with the totals for everyone paid that day. Biscuit CRM checks that gross pay less what was taken out comes to the take-home pay.
 3. Pay staff, HMRC and the pension provider as you normally do.
 
 ## What's owed, and when
@@ -52,7 +52,7 @@ None of it is in the VAT return. A sole trader's [Income Tax](income-tax.md) tot
 
 Only totals are kept: no names, and nobody's own pay. But they're in the ledger, so anyone you share the books with can see them, including your accountant. **With one employee, the total is their pay.**
 
-Wages recorded one person at a time in older versions stay on the computer they were recorded on. They were never in the ledger, and Biscuit no longer adds new ones.
+Wages recorded one person at a time in older versions stay on the computer they were recorded on. They were never in the ledger, and Biscuit CRM no longer adds new ones.
 
 Wages can also be recorded as they're paid, with Finance → Record money out. Those are in the ledger as Wages paid. Who was paid stays on that computer, but if your team shares the accounts, they can see the amount.
 

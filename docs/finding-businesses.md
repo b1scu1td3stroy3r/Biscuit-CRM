@@ -24,7 +24,7 @@ A business is marked as a customer already if its phone, email or website matche
 
 ## Filling in a phone number or email
 
-A customer with no phone or no email has **Fill in from their website**. Open the firm's contact page, copy it, and paste it in. Biscuit picks out UK phone numbers and email addresses for you to choose from. It never visits the website itself, and never replaces a detail you already have.
+A customer with no phone or no email has **Fill in from their website**. Open the firm's contact page, copy it, and paste it in. Biscuit CRM picks out UK phone numbers and email addresses for you to choose from. It never visits the website itself, and never replaces a detail you already have.
 
 ## Registered companies
 
@@ -63,11 +63,11 @@ Only companies trading normally are shown. It shows 100 at a time and up to 1,00
 
 This is a summary, not legal advice.
 
-## For whoever runs Biscuit
+## For whoever runs Biscuit CRM
 
-It uses the same `COMPANIES_HOUSE_API_KEY` as company checks. Companies House allows 600 requests in five minutes for each key, shared by everyone using that copy of Biscuit, and each address is limited to 60 a minute. What's searched for passes through Biscuit's server and isn't stored; the host's ordinary request logs can include it.
+It uses the same `COMPANIES_HOUSE_API_KEY` as company checks. Companies House allows 600 requests in five minutes for each key, shared by everyone using that copy of Biscuit CRM, and each address is limited to 60 a minute. What's searched for passes through Biscuit CRM's server and isn't stored; the host's ordinary request logs can include it.
 
-Places near you needs no key. Town names and postcodes go to [postcodes.io](https://postcodes.io), and the search goes to the map server at [Private.coffee](https://overpass.private.coffee), which allows commercial use and asks big users to get in touch. It's run by volunteers on donations, so it can be slow or down. If it's busy, Biscuit asks [Christian Dresel's server](https://ovp.dresel.systems) instead. That one allows commercial use too, and its map is about a day older. If both are busy, Biscuit waits as long as they ask and tries again, for up to two minutes. You can stop it. A small search asks for less of its time and memory, which makes it likelier to get in. Biscuit asks it four things at once at most. To use another Overpass server, set `OVERPASS_URL`. Don't point it at overpass-api.de, whose rules don't allow apps.
+Places near you needs no key. Town names and postcodes go to [postcodes.io](https://postcodes.io), and the search goes to the map server at [Private.coffee](https://overpass.private.coffee), which allows commercial use and asks big users to get in touch. It's run by volunteers on donations, so it can be slow or down. If it's busy, Biscuit CRM asks [Christian Dresel's server](https://ovp.dresel.systems) instead. That one allows commercial use too, and its map is about a day older. If both are busy, Biscuit CRM waits as long as they ask and tries again, for up to two minutes. You can stop it. A small search asks for less of its time and memory, which makes it likelier to get in. Biscuit CRM asks it four things at once at most. To use another Overpass server, set `OVERPASS_URL`. Don't point it at overpass-api.de, whose rules don't allow apps.
 
 What's on the map is © OpenStreetMap contributors, under the [Open Database Licence](https://www.openstreetmap.org/copyright). Keep the credit on a list you pass on. If you publish a large part of it as a database of your own, it has to be under the same licence. Place names contain OS data © Crown copyright and database right.
 

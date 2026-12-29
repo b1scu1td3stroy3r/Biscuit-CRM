@@ -96,7 +96,7 @@ async function writeText(dir: DirHandle, name: string, body: string): Promise<vo
 }
 
 function denied(e: any, what: string): Result<never> {
-  if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') return fail('permission_denied', `Biscuit no longer has permission to use this folder (${what}). Choose it again.`);
+  if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') return fail('permission_denied', `Biscuit CRM no longer has permission to use this folder (${what}). Choose it again.`);
   if (isNotFound(e)) return fail('not_found', `${what}: not found.`);
   return fail('provider_outage', `${what} failed: ${e?.message || e}`, { retryAfterMs: 5000 });
 }

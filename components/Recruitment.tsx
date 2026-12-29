@@ -87,7 +87,7 @@ function Editor({ was, onClose }: { was: Vacancy; onClose: (id?: string) => void
         <label className={label}>Last day to apply (optional)<input type="date" className={input} value={v.closes ?? ''} onChange={(e) => set({ closes: e.target.value || undefined })} /></label>
         <label className={label}>Your privacy notice’s address (optional)<input type="url" placeholder="https://" className={input} value={v.privacyUrl} onChange={(e) => set({ privacyUrl: e.target.value })} /></label>
         <label className={label}>Months to keep applications after a decision<input type="number" min="1" max="24" className={input} value={v.keepMonths || ''} onChange={(e) => set({ keepMonths: Number(e.target.value) })} /></label>
-        <p className="text-xs text-slate-400 sm:col-span-2">Biscuit starts at {KEEP_MONTHS} months: someone has six to make a tribunal claim, plus time with Acas. The law doesn’t set a figure, so choose one you can explain. Applicants see it on the page.</p>
+        <p className="text-xs text-slate-400 sm:col-span-2">Biscuit CRM starts at {KEEP_MONTHS} months: someone has six to make a tribunal claim, plus time with Acas. The law doesn’t set a figure, so choose one you can explain. Applicants see it on the page.</p>
       </div>
       <fieldset className={`${card} space-y-3`}><legend className="sr-only">Questions</legend><h3 className="text-sm font-bold">Extra questions</h3><p className="text-xs text-slate-400">Everyone gives their name, email and experience. Only ask what you need to choose.</p>
         {v.questions.map((q, i) => <div key={q.key} className="space-y-1"><div className="flex gap-2"><input aria-label={`Question ${i + 1}`} className={input} maxLength={120} placeholder="Do you have a driving licence?" value={q.label} onChange={(e) => set({ questions: v.questions.map((x) => (x.key === q.key ? { ...x, label: e.target.value } : x)) })} /><label className="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" checked={q.required} onChange={(e) => set({ questions: v.questions.map((x) => (x.key === q.key ? { ...x, required: e.target.checked } : x)) })} /> Must answer</label><button type="button" aria-label={`Remove question ${i + 1}`} onClick={() => set({ questions: v.questions.filter((x) => x.key !== q.key) })} className="p-2 text-slate-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button></div><Risk text={q.label} /></div>)}
@@ -120,7 +120,7 @@ function View({ v, people, busy, run, said, onBack, onEdit, onOpen }: { v: Vacan
           {!people.length && <button disabled={busy} onClick={() => { if (window.confirm(`Delete ${v.title}?`)) run(async () => { await deleteVacancy(v.id); onBack(); }); }} className={quiet}>Delete</button>}
         </div>
         {!relay && v.status === 'open' && <p className="text-xs text-slate-400">The page runs on your own free Cloudflare account. Connect it under Marketing → Website forms. You can add people by hand without it.</p>}
-        {live && <p className="text-xs text-slate-400">Applications wait, encrypted, for up to 7 days. Open Biscuit on this computer at least once a week, or they’ll be lost.</p>}
+        {live && <p className="text-xs text-slate-400">Applications wait, encrypted, for up to 7 days. Open Biscuit CRM on this computer at least once a week, or they’ll be lost.</p>}
         {said}
       </div>
       {adding && <Add onClose={() => setAdding(false)} onSave={(p) => run(async () => { await addApplicant(v.id, p); setAdding(false); return `${p.name} added.`; })} />}

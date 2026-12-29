@@ -127,7 +127,7 @@ export async function settleBookings(a: Access, f: typeof fetch = fetch, now = D
   return changed;
 }
 
-const signedIn = (p: 'google' | 'microsoft') => (p === 'google' ? getGoogleAccessToken() : getMicrosoftAccessToken()).catch(() => { throw new Error(`Biscuit can’t reach your calendar, because your ${p === 'google' ? 'Google' : 'Microsoft'} sign-in has run out. Sign out of Biscuit and in again, and it’ll catch up within a minute.`); });
+const signedIn = (p: 'google' | 'microsoft') => (p === 'google' ? getGoogleAccessToken() : getMicrosoftAccessToken()).catch(() => { throw new Error(`Biscuit CRM can’t reach your calendar, because your ${p === 'google' ? 'Google' : 'Microsoft'} sign-in has run out. Sign out of Biscuit CRM and in again, and it’ll catch up within a minute.`); });
 
 let running = false, sentAt = 0;
 /** Every minute, with the enquiries. Busy times go every ten, or at once if something changed. */

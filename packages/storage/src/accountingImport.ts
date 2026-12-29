@@ -129,7 +129,7 @@ export function monthsFirst(dates: string[], usual = monthFirst()): boolean | 'b
   }
   return day && month ? 'both' : day || month ? month : usual;
 }
-export const BOTH_WAYS = 'The dates in that file are written both ways, some day first and some month first, so Biscuit can’t tell which is which. Download it again, or put them all the same way round.';
+export const BOTH_WAYS = 'The dates in that file are written both ways, some day first and some month first, so Biscuit CRM can’t tell which is which. Download it again, or put them all the same way round.';
 
 /** Dates as Xero and QuickBooks UK/US export them → YYYY-MM-DD. Day first, or month first in the US and Canada, unless it can't be. For a whole file, ask monthsFirst which way round it is first. */
 export function isoDate(s: string, preferUS = monthFirst()): string {
@@ -275,7 +275,7 @@ export function mapInvoices(t: Table, source: ImportSource, opts: { preferUS?: b
     if (source === 'xero' && total && Math.abs(gross - total) > 0.05) problems.push(`${number}: lines add up to ${gross.toFixed(2)} but the export says ${total.toFixed(2)}.`);
     const owed = total || gross;
     if (paid > 0) {
-      inv.payments = [{ id: globalThis.crypto.randomUUID(), date: dueDate || issueDate, amount: Math.min(paid, owed), amountGBP: Math.min(paid, owed), method: `Paid before moving to Biscuit` }];
+      inv.payments = [{ id: globalThis.crypto.randomUUID(), date: dueDate || issueDate, amount: Math.min(paid, owed), amountGBP: Math.min(paid, owed), method: `Paid before moving to Biscuit CRM` }];
       inv.status = paid + 0.005 >= owed ? 'paid' : 'part_paid';
     }
     invoices.push(inv);

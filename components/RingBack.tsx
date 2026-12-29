@@ -91,7 +91,7 @@ export default function RingBack({ phone, currentUser, connected, busy, onRing, 
           </li>
         );
       })}</ul>
-      {waiting.length > 0 && <p className="text-[11px] text-slate-400">{ours ? 'Texts go from your business’s number, and replies come to the customer inbox. WhatsApp opens' : 'Text and WhatsApp open'} your own app with the words ready. You press send, and Biscuit can’t see whether you did.</p>}
+      {waiting.length > 0 && <p className="text-[11px] text-slate-400">{ours ? 'Texts go from your business’s number, and replies come to the customer inbox. WhatsApp opens' : 'Text and WhatsApp open'} your own app with the words ready. You press send, and Biscuit CRM can’t see whether you did.</p>}
       {back.length > 0 && <details className="text-xs"><summary className="cursor-pointer text-slate-300">Got back to ({back.length})</summary><ul className="mt-2 space-y-1.5 border-l border-slate-800 pl-3">{back.slice(0, 50).map((b) => <li key={`${b.key}-${b.backAt}`} className="text-slate-400"><b className="text-slate-300">{b.name === 'Unknown caller' ? b.phone : b.name}</b> rang {when(b.first)}. {b.how === 'rang_again' ? HOW.rang_again : `${b.by || 'Someone'} ${HOW[b.how]}`} {when(b.backAt)}.</li>)}</ul></details>}
     </div>
   );

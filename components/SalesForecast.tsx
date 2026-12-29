@@ -38,9 +38,9 @@ export default function SalesForecast({ money }: { /** They can see the business
       {open && !problem && !f && <p className="px-4 pb-4 text-xs text-slate-400">Adding it up…</p>}
       {open && f && (
         <div className="space-y-4 px-4 pb-4">
-          <p className="max-w-3xl text-xs text-slate-400">{money ? `Sales still to come, before ${taxWord()}, from what’s recorded in Biscuit.` : `Quotes and people who’ve said they’ll order, before ${taxWord()}. Jobs, orders and invoices aren’t in it, because your sign-in doesn’t include the business’s money.`} {f.rate
+          <p className="max-w-3xl text-xs text-slate-400">{money ? `Sales still to come, before ${taxWord()}, from what’s recorded in Biscuit CRM.` : `Quotes and people who’ve said they’ll order, before ${taxWord()}. Jobs, orders and invoices aren’t in it, because your sign-in doesn’t include the business’s money.`} {f.rate
             ? <>Over the last year {f.rate.accepted} of your {f.rate.answered} answered quotes were accepted ({pct(f.rate.accepted / f.rate.answered)}), so open quotes are counted at that. With that many answers, the true figure could be anywhere from {pct(f.rate.low)} to {pct(f.rate.high)}.</>
-            : <>{f.answered === 0 ? 'None of your quotes has' : `Only ${f.answered} of your quotes ${f.answered === 1 ? 'has' : 'have'}`} been answered in the last year. Once {ENOUGH} have, Biscuit can say how many of the open ones are likely to come off.</>}</p>
+            : <>{f.answered === 0 ? 'None of your quotes has' : `Only ${f.answered} of your quotes ${f.answered === 1 ? 'has' : 'have'}`} been answered in the last year. Once {ENOUGH} have, Biscuit CRM can say how many of the open ones are likely to come off.</>}</p>
           <div className="grid gap-3 lg:grid-cols-3">
             {f.months.map(m => (
               <article key={m.month} className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">

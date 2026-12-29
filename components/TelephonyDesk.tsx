@@ -142,7 +142,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     startCall(contact, 'Outbound', from);
     if (protocol === 'ours' && plan) {
       const me = myPhones.find((p) => p.phone === mine)?.phone;
-      setNotice({ kind: 'ok', text: 'Your phone’s about to ring. Pick up and press 1, and Biscuit rings your customer from the business’s number.' });
+      setNotice({ kind: 'ok', text: 'Your phone’s about to ring. Pick up and press 1, and Biscuit CRM rings your customer from the business’s number.' });
       (me ? callFromUs(contact.phone!, me) : Promise.reject(new Error('Choose which phone is yours, under Click to dial.'))).catch((e) => { setActive(null); setNotice({ kind: 'error', text: e instanceof Error ? e.message : String(e) }); });
       return;
     }
@@ -309,7 +309,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       return;
     }
     try { saveRelaySettings(s); } catch (e: any) { return setNotice({ kind: 'error', text: e.message }); }
-    setNotice({ kind: 'ok', text: 'Connected to your relay. Incoming calls will pop up on any screen while Biscuit is open.' });
+    setNotice({ kind: 'ok', text: 'Connected to your relay. Incoming calls will pop up on any screen while Biscuit CRM is open.' });
   };
 
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -498,7 +498,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
           <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2"><Phone className="w-4 h-4 text-sky-400" /> Click to dial</h3>
-          <p className="text-xs text-slate-400">Biscuit hands the number, in international format, to your computer’s dialler or softphone, then times and logs the call.</p>
+          <p className="text-xs text-slate-400">Biscuit CRM hands the number, in international format, to your computer’s dialler or softphone, then times and logs the call.</p>
           <label className="text-xs text-slate-300 flex items-center gap-2">
             Open numbers with
             <select
@@ -522,7 +522,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
         <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
           <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2"><Radio className="w-4 h-4 text-indigo-400" /> Incoming call pop-ups</h3>
           <p className="text-xs text-slate-400">
-            Your phone system sends each incoming call to your Biscuit webhook relay; Biscuit matches the number to a contact and pops their record. Set up the relay with <span className="font-mono">workers/webhook-relay</span>, then in your phone system add a webhook for incoming calls to:
+            Your phone system sends each incoming call to your Biscuit CRM webhook relay; Biscuit CRM matches the number to a contact and pops their record. Set up the relay with <span className="font-mono">workers/webhook-relay</span>, then in your phone system add a webhook for incoming calls to:
           </p>
           <p className="text-[11px] font-mono text-indigo-300 break-all bg-slate-950 border border-slate-800 rounded-lg p-2">{relayBase}/in/phone/&lt;your INBOUND_TOKEN&gt;</p>
           <div className="grid grid-cols-1 gap-2">

@@ -58,7 +58,7 @@ export interface Waiting {
   /** A layout nobody has confirmed, or lines that look like ones already here. */
   why: 'layout' | 'again';
 }
-export interface Look { picked: Picked[]; waiting: Waiting[]; /** Files with no payments Biscuit could read. */ unread: string[] }
+export interface Look { picked: Picked[]; waiting: Waiting[]; /** Files with no payments Biscuit CRM could read. */ unread: string[] }
 
 /** Whether most of what's new in a file matches a line already here by day and amount, but not by the bank's wording. */
 async function looksAgain(lines: BankLine[]): Promise<boolean> {
@@ -101,7 +101,7 @@ export async function lookInFolder(dir: DirHandle, now = Date.now()): Promise<Lo
     if (seen[name] === stamp || now - file.lastModified < SETTLE_MS) continue;
     if (empty.get(name) === stamp) { out.unread.push(name); continue; }
     let lines: BankLine[] = [], layout = '';
-    try { if ((file.size ?? 0) <= TOO_BIG) { const text = await file.text(); lines = parseBankFile(name, text); layout = layoutOf(name, text); } } catch { /* not something Biscuit can read */ }
+    try { if ((file.size ?? 0) <= TOO_BIG) { const text = await file.text(); lines = parseBankFile(name, text); layout = layoutOf(name, text); } } catch { /* not something Biscuit CRM can read */ }
     if (!lines.length) { empty.set(name, stamp); out.unread.push(name); continue; }
     if (await looksAgain(lines)) out.waiting.push({ name, stamp, layout, lines, why: 'again' });
     else if (layout !== 'ofx' && !layouts.includes(layout)) out.waiting.push({ name, stamp, layout, lines, why: 'layout' });
