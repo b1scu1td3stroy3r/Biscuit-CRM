@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**“Ask about your money” understands “can I cover my bills”** (29 December 2026)
+- Questions like can I cover my bills, can we afford the wages, or can I pay my suppliers now get the cash-flow answer, instead of being turned away.
+
 **Subscriptions sold to people: clearer, and fairer when an email is late** (29 December 2026)
 - If the email with what they agreed to goes late, or the one after a year renews, they have 14 days from the day it goes. The email, their page and the refund all go by that. Before, a late one could give a date that had passed.
 - They're emailed when you end their subscription, not only when they do.

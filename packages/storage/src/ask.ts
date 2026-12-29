@@ -91,7 +91,7 @@ const RULES: [Topic, RegExp][] = [
   ['vat', /\bvat\b/],
   // What's owed to HMRC now. "What did I pay HMRC" is about the past, and "this tax year" is only a date.
   ['hmrc', /^(?!.*\b(paid|spen[dt]\w*|did)\b).*(\b(hmrc|taxman|paye)\b|\btax (bill|due)\b|\bowe\b.*\btax\b(?! year)|\btax\b(?! year).*\bowe\b)/],
-  ['cash', /\b(run(ning)? (out|short)|cash ?flow|forecast|enough (money|cash)|short of (money|cash))\b/],
+  ['cash', /\b(run(ning)? (out|short)|cash ?flow|forecast|enough (money|cash)|short of (money|cash)|afford|cover (my |our |the )?(bills?|costs?|outgoings?|wages?|payments?)|can (i|we) (cover|afford|keep up)|can (i|we) pay (my |our |the )?(bills?|suppliers?|staff|wages?|costs?|everyone|everything))\b/],
   ['bank', /\b(bank balance|balance|in the bank|(money|cash) (do|have) (i|we))\b/],
   ['late', /\b(overdue|late|chas(e|ing)|havent paid|hasnt paid|not paid)\b/],
   ['customers', /\b(best|top|biggest|largest|main|good) (\w+ )?(customers?|clients?)\b|\b(who|which (customers?|clients?)) (spen\w+|buys?|bought|pays?|paid|gives?|brings?)\b.*\bmost\b/],
