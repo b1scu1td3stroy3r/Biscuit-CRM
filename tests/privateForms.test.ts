@@ -160,6 +160,14 @@ describe('forms', () => {
     }
     const n = records().length; await settle(jo, sam, rae); expect(records().length).toBe(n);
   });
+  it('are there as soon as Biscuit’s opened again, before it syncs', async () => {
+    await make({ person: 'Jo' });
+    await sam.on(async (me) => {
+      Dexie.dependencies.indexedDB = indexedDB; vi.resetModules();
+      const forms = await import('../packages/storage/src/teamFormStore');
+      expect((await forms.loadForms(me)).forms.map((f) => f.form.name)).toEqual(['MARKFORM']);
+    });
+  });
   it('can be taken back, changed and deleted', async () => {
     await make({ person: 'Jo' }); await send(sam); await settle(sam, jo);
     await sam.on((me) => sam.forms.takeBack(me, 'sent-item-1')); await settle(sam, jo);
@@ -258,6 +266,33 @@ describe('someone trying to cheat', () => {
     await settle(jo);
     const t = await jo.on(async () => (await jo.db.timeEntries.toArray())[0]);
     expect([t.note, t.billable, t.rate, t.contactId, t.customerName, t.employeeId, t.locked]).toEqual(['Sly', false, undefined, undefined, undefined, undefined, SCOPE(g)]);
+  });
+  it('an unlocked request already here with the real one’s ID gives way to it, and is never the one taken back or counted', async () => {
+    await make({ person: 'Jo' }); await send(sam);
+    const base = { kind: 'form' as const, ref: 'sent-item-1', title: 'EVIL', amount: 0, reasons: [], needRank: 1 as const, requestedBy: 'Sam', approverIds: [], step: 0, createdAt: '2026-01-01' };
+    await jo.on(async () => { await jo.db.approvals.put({ ...base, id: 'form-sent-item-1-0', status: 'approved' }); });
+    await settle(sam, jo);
+    expect(await stands(jo)).toBe('Waiting for Jo');
+    expect((await waiting(jo)).map((r) => r.title.startsWith('MARKFORM'))).toEqual([true]);
+    await sam.on(async (me) => {
+      await sam.db.approvals.put({ ...base, id: 'aaa-request-1', status: 'pending' });
+      const { askedBefore } = await import('../packages/storage/src/teamForms');
+      const real = (await sam.db.approvals.get('form-sent-item-1-0'))!;
+      expect(askedBefore({ ...real, step: 1, id: 'form-sent-item-1-1' }, await sam.db.approvals.toArray()).map((r) => r.id)).toEqual(['form-sent-item-1-0']);
+      await sam.forms.takeBack(me, 'sent-item-1');
+      expect([(await sam.db.approvals.get('form-sent-item-1-0'))!.status, (await sam.db.approvals.get('aaa-request-1'))!.status]).toEqual(['withdrawn', 'pending']);
+    });
+  });
+  it('another kind of request can’t come in under a form’s ID', async () => {
+    await make(); const put = await insider(); await send(sam); await settle(sam, jo);
+    await put('form-sent-item-1-0', 'approval', { kind: 'expense', ref: 'sent-item-1', step: 0, title: 'EVIL', amount: 5, reasons: [], needRank: 1, requestedBy: 'Sam', status: 'approved', createdAt: '2026-01-01' });
+    await settle(jo); expect(await jo.everything()).not.toContain('EVIL');
+  });
+  it('a no only counts over a yes that hadn’t seen it', async () => {
+    const { choose } = await import('../packages/storage/src/sync/sealedRows');
+    const v = (at: number, status: string, b = '') => ({ id: 'x', cid: 'c', rec: 'x', t: 'approval', n: `${String(at).padStart(15, '0')}-aa`, b, d: { status } }) as any;
+    expect(choose([v(2, 'approved'), v(1, 'declined')]).d!.status).toBe('declined');
+    expect(choose([v(2, 'approved', v(1, '').n), v(1, 'declined')]).d!.status).toBe('approved');
   });
   it('someone outside can’t decide one, even with it in front of them', async () => {
     await make({ person: 'Jo' }); await send(sam); await settle(sam, jo);
