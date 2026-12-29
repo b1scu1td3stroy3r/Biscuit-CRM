@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { answerChange, TeamSyncStatus } from '../packages/storage/src/sync/teamSync';
-import { nameFor, useDevices } from './deviceNames';
+import { inSentence, nameFor, useDevices } from './deviceNames';
 
 const button = 'rounded-lg bg-slate-800 px-3 py-1.5 font-bold text-white hover:bg-slate-700 disabled:opacity-50';
 
@@ -14,8 +14,8 @@ export default function SettingsAsked({ asks }: { asks: NonNullable<TeamSyncStat
   if (!asks.length) return null;
   const say = async (a: (typeof asks)[number], yes: boolean, who: string) => {
     if (yes && !window.confirm(a.mine
-      ? `Use this for everyone?\n\nOnly say yes if you’ve checked with ${who}, in person or by ringing them. A message in Biscuit could be from anybody.`
-      : `Use this on this computer?\n\nIt’s for a director or Finance to decide. Only do this if one of them has told you to, in person or by phone. From then on, this computer goes by what ${who} says about this.`)) return;
+      ? `Use this for everyone?\n\nOnly say yes if you’ve checked with ${inSentence(who)}, in person or by ringing them. A message in Biscuit could be from anybody.`
+      : `Use this on this computer?\n\nIt’s for a director or Finance to decide. Only do this if one of them has told you to, in person or by phone. From then on, this computer goes by what ${inSentence(who)} says about this.`)) return;
     setBusy(true); setError('');
     try { await answerChange(a.kind, a.version, yes); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); }
     setBusy(false);

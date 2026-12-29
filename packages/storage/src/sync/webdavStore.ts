@@ -18,7 +18,7 @@
 import { isOurBackup, readBackupName } from '../backupNames';
 import { loadedCompany } from '../workspace';
 import { fail, ok, Result } from '../contract/types';
-import { eachAtOnce, FileBackend, SignedFileStore } from './signedFileStore';
+import { CheckedFiles, eachAtOnce, FileBackend, SignedFileStore } from './signedFileStore';
 import type { Signer } from './signing';
 import { sha256Hex, type BackupTarget, type DriveBackupFile } from '../driveBackup';
 
@@ -176,7 +176,9 @@ export class WebDavClient {
 
   async req(method: string, path: string, init: { body?: string; headers?: Record<string, string> } = {}): Promise<Response> {
     // No cookies: a session the server set for someone else must never decide who is writing.
-    const res = await this.f(this.url(path), { method, body: init.body, credentials: 'omit', redirect: 'manual', headers: { Authorization: basicAuth(this.cfg), ...init.headers } });
+    const res = await this.f(this.url(path), { method, body: init.body, credentials: 'omit', redirect: 'manual', headers: { Authorization: basicAuth(this.cfg), ...init.headers } })
+      // The browser says no more than "Failed to fetch", whatever went wrong.
+      .catch(() => { throw new DavError('Your server can’t be reached. Check you’re online and the server’s on. Biscuit will keep trying.', 0); });
     if (isRedirect(res)) throw new DavError(REDIRECTED, 400);
     return res;
   }
@@ -196,6 +198,7 @@ export class WebDavClient {
       body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>',
     });
     if (res.status === 404) return null;
+    if (res.status === 403) throw new DavError(`Your login can’t open “${path}” on the server. Ask whoever runs it to let you in.`, 403);
     if (!res.ok && res.status !== 207) throw status(res, `Listing ${path}`);
     return parsePropfind(await res.text(), this.url(path.replace(/\/?$/, '/')));
   }
@@ -259,7 +262,7 @@ export function webDavBackend(dav: WebDavClient): FileBackend {
 
 /** Team sync over WebDAV: spaces are folders under Biscuit/Team, every change file signed by its device. */
 export class WebDavStore extends SignedFileStore {
-  constructor(cfg: WebDavConfig, f?: typeof fetch, opts: { signer?: Signer; actor?: string } = {}) {
+  constructor(cfg: WebDavConfig, f?: typeof fetch, opts: { signer?: Signer; actor?: string; checked?: CheckedFiles } = {}) {
     super(webDavBackend(new WebDavClient(cfg, f)), opts);
   }
 }

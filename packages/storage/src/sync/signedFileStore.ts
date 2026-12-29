@@ -61,16 +61,26 @@ type Checked = { ok: true; batch: ChangeBatch; space: 'here' | 'unsaid'; why?: u
 // Some servers and drives ignore capitals, so "Sales" and "sales" can be one folder.
 const sameSpace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/**
+ * What each file turned out to be. A store lasts for one sync, so whoever makes
+ * them keeps this between syncs, or every file is downloaded again every minute.
+ */
+export type CheckedFiles = Map<string, 'here' | 'unsaid' | 'no'>;
+/** Held at once while they wait to be used. Any more are downloaded again. */
+const MOST_FRESH = 2_000;
+
 export interface SpaceDevice { deviceId: string; fp: string; actor?: string; createdAt: string }
 
 export class SignedFileStore implements ChangeLogStore, SpaceFiles {
   private readonly keys = new Map<string, Map<string, KeyFile>>(); // space → device → key
-  private readonly verified = new Map<string, 'here' | 'unsaid' | 'no'>(); // space/name@version → result
+  private readonly verified: CheckedFiles; // space/name@version, by whose key → result
+  private readonly fresh = new Map<string, { fp: string; c: Checked }>(); // just downloaded to check, so they needn't be again to use
   private readonly saysFrom = new Map<string, Map<string, number>>(); // space → device → its first file that names the space
   private readonly signer: Signer;
   private readonly actor?: string;
 
-  constructor(private readonly fs: FileBackend, opts: { signer?: Signer; actor?: string } = {}) {
+  constructor(private readonly fs: FileBackend, opts: { signer?: Signer; actor?: string; checked?: CheckedFiles } = {}) {
+    this.verified = opts.checked ?? new Map();
     this.signer = opts.signer ?? deviceSigner;
     this.actor = opts.actor;
   }
@@ -148,12 +158,13 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
         if (!m || Number(m[2]) < 1) return;
         const key = keys.get(m[1]);
         if (!key) return; // no published key: unsigned or from an unknown device
-        const cacheKey = `${spaceId}/${i.name}@${i.version ?? ''}`;
+        const cacheKey = `${spaceId}/${i.name}@${i.version ?? ''} ${key.fp}`;
         let result = i.version ? this.verified.get(cacheKey) : undefined;
         if (result === undefined) {
           const c = await this.check(spaceId, await this.fs.read(`${this.dir(spaceId)}/${i.name}`), key, m[1], Number(m[2]));
           result = c.ok ? c.space : 'no';
           if (i.version) this.verified.set(cacheKey, result);
+          if (c.ok && this.fresh.size < MOST_FRESH) this.fresh.set(`${spaceId}/${i.name}`, { fp: key.fp, c });
           if (!c.ok) console.warn(`Biscuit: ${spaceId}/${i.name} ${c.why}, so it was ignored.`);
         }
         if (result !== 'no') files.push({ deviceId: m[1], seq: Number(m[2]), space: result, author: author(key), name: i.name });
@@ -170,9 +181,10 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
 
   async readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>> {
     try {
-      const key = (await this.loadKeys(spaceId)).get(ref.deviceId);
-      const name = `${ref.deviceId}.${ref.seq}.json`;
-      const c = key && ref.author === author(key) ? await this.check(spaceId, await this.fs.read(`${this.dir(spaceId)}/${name}`), key, ref.deviceId, ref.seq) : null;
+      const key = this.keys.get(spaceId)?.get(ref.deviceId) ?? (await this.loadKeys(spaceId)).get(ref.deviceId);
+      const name = `${ref.deviceId}.${ref.seq}.json`, held = this.fresh.get(`${spaceId}/${name}`);
+      this.fresh.delete(`${spaceId}/${name}`);
+      const c = key && ref.author === author(key) ? held?.fp === key.fp ? held.c : await this.check(spaceId, await this.fs.read(`${this.dir(spaceId)}/${name}`), key, ref.deviceId, ref.seq) : null;
       // Changed since it was listed: try again on the next sync rather than skip it.
       if (!c?.ok || this.tooLate(spaceId, ref.deviceId, ref.seq, c.space)) return fail('provider_outage', 'A change file changed while it was being read.', { retryAfterMs: 5000 });
       return ok(c.batch);

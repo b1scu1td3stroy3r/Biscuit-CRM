@@ -52,7 +52,7 @@ import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 
 import { db } from '../packages/storage/src/db';
 import { cleanBoard, cleanValue, Field, showValue } from '../packages/storage/src/workBoards';
-import { nameFor, useDevices, usePeople } from './deviceNames';
+import { inSentence, nameFor, useDevices, usePeople } from './deviceNames';
 
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
@@ -62,18 +62,20 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', companyFacts: 'Companies House', creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front', fields: 'Columns', sums: 'Columns that work something out', checks: 'What columns insist on' };
+const FIELD_LABELS: Record<string, string> = { lines: 'Items', receipts: 'Deliveries', receivedAt: 'All arrived', assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', companyFacts: 'Companies House', creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front', fields: 'Columns', sums: 'Columns that work something out', checks: 'What columns insist on' };
 
 /** A field's value as a person would say it. */
 export function describeValue(key: string, value: unknown): string {
   if (key === 'payments' && Array.isArray(value)) {
     return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString(locale())} (${p.method || 'payment'})`).join(', ') : 'none';
   }
+  if (key === 'receipts' && Array.isArray(value)) return value.map((r: any) => `${(r.lines ?? []).map((l: any) => `${l.qty} × ${l.name}`).join(', ')} on ${new Date(r.at).toLocaleDateString(locale())}${r.by ? `, booked in by ${r.by}` : ''}`).join('; ') || 'none booked in';
+  if (key === 'lines' && Array.isArray(value) && value.length && value.every((l: any) => typeof l?.receivedQty === 'number')) return value.map((l: any) => `${l.name}: ${l.receivedQty} of ${l.quantity} arrived`).join('; ');
   if (key === 'finishes' && Array.isArray(value)) return value.map((f: any) => `${f.good} by ${f.by || 'someone'}${f.scrap ? `, ${f.scrap} went wrong` : ''}${f.undone ? ' (undone)' : ''}`).join('; ') || 'none yet';
   if (key === 'companyFacts' && value && typeof value === 'object') { const f = value as Partial<CompanyFacts>; return `${f.name || 'A company'}${f.number ? ` (${f.number})` : ''}: ${sayStatus(f.status)}`; }
   if (key === 'companyHouseStatus') return sayStatus(value);
   if (key === 'creditHold' || key === 'upfrontOnly') return value ? 'Yes' : 'No';
-  if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString(locale());
+  if ((key === 'doneAt' || key === 'companyVerifiedAt' || key === 'receivedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString(locale());
   if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
   if (key === 'checks' && value && typeof value === 'object') return `${Object.keys(value).length} ${Object.keys(value).length === 1 ? 'column' : 'columns'}`;
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
@@ -195,7 +197,7 @@ function AskToShare({ ask, spaceName, busy, mayStop }: { ask: NonNullable<TeamSy
   return (
     <div role="group" aria-label="Share this computer’s accounts?" className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/40 space-y-2 text-amber-100">
       <p className="font-semibold">Share this computer’s accounts?</p>
-      <p>Sharing the accounts was switched on in “{spaceName}” by <b className="[overflow-wrap:anywhere]">{who || 'somebody your storage doesn’t name'}</b>. Nothing’s left this computer yet, and the team’s figures don’t count what’s here.</p>
+      <p>Sharing the accounts was switched on in “{spaceName}” by <b className="[overflow-wrap:anywhere]">{who ? inSentence(who) : 'somebody your storage doesn’t name'}</b>. The books on this computer haven’t been sent, and the team’s figures don’t count what’s in them. Bills and money out are shared separately, so your team may have those already. Wages aren’t.</p>
       <p>If you say yes, {ask.entries + ask.lines > 0 && <>{many(ask.entries, 'ledger entry', 'ledger entries')} and {many(ask.lines, 'bank line', 'bank lines')}, and </>}whatever’s added here from now on, go to everyone who can open that folder, whatever their department. You can’t take back what’s gone.</p>
       <p>If you didn’t expect this, ask them first. Anyone who can change files in the folder can switch it on.</p>
       <div className="flex flex-wrap gap-2">
