@@ -38,7 +38,7 @@ Every screen issues, pays, credits and voids invoices through `packages/storage/
 
 Recording a sale or a payment puts it in the books at the same time. If something's missing, **Money** (or **Finance**, on the screens that use the books) says how many things aren't there. **See what** lists them, each with the day it would count from and how much.
 
-- **Put them in the books** adds the ones you've ticked. Nothing's ever added by itself.
+- **Put them in the books** adds the ones you've ticked. Nothing's ever added by itself. In a team, it takes a Finance manager or a managing director.
 - **What goes in** shows the accounts it would use, the tax, and what it does to your VAT return.
 - **Is this already in?** appears when the same amount went into the bank within a week of the payment. It isn't ticked, so it stays out unless you say it's different money. If that money was recorded as a sale, the invoice's own sale isn't ticked either, because adding it would count the income twice. Don't leave it out for good, or its VAT could be missed. Press **It's the same money: put it right** to see every entry first, then **Move it onto the invoice**. It cancels what was recorded from the bank, VAT included, and puts in the payment, with the sale if that's missing too. Nothing is deleted. If any of the dates is in a VAT return you've sent, ask your accountant first.
 

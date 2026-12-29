@@ -81,7 +81,7 @@ function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
         {canAdd ? <div className="flex flex-wrap gap-2">
           <button disabled={busy || !chosen.length} onClick={() => act(async () => { const n = await putInBooks(chosen.map((w) => w.key)); return n ? `${things(n)} put in the books.` : 'Those were already in the books.'; })} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{chosen.length ? `Put ${things(chosen.length)} in the books` : 'Put in the books'}</button>
           <button disabled={busy || !chosen.length} onClick={() => act(async () => { await leaveOut(chosen.map((w) => w.key)); return `${things(chosen.length)} left out. You can bring ${chosen.length === 1 ? 'it' : 'them'} back below.`; })} className="rounded-lg border border-amber-400/50 px-3 py-2 text-xs font-bold disabled:opacity-50">Leave {chosen.length === 1 ? 'it' : 'them'} out</button>
-        </div> : <p className="text-xs">Someone in Finance, or a director, can put them in.</p>}
+        </div> : <p className="text-xs">A Finance manager, or a managing director, can put them in.</p>}
       </>}
       {said && <p role={said.ok ? 'status' : 'alert'} className={said.ok ? 'text-emerald-300' : 'text-rose-300'}>{said.text}</p>}
       {left.length > 0 && (list.length === 0 || open) && <div className="text-xs">
