@@ -16,7 +16,7 @@ UK tax is for a company [in the UK](countries.md) that keeps its books in pounds
 
 **If you have to charge VAT or sales tax, add your rates before you send an invoice.** Biscuit can't tell you what they are. Each country's rules need someone qualified there to check them, and getting them wrong would be worse than leaving them to you.
 
-**The books are UK-shaped whatever the currency:** the list of accounts, the layout of invoices, and the files for an accountant. It's enough to keep track of invoices and money. It isn't a full set of books for another country's tax office. If you sell to customers in other countries, ask someone qualified whether you have to charge or report tax there.
+**The books are UK-shaped whatever the currency:** the list of accounts, the layout of invoices, and the files for an accountant. It's enough to keep track of invoices and money. It isn't a full set of books for another country's tax office. If you sell to customers in other countries, ask someone qualified whether you have to charge or report tax there. Check your own country's rules on keeping records and e-invoicing too.
 
 Someone in the UK who keeps books in dollars would lose the UK parts too.
 

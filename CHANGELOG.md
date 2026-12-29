@@ -16,6 +16,17 @@
 - Seven of the boards in the ready-made apps come with some. Apps you've already made aren't changed.
 - Colleagues on an older version don't see these, but don't lose them either.
 
+**VAT could switch to cash accounting by itself: fixed** (28 December 2026)
+- **This only affects a business that has never chosen its VAT scheme in Biscuit.** Recording a bank receipt that didn't match an invoice switched it to cash accounting, with nothing said. New invoices then stayed out of the books, and out of VAT, until they were paid.
+- Now it stays on invoice accounting until someone chooses. If invoices were left out, Money lists them under **isn't in the books yet**. Check the dates against any VAT return you've sent, and ask your accountant if one falls inside it.
+- If you're on HMRC's Cash Accounting Scheme, choose it under Finance, so Biscuit doesn't have to guess.
+
+**Bank money that was paying an invoice** (28 December 2026)
+- If money from your bank statement was recorded as a sale, and it was really paying an invoice that isn't in the books, you can now move it onto the invoice. You see every entry first. Nothing is deleted.
+- The list of things that aren't in the books now updates as soon as you add one. If you'd chosen a VAT scheme, it stayed the same until you reloaded.
+- **Income Tax** shows vans and other vehicles apart from other equipment, and says to keep to one way of treating VAT.
+- Biscuit says where exchange differences go, and tells businesses outside the UK to check their own rules on records and e-invoicing.
+
 **Bank details, approval rules and the VAT number are checked before they change: a serious fault fixed** (28 December 2026)
 - **Anybody who could change files in a team's shared folder could change the bank details on everyone's invoices, the approval rules or the VAT number, in somebody else's name.** Nobody was told. Biscuit only checked their role on their own screen.
 - Now a change by anyone except the person who first set them waits, and what you had is used until then. Every screen says so, with the account your storage says it came from. A director or Finance can accept it for everyone, or keep what you had.
@@ -23,6 +34,12 @@
 - If whoever set them has left, each person can accept a change for their own computer.
 - **Check once, by hand:** Biscuit can't tell if they were changed before this version. Look at the account number on a recent invoice, your approval rules and your VAT number.
 - Everyone needs to reload Biscuit. A computer on an older version still takes any change.
+
+**Your books aren't shared until you say so** (28 December 2026)
+- When somebody switches on **Share the accounts**, each director and Finance person is now asked on their own computer before its books go anywhere. Before, anyone who could change files in the team's shared folder could switch it on, and those computers sent their ledger and bank lines without a word.
+- The question shows on every screen, says who the storage says switched it on, and can switch it off for everyone.
+- **Until they answer, the team's figures are without what's on that computer,** so check before a VAT return.
+- Teams already sharing their accounts aren't asked. Everyone should load Biscuit again to get this.
 
 **A sale that could be counted twice** (28 December 2026)
 - When something isn't in the books, Biscuit already warned that its payment might be there. If the bank money was recorded as a sale, it now warns about the invoice's sale too, and leaves both unticked.

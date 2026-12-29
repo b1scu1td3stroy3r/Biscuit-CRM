@@ -28,7 +28,7 @@ With calendar quarters they run from 1 April and end on the last day of June, Se
 Card payments count on the day the customer paid, and Stripe's fee when Stripe pays out. 
 ## VAT
 
-If you're VAT registered, the figures leave out the VAT you charge and the VAT you reclaim, so they won't match what went through your bank. HMRC [lets you count money either way](https://www.gov.uk/hmrc-internal-manuals/business-income-manual/bim72005) on the cash basis, as long as income and costs are done the same. The VAT goes on your VAT return. If you aren't registered, the VAT you pay is part of each cost.
+If you're VAT registered, the figures leave out the VAT you charge and the VAT you reclaim, so they won't match what went through your bank. HMRC [lets you count money either way](https://www.gov.uk/hmrc-internal-manuals/business-income-manual/bim72005) on the cash basis, as long as income and costs are done the same. Keep to one way from year to year, and ask an accountant before you change. The VAT goes on your VAT return. If you aren't registered, the VAT you pay is part of each cost.
 
 ## Equipment
 
@@ -37,6 +37,8 @@ If you're VAT registered, the figures leave out the VAT you charge and the VAT y
 | Tools, machines, computers, vans | A cost on the day you pay for it, under **Other** | Left out. You claim capital allowances in your tax return |
 | Cars | Left out. They have rules of their own | Left out |
 | Leases and premises | Left out. Ask an accountant | Left out |
+
+Vans and other vehicles have a line of their own under **Change which heading something is under**, so you or your accountant can see them apart from other equipment.
 
 Biscuit takes this from **Assets**. For a vehicle, it asks whether it's a car, and leaves it out until you say. When you sell something that was counted as a cost, what it fetched is income. If you use something privately too, only the business share counts, and Biscuit doesn't take that off.
 

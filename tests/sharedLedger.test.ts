@@ -213,6 +213,7 @@ describe('two people recording the same thing while apart', () => {
   });
   it('a bank line posted straight to costs on both devices is one cost, even with different VAT', async () => {
     for (const [d, code] of [[ann, 'standard'], [bob, 'zero']] as const) { d.enter(); await d.bank.importBankLines([{ ...LINE, type: 'DEBIT', description: 'CARD PAYMENT' }]); await d.bank.postUnmatched((await d.db.bankLines.toArray())[0].id!, code); await new Promise((r) => setTimeout(r, 5)); }
+    if (!TWO) { await settle(ann, bob); bob.enter(); await bob.team.agreeToShareLedger(); } // he has bank lines, so he's asked
     await agree({ bank: -120, costs: 100, box4: 20 }, ann, bob);
   });
   it('a bank line matched to different invoices asks, and the choice undoes the other payment', async () => {

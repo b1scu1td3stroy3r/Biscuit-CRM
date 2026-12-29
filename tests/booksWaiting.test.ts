@@ -1,11 +1,14 @@
+import { liveQuery } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
-import { booksWaiting, leaveOut, putInBooks } from '../packages/storage/src/booksWaiting';
+import { postUnmatched, settleSupplierBill } from '../packages/storage/src/bankMatchStore';
+import { booksWaiting, leaveOut, moveOntoInvoice, putInBooks } from '../packages/storage/src/booksWaiting';
 import { creditEffect, creditPart, raiseCreditNote, refundsKnown } from '../packages/storage/src/creditNotes';
 import { db } from '../packages/storage/src/db';
 import { invoiceTotals, newDraft } from '../packages/storage/src/invoicing';
 import { currentVatBasis, issueInvoice, leaveCashAccounting, payInvoice, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { localDocs } from '../packages/storage/src/localDocs';
+import { posting } from '../packages/storage/src/postings';
+import { settleLedger } from '../packages/storage/src/sync/ledgerSync';
 import { closeTill, openTill, sell } from '../packages/storage/src/tillStore';
 
 const kv = new Map<string, string>();
@@ -32,6 +35,7 @@ const books = async () => {
   for (const e of await db.journalEntries.toArray()) for (const [a, s] of [[e.debitAccount, 1], [e.creditAccount, -1]] as const) { add(a, s * Math.round(e.amount * 100)); if (/^2200/.test(a)) add(`${a} @${e.entryDate}`, s * Math.round(e.amount * 100)); }
   return Object.fromEntries(Object.entries(b).filter(([, v]) => v).sort());
 };
+
 const keys = async () => (await booksWaiting())!.waiting.map((w) => w.key);
 const wipe = () => db.journalEntries.clear();
 
@@ -97,6 +101,49 @@ describe('what isn’t in the books', () => {
     const seen = (await booksWaiting())!.waiting, of = (n: string) => seen.filter((w) => w.what.startsWith(n)).map((w) => [w.kind, w.like, !!w.asSale]);
     expect(of(a.number)).toEqual([['sale', 'BANK, ACME|2026-11-21', true], ['payment', 'BANK, ACME|2026-11-21', true]]);
     expect(of(b.number)).toEqual([['sale', undefined, false], ['payment', undefined, false]]);
+  });
+  const line2 = (amount = 960, over: object = {}) => ({ date: '2026-11-21', description: 'ACME FASTER PAYMENT', type: 'CREDIT', amount, status: 'PENDING', ...over }) as any;
+  const fromBank = async (code: string, amount = 960) => { const id = await db.bankLines.add(line2(amount)) as number; await postUnmatched(id, code as any); return id; };
+  it.each(['standard', 'outside_scope', 'zero'])('moves bank money onto its invoice, whatever VAT it went in with: %s', async (code) => {
+    const a = await bill([line(800)]); await pay(a.id, 960); const right = await books(); await wipe();
+    const id = await fromBank(code); const w = (await booksWaiting())!.waiting; expect(w.map((x) => x.move?.key)).toEqual([w[1].key, w[1].key]);
+    expect(w[0].move!.vat).toBe(code === 'standard' ? 160 : 0);
+    expect(await moveOntoInvoice(w[1].key)).toBe(2); expect(await books()).toEqual(right);
+    expect((await booksWaiting())!.waiting).toEqual([]); expect(await moveOntoInvoice(w[1].key)).toBe(0); expect(await books()).toEqual(right);
+    expect((await db.bankLines.get(id))!.matchedTo).toMatchObject({ kind: 'invoice', id: a.id });
+    // Team sync tidies the ledger by its own rules, and must leave this alone.
+    expect(await settleLedger(new Set())).toBe(0); expect(await books()).toEqual(right);
+  });
+  it.each([true, false])('the list on the screen keeps up, whether or not a VAT scheme has been chosen: %s', async (chosen) => {
+    if (!chosen) localDocs.setItem('biscuit_crm_hmrc_settings', '{}');
+    const a = await bill([line(100)]); await wipe(); const seen: number[] = [];
+    const sub = liveQuery(() => booksWaiting()).subscribe((w) => { seen.push(w!.waiting.length); });
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(1)); await putInBooks([`issue:${a.id}`]);
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(0)); sub.unsubscribe();
+  });
+  it('one bank receipt doesn’t move a business onto cash accounting', async () => {
+    localDocs.setItem('biscuit_crm_hmrc_settings', '{}'); expect(await currentVatBasis()).toBe('invoice');
+    await fromBank('standard'); expect(await currentVatBasis()).toBe('invoice');
+    const a = await bill([line(100)]); expect((await db.journalEntries.toArray()).filter((e) => e.reference === a.number)).toHaveLength(2);
+  });
+  it('moves one part payment, and leaves the other to be done', async () => {
+    const a = await bill([line(800)]); await pay(a.id, 480); await pay(a.id, 480, 480, '2026-11-29'); const right = await books(); await wipe();
+    await fromBank('standard', 480); const w = (await booksWaiting())!.waiting; expect(w.map((x) => !!x.move)).toEqual([true, true, false]);
+    await moveOntoInvoice(w[1].key); const rest = (await booksWaiting())!.waiting; expect(rest.map((x) => [x.kind, x.date, !!x.like])).toEqual([['payment', '2026-11-29', false]]);
+    await putInBooks([rest[0].key]); expect(await books()).toEqual(right);
+  });
+  it('moves it when the sale is in already, and on cash accounting', async () => {
+    const a = await bill([line(800)]), sale = await db.journalEntries.toArray(); await pay(a.id, 960); const right = await books(); await wipe(); await db.journalEntries.bulkAdd(sale);
+    await fromBank('standard'); const w = (await booksWaiting())!.waiting; expect(await moveOntoInvoice(w[0].key)).toBe(1); expect(await books()).toEqual(right);
+    await Promise.all([db.journalEntries.clear(), db.bankLines.clear(), db.invoices.clear()]); scheme(true);
+    const b = await bill([line(800)]); await pay(b.id, 960); const cash = await books(); await wipe();
+    await fromBank('outside_scope'); const c = (await booksWaiting())!.waiting; expect(c).toHaveLength(1); await moveOntoInvoice(c[0].key); expect(await books()).toEqual(cash);
+  });
+  it('won’t move money that didn’t come from a bank line, or that’s gone', async () => {
+    const a = await bill([line(800)]); await pay(a.id, 960); await wipe();
+    await db.journalEntries.bulkAdd(posting([{ entryDate: '2026-11-21', reference: 'TILL', memo: 'Takings', debitAccount: '1200 Bank Current Account', creditAccount: '4000 Sales Revenue', amount: 960, reconciled: false, createdAt: 'x' }], 'till:1:sales') as any);
+    const w = (await booksWaiting())!.waiting; expect(w.map((x) => [!!x.asSale, !!x.move])).toEqual([[true, false], [true, false]]);
+    const before = await books(); await expect(moveOntoInvoice(w[1].key)).rejects.toThrow('Look again'); expect(await books()).toEqual(before);
   });
   it('comes right once the accountant has moved the money: the sale goes in, and the payment stays out', async () => {
     const a = await bill([line(800)]); await pay(a.id, 960); const right = await books(); await wipe();
