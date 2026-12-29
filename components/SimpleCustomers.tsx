@@ -11,6 +11,7 @@ import { byScore } from '../packages/storage/src/leadScore';
 import { Contact, db } from '../packages/storage/src/db';
 import type { Invoice } from '../packages/storage/src/invoicing';
 import { LeadBadge, useLeadScores } from './LeadScore';
+import LongList from './LongList';
 import { useGroups } from './useGroups';
 import { CustomerFilter, customerRows } from '../packages/storage/src/simpleView';
 import { home } from '../packages/storage/src/homeCurrency';
@@ -62,8 +63,9 @@ export default function SimpleCustomers({ contacts, onAdd, onOpen, onQuote, onIn
       {rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">{contacts.length ? 'Nobody matches that.' : 'No customers yet. Add your first, or import them all from More.'}</p>
       ) : (
+        <LongList items={rows} on={`${filter}|${groupId}|${search}`}>{(some) => (
         <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/40">
-          {rows.map((r) => (
+          {some.map((r) => (
             <li key={r.contact.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
               <button onClick={() => onOpen(r.contact)} className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-sm font-bold text-slate-100 hover:text-amber-300">{r.name}</span>
@@ -79,6 +81,7 @@ export default function SimpleCustomers({ contacts, onAdd, onOpen, onQuote, onIn
             </li>
           ))}
         </ul>
+        )}</LongList>
       )}
     </section>
   );

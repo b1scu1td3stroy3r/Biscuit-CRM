@@ -55,6 +55,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Ask about your money:** plain questions answered from your own records, on your computer. See [ask.md](docs/ask.md).
   - **Suppliers abroad:** bills in 20 currencies, exchange gains and losses, and the VAT reverse charge on services from abroad. See [foreign-bills.md](docs/foreign-bills.md).
   - **Your accountant:** a locked copy of the books they can open without an account, with questions and suggested entries sent back for you to accept. See [accountant-access.md](docs/accountant-access.md).
+  - **Month-end check:** whether your invoices, bills and bank agree with the ledger, and Biscuit's figures beside another system's while you run both. See [month-end.md](docs/month-end.md).
   - **Cash flow, assets and year end:** a 13-week forecast, depreciation and sales of assets, and a trial balance and full ledger for your accountant. See [expenses-assets-cash-flow.md](docs/expenses-assets-cash-flow.md).
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Payroll records:** each payday's totals from the software that ran it, what's still owed to staff, HMRC and the pension, and when it's due. Biscuit doesn't work out tax or tell HMRC. See [payroll.md](docs/payroll.md).
@@ -165,6 +166,8 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Sign out everywhere: automated tests with several computers and somebody trying to get round it, plus a run in Chromium on a production build (28 December 2026), all with stand-ins for Google and Microsoft. Not yet with real accounts.
+- The month-end check: automated tests, including 120 random made-up businesses checked on four days each and a deliberate fault put in most of them, plus a run in Chromium on a production build with the sample business (28 December 2026). Not yet on a real business's books, or by an accountant.
 - Events people can book: automated tests on the relay's real storage code, including 50 people booking the last 5 places at once, plus one person's run in Chrome with the relay in Cloudflare's local test server (28 December 2026). Not yet on a real Cloudflare account, with real email, or by two people through team sync.
 - Paid tickets for events: the same, with a stand-in for Stripe that signs its messages the way Stripe does (28 December 2026). Not yet with a real Stripe account, in test mode or live.
 - Your own website: automated tests, plus one person's run in Chrome on a production build with the sample business, and the finished site opened on Cloudflare's local test server (27 December 2026). Not yet put on real hosting.
@@ -258,6 +261,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
 | Automated tests | Finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Real browser, every pull request | The production build in Chromium with made-up data: every screen in both views and every tab in Finance, an invoice from draft to paid with the ledger checked to the penny, a backup file restored into an empty browser, a disk that's full, a record that can't be drawn, and a page left open across an update | Run on every pull request, since 28 December 2026. Chromium only |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |
@@ -350,7 +354,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [Accessibility](docs/accessibility.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [More than one company](docs/several-companies.md) · [Which country a company is in](docs/countries.md) · [Your own tax rates](docs/tax-rates.md) · [Books in another currency](docs/home-currency.md) · [Several companies' figures together](docs/head-office.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Folders (plan)](docs/folders-plan.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
+[Architecture](docs/architecture.md) · [Accessibility](docs/accessibility.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [More than one company](docs/several-companies.md) · [Which country a company is in](docs/countries.md) · [Your own tax rates](docs/tax-rates.md) · [Books in another currency](docs/home-currency.md) · [Several companies' figures together](docs/head-office.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Folders (plan)](docs/folders-plan.md) · [Invoicing](docs/invoicing.md) · [Month-end check](docs/month-end.md) · [Sign out everywhere](docs/sign-out-everywhere.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
 
 ## Local development
 
@@ -362,7 +366,7 @@ cp .env.example .env.local   # then add your own keys
 npm run dev
 ```
 
-Run the tests with `npm test`, and `npm run typecheck` for types. `tests/realServer.test.ts` runs only when `REAL_DAV_URL` points at a real WebDAV server.
+Run the tests with `npm test`, and `npm run typecheck` for types. For the browser tests, run `npx playwright install chromium` once, then `BISCUIT_BUILD=local npm run build && npm run test:browser`. `tests/realServer.test.ts` runs only when `REAL_DAV_URL` points at a real WebDAV server.
 
 ## Licence
 

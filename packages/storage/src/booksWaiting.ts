@@ -20,12 +20,15 @@ import { currentVatBasis, issueEntriesIn, voidPostings } from './invoiceStore';
 import { bankLineKey, liveEntries, posting, SOURCE, timesUndone, undoPosting } from './postings';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { closingPostings } from './till';
+import { dayHere } from './country';
+import { billedAgain, CardPayment, cardOrderPostings, isCardOrder } from './cardOrders';
+import { loadInvoiceSettings } from './invoiceSettings';
 import { inMoney } from './inMoney';
 import { addRecord } from './recordTables';
 import { claimTotal, ExpenseClaim } from './expenses';
-import { accountCode } from './vat';
+import { accountCode, chargesTax } from './vat';
 
-export type WaitingKind = 'sale' | 'payment' | 'void' | 'credit' | 'refund' | 'claim' | 'till';
+export type WaitingKind = 'sale' | 'payment' | 'void' | 'credit' | 'refund' | 'claim' | 'till' | 'card';
 export interface Waiting {
   /** The same on every computer. */
   key: string;
@@ -129,6 +132,21 @@ async function find(now: number): Promise<Found[]> {
     const gaps = closingPostings(s, await db.tillSales.where('shiftId').equals(s.id).toArray()).filter((p) => !postings.has(`till-${s.id}-${p.key}`));
     for (const p of gaps) out.push({ key: SOURCE.till(s.id, p.key), kind: 'till', what: p.entries[0].memo || s.till, date: p.entries[0].entryDate, amount: total(p.entries), entries: p.entries.map((e, line) => ({ ...e, source: SOURCE.till(s.id, p.key), posting: `till-${s.id}-${p.key}`, line })) as any });
   }
+  // Orders paid by card before 29 December 2026 never reached the ledger. If the same amount left the bank within
+  // two weeks, somebody may have put it in from the statement, so it's left alone.
+  // If the supplier's invoice was approved as well, its bill has the cost and VAT already, or will once it's marked as paid.
+  const billed = new Set([...billedAgain(money).values()].map((t) => t.id));
+  const cards = (money as CardPayment[]).filter((t) => isCardOrder(t) && !billed.has(t.id) && !known.has(SOURCE.billPayment(t.id)) && !byRef.has(t.reference) && !wait(t, t.timestamp));
+  if (cards.length) {
+    const registered = chargesTax((await loadInvoiceSettings()).company), days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+    const left = new Map<string, { date: string; pence: number }>();
+    for (const e of liveEntries(all)) if (accountCode(e.creditAccount) === '1200') { const k = e.posting || `${e.reference}|${e.createdAt}`, was = left.get(k); left.set(k, { date: e.entryDate, pence: (was?.pence ?? 0) + Math.round(e.amount * 100) }); }
+    for (const t of cards) {
+      const day = dayHere(t.timestamp), size = Math.round(t.grossAmount * 100);
+      if ([...left.values()].some((l) => l.pence === size && days(l.date, day) <= 14)) continue;
+      out.push({ key: SOURCE.billPayment(t.id), kind: 'card', what: `${t.reference.replace(/ \(.*/, '')}, ${t.counterparty}: paid by card`, date: day, amount: t.grossAmount, entries: cardOrderPostings(t, registered) });
+    }
+  }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -173,7 +191,7 @@ export async function booksWaiting(now = Date.now()): Promise<{ waiting: Waiting
 export async function putInBooks(keys: string[], now = Date.now()): Promise<number> {
   if (!seesAllTheBooks()) throw new Error('This computer doesn’t have all of the books, so it can’t tell what’s missing.');
   const want = new Set(keys), money = db.table('financialTransactions');
-  return db.transaction('rw', [db.invoices, db.journalEntries, money, db.table('creditNotes'), db.expenseClaims, db.contacts, db.tillShifts, db.tillSales], async () => {
+  return db.transaction('rw', [db.invoices, db.journalEntries, money, db.table('creditNotes'), db.expenseClaims, db.contacts, db.tillShifts, db.tillSales, db.settings], async () => {
     const found = (await find(now)).filter((f) => want.has(f.key));
     // A payment on a sale that isn't in would leave the customer in credit.
     const short = found.find((f) => f.needs && !want.has(f.needs));
@@ -194,7 +212,7 @@ export async function putInBooks(keys: string[], now = Date.now()): Promise<numb
  */
 export async function moveOntoInvoice(key: string, now = Date.now()): Promise<number> {
   if (!seesAllTheBooks()) throw new Error('This computer doesn’t have all of the books, so it can’t tell what’s missing.');
-  return db.transaction('rw', [db.invoices, db.journalEntries, db.bankLines, db.table('financialTransactions'), db.table('creditNotes'), db.expenseClaims, db.contacts, db.tillShifts, db.tillSales], async () => {
+  return db.transaction('rw', [db.invoices, db.journalEntries, db.bankLines, db.table('financialTransactions'), db.table('creditNotes'), db.expenseClaims, db.contacts, db.tillShifts, db.tillSales, db.settings], async () => {
     const found = await find(now), f = found.find((x) => x.key === key), ledger = await db.journalEntries.toArray();
     if (!f) return 0;
     const from = alike(f, ledger)?.from;

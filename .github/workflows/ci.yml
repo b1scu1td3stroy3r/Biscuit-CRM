@@ -29,6 +29,19 @@ jobs:
         run: npm run test:run
       - name: Build
         run: npm run build
+        env:
+          BISCUIT_BUILD: ${{ github.sha }}
+      # The real app in a real browser: every screen, an invoice through to its payment, a backup
+      # restored into an empty browser, and what happens when something goes wrong. In Chrome, which is already on the runner.
+      - name: Browser tests
+        run: npm run test:browser
+      - name: Keep what the browser saw
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-tests
+          path: test-results/
+          retention-days: 7
       - name: Accessibility check
         # Opens the main screens and pop-ups in Chrome, which is already on the runner. About four minutes.
         run: npm run check:accessibility

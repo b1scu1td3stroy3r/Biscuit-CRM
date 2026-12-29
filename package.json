@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "check:accessibility": "node scripts/check-accessibility.mjs",
     "predev": "node scripts/copy-ocr.mjs && node scripts/build-extension.mjs",
-    "prebuild": "node scripts/copy-ocr.mjs && node scripts/build-extension.mjs"
+    "prebuild": "node scripts/copy-ocr.mjs && node scripts/build-extension.mjs",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^8.0.1",
@@ -30,6 +31,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

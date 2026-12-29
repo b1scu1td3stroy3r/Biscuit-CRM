@@ -10,6 +10,35 @@
 - Forms and recorded time don't work in one yet, and an app you have already can't be made private.
 - Update Biscuit for everyone in the group first. Older versions don't show private apps.
 
+**Sign out everywhere** (28 December 2026)
+- For a lost or stolen computer: **More → Sign out everywhere** ends your Google or Microsoft sign-in with Biscuit on every computer, including this one. One that's in use can carry on for up to an hour.
+- It then lists what only you can do, such as changing your password and expiring a Stripe key.
+- **It can't delete records already on a computer.** A computer that uses Microsoft goes back to the sign-in page. One that uses Google stops syncing, backing up and sending, but what's on it can still be seen.
+- With Microsoft, it keeps a small file called signed-out.json in Biscuit's folder in your OneDrive. Leave it there. A work account with no OneDrive can't use this, and Biscuit says where to go instead. See [sign-out-everywhere.md](docs/sign-out-everywhere.md).
+
+**A month-end check** (28 December 2026)
+- Money or Finance → For your accountant → **Month-end check**: whether what customers and suppliers owe agrees with the ledger on any day you choose, what your bank statement should say, and entries that can't be right. Where something's out, it says by how much and which invoice or bill to look at first. It changes nothing.
+- **Still using another system?** Type its figures beside Biscuit's and see each difference. Save the whole check as a spreadsheet for your accountant.
+- See [month-end.md](docs/month-end.md).
+
+**Orders paid for by card were missing from the books** (29 December 2026)
+- Choosing **Procurement Card Upfront** on a purchase order recorded the payment, but its cost and VAT never reached the ledger, so reports and VAT returns left them out. They go in now. Finance and Money offer to put earlier ones in: **check the dates against any VAT return you've already sent.**
+- When the invoice for an order like that was approved, Biscuit added the whole bill to pay again. **If you've approved one, check in Finance that you haven't paid it twice.** Now only what's over is left to pay.
+- If that bill is still waiting, Bills to pay says it's been paid by card, and it can't go in a payment file for your bank. Marking it as paid puts the cost in your books once.
+- If an order says it was paid by card and the payment hasn't reached your computer yet, Biscuit asks you to sync before it adds a bill.
+
+**Quick with thousands of customers** (28 December 2026)
+- Customers, invoices, quotes and the pipeline draw the first part of a long list, with buttons for more or all of it. Searching still looks through everything.
+- With 5,000 made-up customers and 20,000 invoices, opening Customers went from 2.1 seconds to 0.3, and the pipeline from 1.6 to 0.1. Opening Biscuit itself still takes about 5 seconds with that many.
+- **Search your invoices** by number, customer or what they were for, once you have more than 10.
+
+**Nothing fails quietly** (28 December 2026)
+- **If the computer can't keep a change, Biscuit says so,** in plain words, and it stays until you close it. Before, a full disk showed "DataError Failed to write blobs (IOError)" for nine seconds. What you typed is still there, and a button checks whether there's room yet.
+- **One screen that can't be shown no longer takes the rest with it.** The menus, calls and backups carry on. The message no longer says your records are in your own cloud, which wasn't true for everyone.
+- **A page left open says when there's a newer Biscuit,** and says it more firmly if another tab has already moved to it. It never reloads by itself.
+- Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
+- Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
+
 **Who can put things in the books** (29 December 2026)
 - The list of things that aren't in the books told everyone in Finance that someone in Finance could add them. It takes a Finance manager or a managing director, and it now says so.
 

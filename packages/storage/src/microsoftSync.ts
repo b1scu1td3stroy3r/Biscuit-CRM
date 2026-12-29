@@ -17,6 +17,14 @@ export interface MicrosoftSession {
 // refresh token stays in an HttpOnly cookie that only /api/auth can read, so
 // after a reload the page asks the server for a fresh access token.
 let session: MicrosoftSession | null = null;
+
+/** Fired when the person has signed out everywhere, on some other computer. */
+export const ENDED_EVENT = 'biscuit:signed-out-everywhere';
+/** Kept in this tab, so the sign-in page can say why they're back there. */
+export const ENDED_NOTE = 'biscuit_ended_note';
+let ended = false;
+export const microsoftWasEnded = () => ended;
+
 let pending: Promise<MicrosoftSession | null> | null = null;
 
 /** Remove the access token older versions kept in localStorage. */
@@ -44,8 +52,13 @@ export async function ensureMicrosoftSession(): Promise<MicrosoftSession | null>
       const res = await fetch('/api/auth/microsoft/refresh', { method: 'POST', credentials: 'same-origin' });
       if (!res.ok) {
         session = null;
+        if (res.status === 401 && (await res.json().catch(() => null))?.everywhere) {
+          ended = true;
+          globalThis.dispatchEvent?.(new Event(ENDED_EVENT));
+        }
         return null;
       }
+      ended = false;
       const { access_token, expires_in, mail, inbox, team } = await res.json();
       if (!access_token) return null;
       let userEmail = '';
