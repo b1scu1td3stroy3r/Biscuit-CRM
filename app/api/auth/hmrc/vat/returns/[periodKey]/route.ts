@@ -1,13 +1,14 @@
 import { NextRequest } from 'next/server';
 import { HMRC_AT_COOKIE, isPeriodKey, normaliseVrn } from '../../../../../../../lib/hmrcAuth';
+import { askedFor } from '../../../../../../../lib/askedFor';
 import { hmrcFetch, reply, userAccessToken } from '../../../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
 
 // A VAT return already submitted for a period, as HMRC holds it.
-export async function GET(req: NextRequest, ctx: { params: Promise<{ periodKey: string }> }) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ periodKey: string }> }) {
   const { periodKey } = await ctx.params;
-  const vrn = normaliseVrn(req.nextUrl.searchParams.get('vrn') || '');
+  const vrn = normaliseVrn((await askedFor(req)).get('vrn') || '');
   if (!vrn) return reply({ code: 'VRN_INVALID', message: 'A VAT registration number is nine digits.' }, 400);
   if (!isPeriodKey(periodKey)) return reply({ code: 'PERIOD_KEY_INVALID', message: 'The period key must be four characters.' }, 400);
   const { token, updates, expired } = await userAccessToken(req);

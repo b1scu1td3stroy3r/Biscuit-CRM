@@ -1,6 +1,6 @@
 'use client';
 
-// The front door: what Biscuit is, and the ways in. Nothing else in the app
+// The front door: what Biscuit CRM is, and the ways in. Nothing else in the app
 // shows until someone has signed in. The rest of the front page (FrontPage.tsx)
 // comes in as `front`, so it costs visitors no script.
 
@@ -27,7 +27,7 @@ interface Props {
   server?: { url: string; username?: string; returning?: string } | null;
   /** Signed in, but working out who they are. */
   pending: boolean;
-  /** Just arrived: someone who has been here before sees "Opening Biscuit", anyone else the page. */
+  /** Just arrived: someone who has been here before sees "Opening Biscuit CRM", anyone else the page. */
   checking?: boolean;
   /** The rest of the front page, below the sign-in. */
   front?: React.ReactNode;
@@ -118,9 +118,9 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
                 <h2 className="text-lg font-bold">Welcome, {identity!.name.split(' ')[0]}</h2>
                 <p className="text-xs text-slate-400 mt-1">
                   {identity!.provider === 'google'
-                    ? 'Google doesn’t share job titles with apps like Biscuit, so choose your role. You can change it later.'
+                    ? 'Google doesn’t share job titles with apps like Biscuit CRM, so choose your role. You can change it later.'
                     : identity!.jobTitle
-                      ? `Biscuit couldn’t match your job title (“${identity!.jobTitle}”) to a department, so choose your role.`
+                      ? `Biscuit CRM couldn’t match your job title (“${identity!.jobTitle}”) to a department, so choose your role.`
                       : 'Your Microsoft account has no job title set, so choose your role.'}
                 </p>
               </div>
@@ -158,7 +158,7 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
                 </button>
               ) : (
                 <form onSubmit={(e) => { e.preventDefault(); onServer(own); }} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5 text-xs" aria-label="Sign in with your own server">
-                  <p className="text-slate-400">{back ? `Welcome back, ${back.split(' ')[0]}. Biscuit doesn’t keep your server password, so enter it again to open your data.` : 'Your Nextcloud, NAS or other WebDAV account. Needs a copy of Biscuit that your business runs itself.'}</p>
+                  <p className="text-slate-400">{back ? `Welcome back, ${back.split(' ')[0]}. Biscuit CRM doesn’t keep your server password, so enter it again to open your data.` : 'Your Nextcloud, NAS or other WebDAV account. Needs a copy of Biscuit CRM that your business runs itself.'}</p>
                   <input required readOnly={!!back} value={own.url} onChange={(e) => setOwn({ ...own, url: e.target.value })} placeholder="Folder address, starting https://" aria-label="Folder address" className={field} />
                   <input required readOnly={!!back} value={own.username} onChange={(e) => setOwn({ ...own, username: e.target.value })} placeholder="Username" aria-label="Username" autoComplete="username" className={field} />
                   <input required autoFocus={!!back} type="password" value={own.password} onChange={(e) => setOwn({ ...own, password: e.target.value })} placeholder="App password" aria-label="App password" autoComplete="current-password" className={field} />
@@ -201,7 +201,7 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
                 </form>
               )}
               <div className="text-xs text-slate-400 space-y-1.5 pt-3 border-t border-slate-800">
-                <p className="flex gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-px" /> Signing in only gives Biscuit its own files in your Drive or OneDrive, not everything in them. Team sync asks for more, if you turn it on.</p>
+                <p className="flex gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-px" /> Signing in only gives Biscuit CRM its own files in your Drive or OneDrive, not everything in them. Team sync asks for more, if you turn it on.</p>
                 <p>The <a href="/terms" className="underline hover:text-slate-200">terms of use</a> apply. You’ll be asked to agree to them before your own business opens. The <a href="/privacy" className="underline hover:text-slate-200">privacy notice</a> says what happens to your data.</p>
                 <p>Personal accounts (Gmail, Outlook.com and similar) are set up as a sole trader with full control. Work accounts start in the department that matches your job title where your Microsoft account has one.</p>
               </div>

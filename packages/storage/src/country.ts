@@ -98,7 +98,14 @@ export function clockOutOfDate(id: string): boolean {
 
 export const isCountry = (v: unknown): v is Where => v === 'XX' || (typeof v === 'string' && Object.hasOwn(COUNTRIES, v));
 export const countryInfo = (c: Where): Country => (c === 'XX' ? ELSEWHERE : COUNTRIES[c]);
-export const COUNTRY_CHOICES: Where[] = [...(Object.keys(COUNTRIES) as CountryCode[]), 'XX'];
+/**
+ * Not offered for now, on legal advice: the EU's data protection law needs a
+ * representative there, and the US needs advice of its own. A company already in
+ * one carries on as it was. To offer one again, take it out of here and change the
+ * terms (app/terms), the questions (components/Questions.tsx) and docs/countries.md.
+ */
+export const NOT_OFFERED: Where[] = ['IE', 'US'];
+export const COUNTRY_CHOICES: Where[] = [...(Object.keys(COUNTRIES) as CountryCode[]).filter((c) => !NOT_OFFERED.includes(c)), 'XX'];
 
 /** Where a company is if it's never said. */
 export const countryFor = (currency: string): Where => (currency === 'GBP' ? 'GB' : 'XX');

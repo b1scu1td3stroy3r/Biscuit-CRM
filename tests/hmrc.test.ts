@@ -4,10 +4,10 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as start } from '../app/api/auth/hmrc/start/route';
 import { GET as callback } from '../app/api/auth/hmrc/callback/route';
-import { GET as obligations } from '../app/api/auth/hmrc/vat/obligations/route';
-import { GET as viewReturnRoute } from '../app/api/auth/hmrc/vat/returns/[periodKey]/route';
-import { GET as liabilitiesRoute } from '../app/api/auth/hmrc/vat/liabilities/route';
-import { GET as paymentsRoute } from '../app/api/auth/hmrc/vat/payments/route';
+import { POST as obligations } from '../app/api/auth/hmrc/vat/obligations/route';
+import { POST as viewReturnRoute } from '../app/api/auth/hmrc/vat/returns/[periodKey]/route';
+import { POST as liabilitiesRoute } from '../app/api/auth/hmrc/vat/liabilities/route';
+import { POST as paymentsRoute } from '../app/api/auth/hmrc/vat/payments/route';
 import { POST as submit } from '../app/api/auth/hmrc/vat/returns/route';
 import { POST as testUser } from '../app/api/auth/hmrc/test-user/route';
 import { checkDateRange, HMRC_AT_COOKIE, HMRC_OAUTH_COOKIE, HMRC_RT_COOKIE, HMRC_SCOPE, hmrcAuthorizeUrl, isPeriodKey, normaliseVrn } from '../lib/hmrcAuth';
@@ -38,6 +38,12 @@ function req(url: string, init: { method?: string; headers?: Record<string, stri
   if (init.cookies) headers.set('cookie', Object.entries(init.cookies).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; '));
   return new NextRequest(url, { method: init.method || 'GET', headers, body: init.body !== undefined ? JSON.stringify(init.body) : undefined });
 }
+
+/** A VAT lookup, with what it asks for in the body. */
+const ask = (path: string, what: string, init: { headers?: Record<string, string>; cookies?: Record<string, string> } = {}) => {
+  const r = req(`${APP}${path}`, { ...init, method: 'POST' });
+  return new NextRequest(r.url, { method: 'POST', headers: r.headers, body: what });
+};
 
 /** A fake HMRC: token endpoint, ipify, and whatever API routes a test adds. */
 function fakeHmrc(routes: Record<string, (init: RequestInit) => Response> = {}) {
@@ -192,7 +198,7 @@ describe('VAT routes', () => {
       [`${SANDBOX}/oauth/token`]: () => Response.json({ access_token: 'at-2', refresh_token: 'rt-2', expires_in: 14400 }),
       [`${SANDBOX}/organisations/vat/123456789/obligations`]: () => Response.json({ obligations: [{ periodKey: '18A1', start: '2026-01-01', end: '2026-03-31', due: '2026-05-07', status: 'O' }] }),
     });
-    const res = await obligations(req(`${APP}/api/auth/hmrc/vat/obligations?vrn=GB123456789`, { cookies: { [HMRC_RT_COOKIE]: 'rt-1' }, headers: { 'x-forwarded-for': '198.51.100.7' } }));
+    const res = await obligations(ask(`/api/auth/hmrc/vat/obligations`, `vrn=GB123456789`, { cookies: { [HMRC_RT_COOKIE]: 'rt-1' }, headers: { 'x-forwarded-for': '198.51.100.7' } }));
     expect(res.status).toBe(200);
     expect((await res.json()).obligations[0].periodKey).toBe('18A1');
     const api = calls.find((c) => c.url.includes('/obligations'))!;
@@ -209,19 +215,19 @@ describe('VAT routes', () => {
   });
 
   it('asks for sign-in when there is no HMRC authority, and drops a token HMRC rejects', async () => {
-    let res = await obligations(req(`${APP}/api/auth/hmrc/vat/obligations?vrn=123456789`));
+    let res = await obligations(ask(`/api/auth/hmrc/vat/obligations`, `vrn=123456789`));
     expect(res.status).toBe(401);
     expect((await res.json()).code).toBe('HMRC_SIGN_IN_REQUIRED');
 
     fakeHmrc({ [`${SANDBOX}/organisations/vat/`]: () => Response.json({ code: 'INVALID_CREDENTIALS' }, { status: 401 }) });
-    res = await obligations(req(`${APP}/api/auth/hmrc/vat/obligations?vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'stale' } }));
+    res = await obligations(ask(`/api/auth/hmrc/vat/obligations`, `vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'stale' } }));
     expect(res.status).toBe(401);
     expect(res.cookies.get(HMRC_AT_COOKIE)!.value).toBe('');
   });
 
   it('rejects a bad VRN before calling HMRC', async () => {
     const calls = fakeHmrc();
-    const res = await obligations(req(`${APP}/api/auth/hmrc/vat/obligations?vrn=../../hello`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    const res = await obligations(ask(`/api/auth/hmrc/vat/obligations`, `vrn=../../hello`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
     expect(res.status).toBe(400);
     expect(calls).toHaveLength(0);
   });
@@ -280,10 +286,10 @@ describe('HMRC history', () => {
 
   it('views a submitted return, refusing bad period keys before calling HMRC', async () => {
     const calls = fakeHmrc({ [`${SANDBOX}/organisations/vat/123456789/returns/18A1`]: () => Response.json({ periodKey: '18A1', netVatDue: 750.36 }) });
-    const bad = await viewReturnRoute(req(`${APP}/api/auth/hmrc/vat/returns/x?vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }), { params: Promise.resolve({ periodKey: '../x' }) });
+    const bad = await viewReturnRoute(ask(`/api/auth/hmrc/vat/returns/x`, `vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }), { params: Promise.resolve({ periodKey: '../x' }) });
     expect(bad.status).toBe(400);
     expect(calls).toHaveLength(0);
-    const res = await viewReturnRoute(req(`${APP}/api/auth/hmrc/vat/returns/18A1?vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }), { params: Promise.resolve({ periodKey: '18A1' }) });
+    const res = await viewReturnRoute(ask(`/api/auth/hmrc/vat/returns/18A1`, `vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }), { params: Promise.resolve({ periodKey: '18A1' }) });
     expect(res.status).toBe(200);
     expect((await res.json()).netVatDue).toBe(750.36);
     expect((calls.find((c) => c.url.includes('/returns/'))!.init.headers as Record<string, string>)['Gov-Client-Connection-Method']).toBe('WEB_APP_VIA_SERVER');
@@ -295,12 +301,12 @@ describe('HMRC history', () => {
       [`${SANDBOX}/organisations/vat/123456789/liabilities`]: () => Response.json({ liabilities: [{ type: 'VAT Return Debit Charge', originalAmount: 463872, outstandingAmount: 463872, due: '2026-05-07' }] }),
       [`${SANDBOX}/organisations/vat/123456789/payments`]: () => Response.json({ code: 'MATCHING_RESOURCE_NOT_FOUND', message: 'No data found' }, { status: 404 }),
     });
-    const l = await liabilitiesRoute(req(`${APP}/api/auth/hmrc/vat/liabilities?vrn=123456789&from=2026-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    const l = await liabilitiesRoute(ask(`/api/auth/hmrc/vat/liabilities`, `vrn=123456789&from=2026-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
     expect((await l.json()).liabilities[0].originalAmount).toBe(463872);
-    const p = await paymentsRoute(req(`${APP}/api/auth/hmrc/vat/payments?vrn=123456789&from=2026-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    const p = await paymentsRoute(ask(`/api/auth/hmrc/vat/payments`, `vrn=123456789&from=2026-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
     expect(p.status).toBe(200);
     expect(await p.json()).toEqual({ payments: [] });
-    const bad = await paymentsRoute(req(`${APP}/api/auth/hmrc/vat/payments?vrn=123456789&from=2020-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    const bad = await paymentsRoute(ask(`/api/auth/hmrc/vat/payments`, `vrn=123456789&from=2020-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
     expect(bad.status).toBe(400);
   });
 });

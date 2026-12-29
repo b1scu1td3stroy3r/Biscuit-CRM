@@ -179,7 +179,7 @@ describe('signed unsubscribe links', () => {
 });
 
 describe('Companies House lookups', () => {
-  const ask = (q: string, h: Record<string, string> = {}) => companySearchProblem(new NextRequest(`https://b.example/api/companies-house?q=${encodeURIComponent(q)}`, { headers: h }));
+  const ask = (q: string, h: Record<string, string> = {}) => companySearchProblem(new NextRequest('https://b.example/api/companies-house', { method: 'POST', headers: h }), q);
   it('are for Biscuit’s own pages, and short', () => {
     expect(ask('Acme', { 'sec-fetch-site': 'same-origin' })).toBeNull();
     expect(ask('Acme', { 'sec-fetch-site': 'cross-site' })?.status).toBe(403);

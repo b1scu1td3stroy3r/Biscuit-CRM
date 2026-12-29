@@ -9,7 +9,7 @@ export default function Accessibility() {
   return (
     <LegalPage title="Accessibility" updated="28 December 2026">
       <p className="text-lg text-slate-300">
-        Biscuit should work for everyone in your business. Some of it doesn&rsquo;t yet, and this page says which parts. If something gets in your way, please say.
+        Biscuit CRM should work for everyone in your business. Some of it doesn&rsquo;t yet, and this page says which parts. If something gets in your way, please say.
       </p>
 
       <h2>Make it easier to use</h2>
@@ -42,7 +42,7 @@ export default function Accessibility() {
 
       <h2>How it&rsquo;s checked</h2>
       <p>
-        Biscuit aims for level AA of the Web Content Accessibility Guidelines (WCAG) 2.2. It hasn&rsquo;t been audited, so it doesn&rsquo;t claim to meet them. Each change to the code is
+        Biscuit CRM aims for level AA of the Web Content Accessibility Guidelines (WCAG) 2.2. It hasn&rsquo;t been audited, so it doesn&rsquo;t claim to meet them. Each change to the code is
         checked by a tool that opens the main screens and pop-ups, but a tool only finds some problems. The <a href={`${REPO}/blob/main/docs/accessibility.md`}>details are public</a>.
       </p>
 
@@ -51,7 +51,7 @@ export default function Accessibility() {
         Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Say what you were trying to do and what got in the way. It helps to know your browser and anything you use with it, such as
         a screen reader, but only if you&rsquo;re happy to say.
       </p>
-      <p>Biscuit is made by one person, so it may take a few days to answer. If you need a page or a document in another form, ask for that too.</p>
+      <p>Biscuit CRM is made by one person, so it may take a few days to answer. If you need a page or a document in another form, ask for that too.</p>
     </LegalPage>
   );
 }

@@ -20,6 +20,14 @@
 - It can text a mobile that didn't get through, and you can ring customers from your business's number.
 - It uses your own Twilio account, which charges you. Deploy your relay again first.
 
+**Clearer terms, and more kept out of the logs** (29 December 2026)
+- The [terms of use](https://biscuitcrm.app/terms) have changed, so Biscuit CRM asks everyone to agree again. **You confirm that you have authority to agree for your business, or permission from a director, partner or owner.** Your records are as you left them.
+- Save a receipt when you agree, or later from Help and support. You can also email an address for notices about a data breach or a change to who handles your data.
+- **For now, Biscuit CRM isn't offered in the European Economic Area, which includes Ireland, or in the United States.** A company already set to Ireland or the US carries on as it was.
+- VAT numbers and Companies House searches no longer go in web addresses, which the host keeps in its logs. If VAT or Companies House lookups stop working, reload the page.
+- The pages about VAT, Income Tax and CIS say they aren't tax, accounting or legal advice.
+- The public pages, the terms and the privacy notice say Biscuit CRM in full.
+
 **Sign out everywhere** (28 December 2026)
 - For a lost or stolen computer: **More → Sign out everywhere** ends your Google or Microsoft sign-in with Biscuit on every computer, including this one. One that's in use can carry on for up to an hour.
 - It then lists what only you can do, such as changing your password and expiring a Stripe key.
