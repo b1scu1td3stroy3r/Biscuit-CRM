@@ -15,21 +15,25 @@ import { randomRef } from './refs';
 import { afterMinutes, openMinutes, startingTargets, TicketTargets } from './ticketTargets';
 
 /** From the phone system, then from a person. */
-export type PhoneEventKind = 'rang' | 'answered' | 'missed' | 'ended' | 'taken' | 'texted' | 'done';
+export type PhoneEventKind = 'rang' | 'answered' | 'missed' | 'ended' | 'voicemail' | 'taken' | 'texted' | 'done';
 export interface PhoneEvent {
   id: string;
   call: string;
   kind: PhoneEventKind;
-  /** International format. */
+  /** International format. Empty for a message from a hidden number. */
   phone: string;
   name?: string;
   at: string;
   by?: string;
+  /** A voicemail: which recording, how long, and whether the sound's been deleted. */
+  recording?: string;
+  seconds?: number;
+  gone?: boolean;
 }
 export interface PhoneSetup { id: 'ring-back'; /** Working hours to ring someone back in. */ hours: number; text: string; updatedAt: string }
 export const startingSetup = (): PhoneSetup => ({ id: 'ring-back', hours: 4, text: 'Hi, it’s {{businessName}}. Sorry we missed your call. We’ll ring you back as soon as we can, or reply to this with what you need.', updatedAt: '' });
 
-const MIN = 60_000, KINDS = new Set<string>(['rang', 'answered', 'missed', 'ended', 'taken', 'texted', 'done']);
+const MIN = 60_000, KINDS = new Set<string>(['rang', 'answered', 'missed', 'ended', 'voicemail', 'taken', 'texted', 'done']);
 /** After this long with nothing more from the phone system, it isn't still ringing. */
 export const SETTLES_MS = 5 * MIN;
 /** Messages with no call ID belong with the last call from that number within this long. */
@@ -51,7 +55,7 @@ export async function keepPhoneEvent(c: CallEvent, receivedAt: string): Promise<
       call = last && !over && kind !== 'rang' ? last.call : `no:${c.from}@${at}`.toLowerCase();
     }
     const id = `${call}:${kind}`;
-    if (!(await db.phoneEvents.get(id))) await db.phoneEvents.add({ id, call, kind, phone: c.from, ...(c.callerName ? { name: c.callerName.slice(0, 120) } : {}), at });
+    if (!(await db.phoneEvents.get(id))) await db.phoneEvents.add({ id, call, kind, phone: c.from, ...(c.callerName ? { name: c.callerName.slice(0, 120) } : {}), at, ...(c.by ? { by: c.by } : {}) });
   });
 }
 
@@ -75,6 +79,8 @@ export interface Missed {
   tries: number;
   taken?: { by: string; at: string };
   texted?: string;
+  /** Messages they left. */
+  messages: PhoneEvent[];
 }
 export interface RungBack extends Missed { backAt: string; by: string; how: 'spoke' | 'rang_again' | 'done' }
 
@@ -83,7 +89,7 @@ function endingOf(events: PhoneEvent[], saysAnswered: boolean, now: number): End
   const has = (k: PhoneEventKind) => events.some((e) => e.kind === k);
   // One phone in a group can say "no answer" while another picks up.
   if (has('answered')) return 'answered';
-  if (has('missed')) return 'missed';
+  if (has('missed') || has('voicemail')) return 'missed';
   if (has('ended')) return saysAnswered ? 'missed' : 'maybe';
   return now - Math.max(...events.map((e) => Date.parse(e.at))) > SETTLES_MS ? 'maybe' : 'ringing';
 }
@@ -96,21 +102,23 @@ export function missedCallers(all: PhoneEvent[], logs: CallLog[], contacts: Cont
   const people = new Map<string, Contact>(), numbersOf = new Map<number, string>();
   for (const c of contacts) { const k = c.phone && !c.isDeleted ? matchKey(c.phone) : null; if (!k) continue; if (!people.has(k)) people.set(k, c); if (c.id !== undefined) numbersOf.set(c.id, k); }
 
-  type Happened = { at: string; order: number; do: 'miss' | 'try' | 'taken' | 'texted' | 'solve'; e?: PhoneEvent; sure?: boolean; by?: string; how?: RungBack['how'] };
+  type Happened = { at: string; order: number; do: 'miss' | 'try' | 'taken' | 'texted' | 'solve'; e?: PhoneEvent; sure?: boolean; by?: string; how?: RungBack['how']; messages?: PhoneEvent[] };
   const lines = new Map<string, Happened[]>();
   const put = (k: string | null | undefined, h: Happened) => { if (!k) return; const l = lines.get(k); if (l) l.push(h); else lines.set(k, [h]); };
 
+  // Two people with hidden numbers are two callers, so each message stands alone.
+  const keyOf = (e: PhoneEvent) => matchKey(e.phone) ?? (e.phone === '' ? `hidden:${e.call}` : null);
   const calls = new Map<string, PhoneEvent[]>();
   for (const e of events) {
-    if (e.kind === 'taken' || e.kind === 'texted') put(matchKey(e.phone), { at: e.at, order: 1, do: e.kind, by: e.by });
-    else if (e.kind === 'done') put(matchKey(e.phone), { at: e.at, order: 2, do: 'solve', by: e.by, how: 'done' });
+    if (e.kind === 'taken' || e.kind === 'texted') put(keyOf(e), { at: e.at, order: 1, do: e.kind, by: e.by });
+    else if (e.kind === 'done') put(keyOf(e), { at: e.at, order: 2, do: 'solve', by: e.by, how: 'done' });
     else { const l = calls.get(e.call); if (l) l.push(e); else calls.set(e.call, [e]); }
   }
   for (const list of calls.values()) {
     list.sort((a, b) => a.at.localeCompare(b.at));
-    const e = { ...list[0], name: list.find((x) => x.name)?.name }, end = endingOf(list, saysAnswered, now), k = matchKey(e.phone);
-    if (end === 'missed' || end === 'maybe') put(k, { at: e.at, order: 0, do: 'miss', e, sure: end === 'missed' });
-    if (end === 'answered') put(k, { at: list.find((x) => x.kind === 'answered')!.at, order: 2, do: 'solve', how: 'rang_again' });
+    const e = { ...list[0], name: list.find((x) => x.name)?.name }, end = endingOf(list, saysAnswered, now), k = keyOf(e), messages = list.filter((x) => x.kind === 'voicemail');
+    if (end === 'missed' || end === 'maybe') put(k, { at: e.at, order: 0, do: 'miss', e, sure: end === 'missed', messages });
+    if (end === 'answered') { const a = list.find((x) => x.kind === 'answered')!; put(k, { at: a.at, order: 2, do: 'solve', by: a.by, how: 'rang_again' }); }
   }
   if (!lines.size) return { waiting: [], back: [] };
   for (const l of logs) {
@@ -129,8 +137,8 @@ export function missedCallers(all: PhoneEvent[], logs: CallLog[], contacts: Cont
     for (const h of list.sort((a, b) => a.at.localeCompare(b.at) || a.order - b.order)) {
       if (h.do === 'miss') {
         const contact = people.get(k);
-        if (!open) open = { key: h.e!.call, phone: h.e!.phone, name: contact?.name || h.e!.name || 'Unknown caller', contact, calls: [], first: h.at, last: h.at, sure: false, tries: 0 };
-        open.calls.push(h.e!.call); open.last = h.at; open.sure ||= !!h.sure;
+        if (!open) open = { key: h.e!.call, phone: h.e!.phone, name: contact?.name || h.e!.name || (h.e!.phone ? 'Unknown caller' : 'Hidden number'), contact, calls: [], first: h.at, last: h.at, sure: false, tries: 0, messages: [] };
+        open.calls.push(h.e!.call); open.last = h.at; open.sure ||= !!h.sure; open.messages.push(...(h.messages ?? []));
       } else if (!open) continue;
       else if (h.do === 'try') open.tries++;
       else if (h.do === 'taken') open.taken = h.by ? { by: h.by, at: h.at } : undefined;
@@ -160,7 +168,7 @@ export async function savePhoneSetup(s: Pick<PhoneSetup, 'hours' | 'text'>): Pro
   if (!s.text.trim()) throw new Error('Write the text to send.');
   const now = new Date().toISOString();
   // An update keeps what team sync has written on the row.
-  if (!(await db.phoneSetup.update('ring-back', { hours: s.hours, text: s.text.trim().slice(0, 480), updatedAt: now }))) await db.phoneSetup.put({ id: 'ring-back', hours: s.hours, text: s.text.trim().slice(0, 480), updatedAt: now });
+  if (!(await db.phoneSetup.update('ring-back', { hours: s.hours, text: s.text.trim().slice(0, 480), updatedAt: now } as object))) await db.phoneSetup.put({ id: 'ring-back', hours: s.hours, text: s.text.trim().slice(0, 480), updatedAt: now });
 }
 
 /** Opens the phone's own text app, or WhatsApp, with the words ready. The person presses send. */

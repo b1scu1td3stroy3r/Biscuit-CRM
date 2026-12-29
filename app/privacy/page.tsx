@@ -96,10 +96,11 @@ export default function Privacy() {
 
       <h2>Optional webhook relay</h2>
       <p>
-        If your business sets up the optional relay, it runs on your own Cloudflare account, not Biscuit&apos;s. It handles incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, quicker messages between colleagues and posts from your own programs.
+        If your business sets up the optional relay, it runs on your own Cloudflare account, not Biscuit&apos;s. It handles incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, calls and texts to your own number, quicker messages between colleagues and posts from your own programs.
       </p>
       <ul>
         <li><strong>How long things stay:</strong> what it receives is encrypted while waiting, and deleted once your Biscuit collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends.</li>
+        <li><strong>Your own phone number:</strong> if Biscuit answers it, calls, texts and voicemails go through your business&apos;s own account with Twilio, under its terms. Voicemails stay there until someone deletes them, and Twilio keeps its own record of calls and texts. Colleagues&apos; numbers are kept encrypted on your relay. Tell your callers in your own privacy notice.</li>
         <li><strong>Bookings:</strong> if you use your calendar for them, the times you&apos;re busy are sent to it, but never what you&apos;re doing.</li>
         <li><strong>Counting visits:</strong> it counts how often your form and booking pages are opened each day, and which link or website people came from. It uses no cookies for that and keeps nothing about who they were.</li>
         <li><strong>Help articles:</strong> it counts how often each is opened and whether people say it helped. So that each address gets one answer a day, it keeps a scrambled version of the address for a day.</li>

@@ -6,11 +6,15 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { AlertTriangle, ArrowLeft, Check, Globe, Inbox, KeyRound, LifeBuoy, MessageCircle, CalendarClock, Star, Send, ShoppingCart, MessagesSquare, PhoneMissed, Mail as MailIcon } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Globe, Inbox, KeyRound, LifeBuoy, MessageCircle, CalendarClock, Star, Send, ShoppingCart, MessagesSquare, PhoneMissed, MessageSquare, Mail as MailIcon } from 'lucide-react';
 import { locale } from '../packages/storage/src/country';
 import { CallLog, Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { addTheirs, AnsweredAlready, giveItem, InboxItem, inboxItems, InboxKind, InboxWorld, Past, pastWith, recordSent, saidSoFar, sendReply } from '../packages/storage/src/customerInbox';
 import { missedCallers, notePerson, PhoneEvent } from '../packages/storage/src/missedCalls';
+import { sendText } from '../packages/storage/src/phoneLine';
+import { loadRelaySettings } from '../packages/storage/src/relayClient';
+import { newRecordId } from '../packages/storage/src/contract/ids';
+import { usePhonePlan, Voicemail } from './PhoneSystem';
 import { outsideTalks } from '../packages/storage/src/outsideChat';
 import { mailStatus, MailStatus, mailtoLink } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
@@ -114,7 +118,7 @@ function Item({ i, w, me, profile, people, contact, onOpenContact, onTickets, on
       <ol className="space-y-2">
         {asked && !e!.via && <Line who={e!.name} at={e!.receivedAt}>{e!.answers.filter((a) => a.key !== 'name').map((a) => `${a.label}: ${a.value}`).join('\n')}{e!.booking ? `\nMeeting: ${when(e!.booking.start)}${e!.booking.cancelledAt ? ' (they cancelled)' : ''}` : ''}</Line>}
         {asked && (e!.chat || []).map((l) => <Line key={`c${l.id}`} who={l.name} at={l.at} us={l.from === 'us'}>{l.text}</Line>)}
-        {asked && (e!.said || []).map((s, n) => <Line key={`s${n}`} who={s.from === 'us' ? `${s.by}, to ${s.to || 'them'}` : e!.name} at={s.at} us={s.from === 'us'}>{s.text}</Line>)}
+        {asked && (e!.said || []).map((s, n) => <Line key={`s${n}`} who={s.from === 'us' ? (s.to === 'Text' ? `${s.by}, by text` : `${s.by}, to ${s.to || 'them'}`) : e!.name} at={s.at} us={s.from === 'us'}>{s.text}{s.failed && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-300">This text didn’t arrive: {s.failed}.</span>}</Line>)}
         {t && <Line who={t.customerName} at={t.openedAt}>{t.description}</Line>}
         {t && t.history.slice(1).map((h, n) => { const us = /^Replied to the customer(: )?/.exec(h.text), them = /^The customer wrote: /.exec(h.text); return us || them ? <Line key={n} who={us ? h.by : t.customerName} at={h.at} us={!!us}>{h.text.slice((us || them)![0].length) || 'Replied'}</Line> : <li key={n} className="text-center text-[11px] text-slate-500">{h.text}, {h.by}, {when(h.at)}</li>; })}
         {r && <Line who={i.name} at={r.receivedAt}>{[`${r.score} out of 5`, ...r.answers.map((a) => `${a.label}: ${a.value}`)].join('\n')}</Line>}
@@ -123,7 +127,7 @@ function Item({ i, w, me, profile, people, contact, onOpenContact, onTickets, on
       {i.kind === 'talk' && <><ol className="space-y-2"><Line who={i.name} at={i.at}>{i.about}</Line></ol><p className="text-xs text-slate-400">From the channel you share with them.</p>{onTalk && <button onClick={() => onTalk(i.id)} className={`${btn} bg-emerald-500 text-slate-950`}>{i.answered ? 'Open the conversation' : 'Answer in Messages'}</button>}</>}
       {p && <PortalItem reply={p} contacts={contact ? [contact] : w.contacts} by={me} onOpen={(c) => onOpenContact?.(c)} />}
       {o && <PortalOrderCard request={o} by={me} me={profile} />}
-      {m && <div className="space-y-2 text-xs text-slate-300"><p>{i.about}. First at {when(m.first)}{m.last !== m.first ? `, last at ${when(m.last)}` : ''}.</p><p>Ring <a className="font-semibold underline" href={`tel:${m.phone}`}>{m.phone}</a>. When a call with them is logged they come off this list by themselves.</p><button disabled={busy} onClick={() => act(async () => { await notePerson(m, 'done', me); return 'Done.'; })} className={`${btn} bg-emerald-600 text-white`}><Check className="h-3 w-3" /> Dealt with</button></div>}
+      {m && <div className="space-y-2 text-xs text-slate-300"><p>{i.about}. First at {when(m.first)}{m.last !== m.first ? `, last at ${when(m.last)}` : ''}.</p>{m.messages.map((v) => <Voicemail key={v.id} message={v} />)}{m.phone ? <p>Ring <a className="font-semibold underline" href={`tel:${m.phone}`}>{m.phone}</a>. When a call with them is logged they come off this list by themselves.</p> : <p>They hid their number, so there’s nothing to ring back.</p>}<button disabled={busy} onClick={() => act(async () => { await notePerson(m, 'done', me); return 'Done.'; })} className={`${btn} bg-emerald-600 text-white`}><Check className="h-3 w-3" /> Dealt with</button></div>}
       {i.kind === 'survey' && <p className="text-xs text-slate-300">They’re not happy, so a call will do more than an email.{contact?.phone ? <> Ring <a className="underline" href={`tel:${contact.phone}`}>{contact.phone}</a>.</> : ''}</p>}
 
       {(asked || t || i.kind === 'email') && <Reply i={i} me={me} contact={contact} act={act} busy={busy} text={i.about} said={said} past={past} />}
@@ -142,7 +146,7 @@ function Item({ i, w, me, profile, people, contact, onOpenContact, onTickets, on
 }
 
 function Reply({ i, me, contact, act, busy, text: about, said, past }: { said: Said[]; past: Past[]; i: InboxItem; me: string; contact?: Contact; act: (f: () => Promise<string>) => Promise<void>; busy: boolean; text: string }) {
-  const first = (contact?.name && !i.unsure ? contact.name : i.kind === 'ticket' ? '' : i.name).trim().split(/\s+/)[0];
+  const first = (contact?.name && !i.unsure ? contact.name : i.kind === 'ticket' || i.name.startsWith('+') ? '' : i.name).trim().split(/\s+/)[0];
   const hello = `Hi${first ? ` ${first}` : ''},\n\n`;
   const [mail, setMail] = useState<MailStatus | null>(null);
   const [subject, setSubject] = useState(i.kind === 'ticket' ? 'About your question' : i.kind === 'meeting' ? 'About your meeting' : 'Your enquiry');
@@ -169,18 +173,32 @@ function Reply({ i, me, contact, act, busy, text: about, said, past }: { said: S
     await copyThen(words, () => window.open(PAGE_INBOX, '_blank', 'noopener,noreferrer')); setOpened(app);
     return 'It’s copied, and your Page’s inbox should have opened. Find their chat, paste it and send, then press “I’ve sent it” here.';
   });
+  const plan = usePhonePlan(), canSms = i.kind !== 'ticket' && !!i.phone && !!plan?.texts && !!loadRelaySettings(), textId = useRef({ text: '', id: '' });
+  const sms = () => act(async () => {
+    const words = text.trim(), gap = gapIn(words);
+    if (gap && warned !== text) { setWarned(text); throw new Error(`It still says ${gap}. Fill that in, or press again if it’s meant to be there.`); }
+    if ((await saidSoFar(i)) !== seen.current) { seen.current = await saidSoFar(i); throw new AnsweredAlready(); }
+    // The same words keep their ID, so trying again after a lost connection can't send it twice.
+    if (textId.current.text !== words) textId.current = { text: words, id: newRecordId() };
+    const ref = await sendText({ id: textId.current.id, to: i.phone!, text: words });
+    textId.current = { text: '', id: '' };
+    try { await recordSent(i, words, me, 'Text', ref); } catch { throw new Error('It’s been sent, but Biscuit couldn’t note it down. Don’t send it again.'); }
+    clear();
+    return `Texted ${i.phone}.`;
+  });
   const apps = i.kind !== 'email' && <>
-    {i.phone && i.via !== 'messenger' && <button type="button" disabled={busy || !written} onClick={() => inApp('whatsapp')} className={`${btn} ${i.via ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}`}><MessageCircle className="h-3 w-3" /> WhatsApp</button>}
-    {i.via !== 'whatsapp' && <button type="button" disabled={busy || !written} onClick={() => inApp('messenger')} title="Copies it, and opens your Facebook Page’s inbox" className={`${btn} ${i.via ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}`}><MessagesSquare className="h-3 w-3" /> Messenger</button>}
+    {canSms && <button type="button" disabled={busy || !written} onClick={sms} className={`${btn} ${i.via === 'sms' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}`}><MessageSquare className="h-3 w-3" /> Text</button>}
+    {i.phone && i.via !== 'messenger' && <button type="button" disabled={busy || !written} onClick={() => inApp('whatsapp')} className={`${btn} ${i.via === 'whatsapp' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}`}><MessageCircle className="h-3 w-3" /> WhatsApp</button>}
+    {i.via !== 'whatsapp' && i.via !== 'sms' && <button type="button" disabled={busy || !written} onClick={() => inApp('messenger')} title="Copies it, and opens your Facebook Page’s inbox" className={`${btn} ${i.via ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}`}><MessagesSquare className="h-3 w-3" /> Messenger</button>}
   </>;
   return (
     <div className="space-y-2">
-      {i.unsurePhone && <p className="flex gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> WhatsApp would go to {i.phone}, which isn’t the number on {contact?.company || contact?.name}’s record. Don’t send anything private until you’ve checked it’s them.</p>}
+      {i.unsurePhone && <p className="flex gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> A message would go to {i.phone}, which isn’t the number on {contact?.company || contact?.name}’s record. Don’t send anything private until you’ve checked it’s them.</p>}
       {i.unsure && <p className="flex gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> They typed {i.to}, which isn’t the address on {contact?.company || contact?.name}’s record. Anyone can type someone’s name or number, so don’t send anything private.</p>}
       <Asked said={said} reply={written ? text : ''} name={i.name} me={me} />
       <InboxAi said={said} past={past} contactId={i.unsure ? undefined : i.contactId} first={first} me={me} written={written} text={text} onText={setText} />
-        <form onSubmit={(e) => { e.preventDefault(); if (i.via && !i.to) inApp(i.via); else if (i.to) send(); }} aria-label="Reply" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
-          <p className="break-words text-[11px] text-slate-400">{i.to ? <>Reply to {i.to}{mail?.canSend && mail.from ? `, from ${mail.from}` : ''}</> : i.via ? `Reply on ${APP[i.via]}${i.via === 'whatsapp' && i.phone ? `, to ${i.phone}` : ''}` : 'There’s no email address for them. Message them, or ring.'}</p>
+        <form onSubmit={(e) => { e.preventDefault(); if (i.via === 'sms' && !i.to) { if (canSms) sms(); } else if (i.via && !i.to) inApp(i.via); else if (i.to) send(); }} aria-label="Reply" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+          <p className="break-words text-[11px] text-slate-400">{i.to ? <>Reply to {i.to}{mail?.canSend && mail.from ? `, from ${mail.from}` : ''}</> : i.via ? `Reply ${i.via === 'sms' ? 'by text' : `on ${APP[i.via]}`}${i.via !== 'messenger' && i.phone ? `, to ${i.phone}` : ''}` : 'There’s no email address for them. Message them, or ring.'}</p>
           {i.to && <input aria-label="Subject" className={input} maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} />}
           <textarea aria-label="Message" className={input} rows={6} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="flex flex-wrap items-center gap-1.5">

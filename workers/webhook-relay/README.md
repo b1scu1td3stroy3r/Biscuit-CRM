@@ -53,6 +53,8 @@ screen, about 6,000 requests for each computer over an 8-hour day.
 - **`/api/v1/…`**: lets your other apps look things up in Biscuit and add to it ([docs/api.md](../../docs/api.md)), each with a key of its
   own. The relay keeps a fingerprint of each key, never the key. Biscuit adds and removes them at `/apikeys/<id>`, and collects and answers
   requests at `/apirequests`, with `PULL_TOKEN`. Requests are encrypted, and wait up to a day for Biscuit; answers go after an hour.
+- **`/phone/…`**: the phone system ([docs/phone-system.md](../../docs/phone-system.md)). Twilio asks what to do with each call and text, and each request has to be
+  signed with your account's auth token. Biscuit saves the plan with `PUT /phone/plan`, sends texts, starts calls and fetches voicemails, with `PULL_TOKEN`.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
@@ -66,6 +68,7 @@ screen, about 6,000 requests for each computer over an 8-hour day.
 | `STORAGE_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). Biscuit needs the same key to read events. |
 | `INBOUND_TOKEN` | Optional. 32+ random characters (`openssl rand -hex 24`), for senders that can't sign. |
 | `STRIPE_WEBHOOK_SECRET` | Optional. From Stripe, for a webhook sent to `/stripe`, to sell places at [events](../../docs/events.md#taking-payment). |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Optional. From your Twilio account, for the [phone system](../../docs/phone-system.md). |
 | `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | Optional. A Cloudflare TURN key, for calls between networks that block direct ones. |
 
 Keep `PULL_TOKEN` and `STORAGE_KEY` out of chat and email; enter them once in
@@ -98,7 +101,7 @@ repository. In `workers/webhook-relay`:
 events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
 secrets stay. You can then delete the old KV namespace.
 
-**Deployed one before 29 December 2026?** Deploy it again to take bookings and payment for [events](../../docs/events.md), and for the [API](../../docs/api.md).
+**Deployed one before 29 December 2026?** Deploy it again to take bookings and payment for [events](../../docs/events.md), and for the [API](../../docs/api.md) and the [phone system](../../docs/phone-system.md).
 
 **Turn Cloudflare's logs off if you deployed one before this was added.** Your `wrangler.toml` is your
 own copy, so it won't change by itself. Add this to the end and deploy again:

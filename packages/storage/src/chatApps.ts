@@ -17,8 +17,8 @@ import { findContactByNumber, toE164 } from './telephony';
 import type { Enquiry } from './webFormStore';
 import { long } from './webForms';
 
-export type ChatApp = 'whatsapp' | 'messenger';
-export const APP: Record<ChatApp, string> = { whatsapp: 'WhatsApp', messenger: 'Messenger' };
+export type ChatApp = 'whatsapp' | 'messenger' | 'sms';
+export const APP: Record<ChatApp, string> = { whatsapp: 'WhatsApp', messenger: 'Messenger', sms: 'Text' };
 /** Where a Page's messages are answered. A link to the customer would write from the person's own account instead. */
 export const PAGE_INBOX = 'https://business.facebook.com/latest/inbox';
 /** The words travel in the link, and very long ones get cut off. */
@@ -103,7 +103,7 @@ export async function addChat(id: string, said: Said[]): Promise<{ added: number
   });
 }
 
-export interface NewChat { via: ChatApp; contactId?: number; name: string; phone?: string; said: Said[]; by: string; /** Put someone new on the customer list. */ addLead?: boolean }
+export interface NewChat { via: ChatApp; contactId?: number; name: string; phone?: string; said: Said[]; by: string; /** Put someone new on the customer list. */ addLead?: boolean; /** Fixed for one that arrives by itself, so two computers collecting it have the same one. */ id?: string }
 /** Puts a chat in the Inbox, on the one that's open with them if there is one. */
 export async function keepChat(c: NewChat): Promise<{ id: string; added: number; contactId?: number }> {
   if (!c.said.length) throw new Error('Paste or type what was said.');
@@ -121,7 +121,8 @@ export async function keepChat(c: NewChat): Promise<{ id: string; added: number;
     }
     const open = (await db.enquiries.toArray()).find((e) => e.via === c.via && e.status === 'new' && (who ? e.contactId === who.id : e.contactId === undefined && (phone ? typedPhone(e) === phone : !typedPhone(e) && same(e.name) === same(name))));
     if (open) return { id: open.id, added: (await addChat(open.id, c.said)).added, contactId: who?.id, lead };
-    const said = [...c.said].sort((a, b) => a.at.localeCompare(b.at)), id = newRecordId();
+    const said = [...c.said].sort((a, b) => a.at.localeCompare(b.at)), id = c.id ?? newRecordId();
+    if (await db.enquiries.get(id)) return { id, added: 0, contactId: who?.id, lead };
     const e: Enquiry = {
       id, formId: c.via, formName: APP[c.via], via: c.via, name: who ? who.name || who.company || name : name, answers: phone ? [{ key: 'phone', label: 'Phone', value: phone }] : [], marketing: '', contactId: who?.id, added: lead, status: 'new', said,
       // Just before the first thing said, so a chat we started doesn't look as if it's waiting.

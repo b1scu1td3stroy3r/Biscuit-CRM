@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Let Biscuit answer your business's number** (29 December 2026)
+- Calls → Phone system: a welcome, a menu, your team's own phones in turn, opening hours, and voicemail when nobody's free. ([guide](docs/phone-system.md))
+- Voicemails are on the ring-back list and in the customer inbox. Play or delete them there.
+- Texts to your number arrive in the customer inbox, and you can text back. If one doesn't arrive, Biscuit says why.
+- It can text a mobile that didn't get through, and you can ring customers from your business's number.
+- It uses your own Twilio account, which charges you. Deploy your relay again first.
+
 **Photos on boards, and apps you can pass on** (29 December 2026)
 - Add a **Photos** column to a board, and up to 6 photos to each item. They're made smaller first, which also takes off the location a phone adds. ([guide](docs/boards-and-workload.md#photos))
 - Forms can ask for photos, and whoever agrees the form sees them.

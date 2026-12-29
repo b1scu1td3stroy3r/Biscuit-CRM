@@ -1,7 +1,7 @@
 // Biscuit webhook relay: Cloudflare Worker entry point.
 // All the logic, and its tests, live in packages/storage/src: edgeWorkerRelay.ts,
 // formRelay.ts, chatRelay.ts, bookingRelay.ts,
-// surveyRelay.ts, helpRelay.ts, happeningRelay.ts, teamRelay.ts, apiRelay.ts and relayStore.ts.
+// surveyRelay.ts, helpRelay.ts, happeningRelay.ts, teamRelay.ts, apiRelay.ts, phoneRelay.ts and relayStore.ts.
 import { handleApiRequest } from '../../../packages/storage/src/apiRelay';
 import { handleBookingRequest } from '../../../packages/storage/src/bookingRelay';
 import { ChatDesk, type ChatSocket } from '../../../packages/storage/src/chatRelay';
@@ -12,10 +12,11 @@ import { handleHelpRequest } from '../../../packages/storage/src/helpRelay';
 import { handleOutRequest } from '../../../packages/storage/src/outRelay';
 import { handleSubscriptionRequest } from '../../../packages/storage/src/subscriptionRelay';
 import { handleSurveyRequest } from '../../../packages/storage/src/surveyRelay';
+import { handlePhoneRequest } from '../../../packages/storage/src/phoneRelay';
 import { isTeam, TeamDesk, type TeamEnv } from '../../../packages/storage/src/teamRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
 
-type Secrets = Omit<TeamEnv, 'RELAY_KV'> & { STRIPE_WEBHOOK_SECRET?: string };
+type Secrets = Omit<TeamEnv, 'RELAY_KV'> & { STRIPE_WEBHOOK_SECRET?: string; TWILIO_ACCOUNT_SID?: string; TWILIO_AUTH_TOKEN?: string };
 interface Env extends Secrets {
   RELAY: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
 }
@@ -35,9 +36,9 @@ export class Relay {
   private relay: Secrets & { RELAY_KV: RelayStore };
   private chat: ChatDesk;
   private team: TeamDesk;
-  constructor(private state: State, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, STRIPE_WEBHOOK_SECRET }: Env) {
+  constructor(private state: State, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, STRIPE_WEBHOOK_SECRET, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN }: Env) {
     this.store = new RelayStore(state.storage);
-    this.relay = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, STRIPE_WEBHOOK_SECRET, RELAY_KV: this.store };
+    this.relay = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, STRIPE_WEBHOOK_SECRET, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, RELAY_KV: this.store };
     this.team = new TeamDesk(this.relay, { all: (tag) => state.getWebSockets(tag) });
     // Answered without waking this object, so a quiet connection costs nothing.
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -60,7 +61,7 @@ export class Relay {
       if (!isTeam(chat.who)) await this.chat.joined(ours);
       return new Response(null, { status: 101, webSocket: theirs, headers: { 'Sec-WebSocket-Protocol': 'biscuit' } } as ResponseInit);
     }
-    return (await handleApiRequest(request, this.relay)) || (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleSubscriptionRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || (await handleHappeningRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
+    return (await handlePhoneRequest(request, this.relay)) || (await handleApiRequest(request, this.relay)) || (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleSubscriptionRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || (await handleHappeningRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
   }
   async webSocketMessage(ws: ChatSocket, data: unknown): Promise<void> {
     return isTeam(ws.deserializeAttachment() as never) ? this.team.said(ws, data) : this.chat.said(ws, data);
