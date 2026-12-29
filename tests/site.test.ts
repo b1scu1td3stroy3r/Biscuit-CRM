@@ -16,7 +16,7 @@ import { guideData, GUIDES } from '../lib/guides';
 import { RETURNING_SCRIPT, SITE_DESCRIPTION, SITE_TITLE, STRUCTURED_DATA, WEBSITE_DATA } from '../lib/site';
 import { GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { localIdentity, saveIdentity } from '../packages/storage/src/identity';
-import { agreeToTerms, LIABILITY_CAP, TERMS_VERSION, termsFor } from '../lib/terms';
+import { agreeToTerms, agreedBy, LIABILITY_CAP, TERMS_TICK, TERMS_VERSION, termsFor, termsReceipt } from '../lib/terms';
 import robots from '../app/robots';
 import sitemap from '../app/sitemap';
 
@@ -127,6 +127,22 @@ describe('about, privacy and terms', () => {
     expect(termsFor(bo)).toBe('changed');
     localStorage.setItem('biscuit_terms_agreed', '{broken');
     expect(termsFor(bo)).toBe('never');
+  });
+  it('give a receipt that says who agreed, when, and to what', () => {
+    const bo = { provider: 'google' as const, id: '1', label: 'bo@example.com' };
+    expect(agreedBy(bo)).toBeUndefined();
+    const a = agreeToTerms(bo, new Date('2026-12-29T12:00:00Z'));
+    expect(agreedBy(bo)).toEqual(a);
+    const r = termsReceipt(a, 'Bo’s Bakery');
+    for (const part of ['bo@example.com', 'Bo’s Bakery', 'Tue, 29 Dec 2026 12:00:00 GMT', TERMS_VERSION, TERMS_TICK]) expect(r).toContain(part);
+    expect(termsReceipt({ ...a, version: '2026-01-01' }, '')).not.toContain(TERMS_TICK);
+  });
+  it('use the full name on every public page, and say tax pages aren’t advice', () => {
+    const alone = /(?<![\w/@.-])Biscuit(?! CRM|[\w-]|\.[a-z])/;
+    for (const p of [Privacy, Terms, About, Accessibility, Faq, FrontPage]) expect(page(p).replace(/<[^>]+>/g, ' ').match(alone)?.[0]).toBeUndefined();
+    for (const g of Object.values(GUIDES)) expect(readFileSync(`app${g.path}/page.tsx`, 'utf8')).not.toMatch(alone);
+    for (const p of [Faq, FrontPage]) expect(page(p)).toMatch(/not tax, accounting or legal advice|isn’t tax, accounting or legal advice/);
+    expect(readFileSync('components/GuidePage.tsx', 'utf8')).toContain('{NOT_ADVICE}');
   });
   it('the limit is a term of its own, and the same wherever it is shown', () => {
     const terms = page(Terms);

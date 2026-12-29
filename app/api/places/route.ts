@@ -20,7 +20,7 @@ const fine = (data: unknown) => NextResponse.json(data, { headers: { 'Cache-Cont
 
 /** Where a place is, or the businesses near one. Asks fixed services only, with nothing typed used as an address. */
 export async function GET(request: Request) {
-  const refused = companySearchProblem(request, 'places', 20);
+  const refused = companySearchProblem(request, null, 'places', 20);
   if (refused) return no(refused.error, refused.status);
   const p = new URL(request.url).searchParams, where = p.get('where');
   if (where !== null) {

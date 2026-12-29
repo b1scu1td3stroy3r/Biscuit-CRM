@@ -9,6 +9,16 @@
 - You can record time on a private item. Only the group sees it, and it can't be billed or put against a customer.
 - Everyone in the group needs this version to see forms, requests and time.
 
+**Subscriptions sold to people: clearer, and fairer when an email is late** (29 December 2026)
+- If the email with what they agreed to goes late, or the one after a year renews, they have 14 days from the day it goes. The email, their page and the refund all go by that. Before, a late one could give a date that had passed.
+- They're emailed when you end their subscription, not only when they do.
+- Your postal address is in the box at the top of their page. You can add the name customers know you by, and a separate address for legal documents.
+- Asking for an early start says plainly that they can still change their mind.
+- **Deploy your relay again** for their pages to know about late emails. ([guide](docs/subscriptions-for-people.md))
+
+**Team sync: retire the oldest change files** (29 December 2026)
+- The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
+
 **Private apps** (29 December 2026, experimental)
 - Make a new app that only a group can read. Everything in it is encrypted before it leaves your computer, so nobody else in your team receives it, directors included. ([guide](docs/private-apps.md))
 - The groups are the ones in **Management → Who can see what**. Taking someone out removes the app from their computer.
@@ -23,6 +33,14 @@
 - Texts to your number arrive in the customer inbox, and you can text back. If one doesn't arrive, Biscuit says why.
 - It can text a mobile that didn't get through, and you can ring customers from your business's number.
 - It uses your own Twilio account, which charges you. Deploy your relay again first.
+
+**Clearer terms, and more kept out of the logs** (29 December 2026)
+- The [terms of use](https://biscuitcrm.app/terms) have changed, so Biscuit CRM asks everyone to agree again. **You confirm that you have authority to agree for your business, or permission from a director, partner or owner.** Your records are as you left them.
+- Save a receipt when you agree, or later from Help and support. You can also email an address for notices about a data breach or a change to who handles your data.
+- **For now, Biscuit CRM isn't offered in the European Economic Area, which includes Ireland, or in the United States.** A company already set to Ireland or the US carries on as it was.
+- VAT numbers and Companies House searches no longer go in web addresses, which the host keeps in its logs. If VAT or Companies House lookups stop working, reload the page.
+- The pages about VAT, Income Tax and CIS say they aren't tax, accounting or legal advice.
+- The public pages, the terms and the privacy notice say Biscuit CRM in full.
 
 **Sign out everywhere** (28 December 2026)
 - For a lost or stolen computer: **More → Sign out everywhere** ends your Google or Microsoft sign-in with Biscuit on every computer, including this one. One that's in use can carry on for up to an hour.

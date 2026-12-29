@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET } from '../app/api/companies-house/route';
+import { POST } from '../app/api/companies-house/route';
 import { widerPlace, cleanFinds, everydayCodes, finderParams, finderQuery, findByTrade, knownCompanies, readFinder, searchTrades } from '../packages/storage/src/companyFinder';
 import { addProspects } from '../packages/storage/src/companyFinderStore';
 import { SIC } from '../packages/storage/src/sicCodes';
@@ -10,7 +10,7 @@ import { startingTargets } from '../packages/storage/src/ticketTargets';
 
 const item = (n: number, p: object = {}) => ({ company_name: `FIRM ${n} LTD`, company_number: String(n), company_status: 'active', date_of_creation: '2015-03-04', registered_office_address: { address_line_1: '1 High St', locality: 'Warrington', postal_code: 'wa1 1aa', country: 'England' }, sic_codes: ['43220'], ...p });
 const find = (n: number, name = `FIRM ${n} LTD`) => ({ ...cleanFinds({ items: [item(n)] }).found[0], name });
-const req = (q: string) => new Request(`https://b.example/api/companies-house?${q}`, { headers: { 'sec-fetch-site': 'same-origin' } });
+const req = (q: string) => new Request(`https://b.example/api/companies-house`, { method: 'POST', body: q, headers: { 'sec-fetch-site': 'same-origin' } });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe('choosing a trade', () => {
@@ -43,11 +43,11 @@ describe('asking the register', () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (u: string) => { urls.push(u); return urls.length === 1 ? Response.json({ hits: 1, items: [item(7)] }) : new Response('{}', { status: urls.length === 2 ? 404 : 429 }); });
     const q = 'find=1&sic=43220&place=Warrington&start=0';
-    expect((await (await GET(req(q))).json()).found[0].number).toBe('00000007');
+    expect((await (await POST(req(q))).json()).found[0].number).toBe('00000007');
     expect(urls[0]).toBe('https://api.company-information.service.gov.uk/advanced-search/companies?sic_codes=43220&company_status=active&location=Warrington&size=100&start_index=0');
-    expect(await (await GET(req(q))).json()).toEqual({ found: [], total: 0 });
-    expect((await GET(req(q))).status).toBe(429);
-    expect((await GET(req('find=1&sic=drop'))).status).toBe(400);
+    expect(await (await POST(req(q))).json()).toEqual({ found: [], total: 0 });
+    expect((await POST(req(q))).status).toBe(429);
+    expect((await POST(req('find=1&sic=drop'))).status).toBe(400);
     expect(urls).toHaveLength(3);
   });
   it('says what went wrong', async () => {

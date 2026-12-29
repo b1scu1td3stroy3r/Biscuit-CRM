@@ -5,7 +5,7 @@ import { changeHold, saveCompany, savedCompany } from '../packages/storage/src/c
 import { cleanProfile, CompanyFacts, companyNumber, findCompanies, inTrouble, lookUpCompany, notices, sayStatus, trades } from '../packages/storage/src/companyFacts';
 import { describeValue } from '../components/TeamSyncPanel';
 import { mergeCustomer } from '../packages/storage/src/sync/customerMerge';
-import { GET } from '../app/api/companies-house/route';
+import { POST } from '../app/api/companies-house/route';
 
 const raw = { company_name: 'HARBOUR CAFE LIMITED', company_number: '01234567', company_status: 'active', type: 'ltd', date_of_creation: '2015-03-02', sic_codes: ['56102', '56103', '47110'], registered_office_address: { premises: '12', address_line_1: 'Quay Street', locality: 'Testford', postal_code: 'TE1 1ST' }, accounts: { next_accounts: { due_on: '2027-09-30', overdue: false }, last_accounts: { type: 'micro-entity' } }, confirmation_statement: { next_due: '2027-03-16', overdue: false }, links: { self: '/x', officers: '/y' } };
 const facts = (over: object = {}): CompanyFacts => ({ ...cleanProfile(raw)!, ...over });
@@ -85,7 +85,7 @@ describe('saving it on the customer', () => {
 
 describe('asking', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-  const go = async (query: string, res: () => Response) => { const urls: string[] = []; vi.stubEnv('COMPANIES_HOUSE_API_KEY', 'k'); vi.stubGlobal('fetch', async (u: any) => { urls.push(String(u)); return res(); }); const r = await GET(new Request(`https://b.example/api/companies-house?${query}`, { headers: { 'sec-fetch-site': 'same-origin' } })); return { urls, status: r.status, body: await r.json() }; };
+  const go = async (query: string, res: () => Response) => { const urls: string[] = []; vi.stubEnv('COMPANIES_HOUSE_API_KEY', 'k'); vi.stubGlobal('fetch', async (u: any) => { urls.push(String(u)); return res(); }); const r = await POST(new Request(`https://b.example/api/companies-house`, { method: 'POST', body: query, headers: { 'sec-fetch-site': 'same-origin' } })); return { urls, status: r.status, body: await r.json() }; };
   it('the server asks for one company by number, and passes on only what’s shown', async () => {
     const r = await go('number=1234567', () => Response.json({ ...raw, secret: 'x' }));
     expect(r.urls).toEqual(['https://api.company-information.service.gov.uk/company/01234567']); expect(r.body).toEqual({ company: cleanProfile(raw) });

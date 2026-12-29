@@ -4,13 +4,18 @@
 // security problem privately, or read the guides. Reports open on GitHub with
 // only safe details filled in (lib/supportLinks.ts).
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, Bug, LifeBuoy, Lightbulb, ShieldAlert } from 'lucide-react';
 import { DONATE_URL, GUIDES_URL, SECURITY_REPORT_URL, SUPPORT_EMAIL, issueUrl } from '../lib/supportLinks';
+import { type Agreed, agreedBy } from '../lib/terms';
+import { accountOf, loadIdentity } from '../packages/storage/src/identity';
+import { saveReceipt } from './AgreeTerms';
 import pkg from '../package.json';
 
 export default function SupportCard({ screen }: { screen: string }) {
   const details = () => ({ screen, version: pkg.version, userAgent: typeof navigator === 'undefined' ? '' : navigator.userAgent });
+  const [agreed, setAgreed] = useState<Agreed>();
+  useEffect(() => { const me = loadIdentity(); setAgreed(me ? agreedBy(accountOf(me)) : undefined); }, []);
   const link = 'flex items-start gap-2.5 p-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-slate-600 hover:bg-slate-900 transition text-left';
   return (
     <section aria-label="Help and support" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
@@ -43,6 +48,7 @@ export default function SupportCard({ screen }: { screen: string }) {
         <a href="/accessibility" target="_blank" rel="noopener noreferrer">Accessibility</a>
         <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy notice</a>
         <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of use</a>
+        {agreed && <button type="button" className="underline hover:text-slate-200" onClick={() => saveReceipt(agreed, (localStorage.getItem('biscuit_crm_company_name') || '').trim())}>Save my terms receipt</button>}
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
       </p>
     </section>

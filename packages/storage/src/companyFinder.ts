@@ -5,7 +5,7 @@
 // from anywhere else. The register has no phone numbers, emails or websites.
 // Rules only; companyFinderStore.ts adds the ones you choose.
 
-import { companyNumber } from './companyFacts';
+import { askWith, companyNumber } from './companyFacts';
 import type { Contact } from './db';
 
 export const PAGE = 100, MOST_FOUND = 1000, MOST_TRADES = 10;
@@ -52,7 +52,7 @@ export async function findByTrade(f: Finder, fetchImpl: typeof fetch = fetch): P
   const wrong = finderProblem(f);
   if (wrong) throw new Error(wrong);
   let res: Response;
-  try { res = await fetchImpl(`/api/companies-house?${finderParams(f)}`); } catch { throw new Error('Companies House couldn’t be reached. Check you’re online, then try again.'); }
+  try { res = await fetchImpl('/api/companies-house', askWith(finderParams(f))); } catch { throw new Error('Companies House couldn’t be reached. Check you’re online, then try again.'); }
   const data = await res.json().catch(() => null);
   if (!res.ok || !Array.isArray(data?.found)) throw new Error(data?.error || 'Companies House couldn’t be reached. Try again shortly.');
   return data;
