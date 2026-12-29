@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { addCustomer, tab, watch } from './help';
+import { addCustomer, agree, tab, watch } from './help';
 
 /** Signed in with a Microsoft account, as far as this browser knows. The server's answers are stand-ins. */
 async function signedIn(page: Page, server: { ended: boolean; result: object }) {
@@ -8,6 +8,7 @@ async function signedIn(page: Page, server: { ended: boolean; result: object }) 
   await page.route('**/api/auth/everywhere', (r) => { server.ended = !JSON.stringify(server.result).includes('failed'); return r.fulfill({ json: server.result }); });
   await page.addInitScript(() => { if (!localStorage.getItem('e2e')) { localStorage.setItem('e2e', '1'); localStorage.setItem('biscuit_ms_connected', '1'); localStorage.setItem('biscuit_identity', JSON.stringify({ provider: 'microsoft', email: 'ann@example.com', accountId: 'a1', name: 'Ann Test', personal: false, role: 'MD', roleSource: 'job_title' })); } });
   await page.goto('/');
+  await agree(page);
   await expect(page.getByRole('navigation', { name: 'Main' }).or(page.getByRole('navigation', { name: 'Screens' }))).toBeVisible();
   if (await page.getByRole('button', { name: 'Simple view' }).count()) await page.getByRole('button', { name: 'Simple view' }).click();
 }

@@ -18,14 +18,19 @@ export async function sample(page: Page) {
   await expect(page.getByText('Harbour Café').first()).toBeVisible();
 }
 
+/** The terms, which everyone's asked to agree to once. */
+export async function agree(page: Page) {
+  await page.getByRole('checkbox', { name: /I agree to the terms/ }).check();
+  await page.getByRole('button', { name: 'Agree and open Biscuit' }).click();
+}
+
 /** A sole trader with no Google or Microsoft account. */
 export async function ownBusiness(page: Page, name = 'Robin Test') {
   await page.goto('/');
   await page.getByRole('button', { name: 'Use without a Google or Microsoft account' }).click();
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('checkbox', { name: /agree/i }).check();
-  await page.getByRole('button', { name: 'Agree and open Biscuit' }).click();
+  await agree(page);
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }
 

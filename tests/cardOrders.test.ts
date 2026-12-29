@@ -86,7 +86,7 @@ describe('card orders from before this was fixed', () => {
     const bill = await oldBill(basis);
     expect((await booksWaiting())!.waiting).toEqual([]);
     expect([...billedAgain(await bills())].map(([id, c]) => [id, c.id])).toEqual([[bill.id, 'TX-1']]);
-    await settleSupplierBill(bill.id, '2026-11-20', basis, { reference: `${bill.reference} (BACS-1)` });
+    await settleSupplierBill(bill.id, '2026-12-20', basis, { reference: `${bill.reference} (BACS-1)` });
     const b = await books(); expect([b['5000'], b['2201'], b['1200'], b['2100'] ?? 0]).toEqual([100, 20, -120, 0]);
     expect((await booksWaiting())!.waiting).toEqual([]);
   });

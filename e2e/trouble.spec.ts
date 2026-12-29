@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addCustomer, rows, sample, tab } from './help';
+import { addCustomer, agree, rows, sample, tab } from './help';
 
 test('a change the browser can’t keep is said plainly, and what was typed is still there', async ({ page }) => {
   await page.addInitScript(() => {
@@ -80,6 +80,7 @@ test('signing in on a page from before an update still opens Biscuit', async ({ 
   gone = true;
   page.once('framenavigated', () => { gone = false; }); // the new page asks for the new files
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await agree(page);
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   expect(asked).toBeGreaterThan(0);
 });
@@ -94,6 +95,7 @@ test('if Biscuit really can’t be fetched, it says so instead of reloading for 
   const already = new Set(await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name)));
   await page.route('**/_next/static/chunks/**', (r) => (already.has(r.request().url()) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await agree(page);
   await expect(page.getByText('Something went wrong on this screen')).toBeVisible();
   await page.waitForTimeout(1500);
   expect(loads).toBe(2);
