@@ -24,6 +24,8 @@ import { useOpenRecord } from './openRecord';
 import { allWrong, Checks, NeedsMore, saySum, Sum, typed } from '../packages/storage/src/boardSums';
 import BoardRules from './BoardRules';
 import { CheckRow, SumsEditor } from './BoardSums';
+import { AppFromFile, AppText, OpenAppFile } from './AppFromFile';
+import { Photos } from './BoardPhotos';
 import { AppEditor, AppPage, AppPic, appScopes, IconPicker, WhoFor } from './OwnApps';
 import { BoardForms, ItemStanding } from './TeamForms';
 import Portfolio from './Portfolio';
@@ -57,8 +59,10 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   /** An item to go to once the app that's open has been left. */
   const next = useRef<{ board: string; item: string } | null>(null);
   const [editing, setEditing] = useState<{ app?: WorkApp; start?: { name: string; boards: string[]; scope: string } } | null>(null);
-  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); if (next.current) { setGoto(next.current.item); setOpen(next.current.board); next.current = null; } }, [appId]);
+  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); if (next.current) { setGoto(next.current.item); setOpen(next.current.board); next.current = null; } }, [appId]);
   const [app, setApp] = useState<BoardApp | null>(null);
+  /** An app somebody saved, being looked at before it's made. */
+  const [file, setFile] = useState<AppText | null>(null);
   const [portfolio, setPortfolio] = useState(false);
   /** An app that's just been made. */
   const [made, setMade] = useState<{ id: string; count: number; dashboardId?: string } | null>(null);
@@ -80,7 +84,7 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   useOpenRecord('boardItem', (id) => {
     const [board, item] = id.split(':');
     if (appId) { next.current = { board, item }; return onApp(null); }
-    setEditing(null); setDesign(null); setApp(null); setPortfolio(false); setGoto(item); setOpen(board);
+    setEditing(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setGoto(item); setOpen(board);
   });
   const act: Act = async (f) => { setError(''); try { await f(); if (me) runBoardRules(me).catch(() => {}); return true; } catch (e) { if (e instanceof NeedsMore) return new Promise<boolean>((done) => setAsk({ need: e, done })); setError(why(e)); return false; } };
 
@@ -95,6 +99,7 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
     return <Designer me={me} people={d.people} boards={d.boards} start={design} onClose={(id) => { setDesign(null); if (id) setOpen(id); }} />;
   }
   if (app) return <AppSetup me={me} people={d.people} app={app} dashboards={dashboards} onClose={(r) => { setApp(null); if (r) { setDesign(null); setMade(r); onApp(r.id); } }} />;
+  if (file) return <AppFromFile me={me} people={d.people} scopes={scopesFor(me, d.people)} from={file} onClose={(id) => { setFile(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
   if (editing) return <AppEditor me={me} {...editing} apps={d.apps} taken={d.taken} boards={d.boards} people={d.people} scopes={scopesFor(me, d.people)} onClose={(id) => { setEditing(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
   const tab = !!here && !!inside?.boards.includes(here.board.id);
   const view = here && <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} back={tab ? null : inside ? inside.name : portfolio ? 'All projects' : 'Apps and boards'} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
@@ -130,6 +135,7 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
         <div className={card}>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{design === 'pick' ? 'What’s the board for?' : 'What do you need to keep track of?'}</h3>{d.boards.length > 0 && <button onClick={() => setDesign(null)} className={quiet}>Cancel</button>}</div>
           {design !== 'pick' && <AppPicker onPick={setApp} onEmpty={() => setEditing({})} />}
+          {design !== 'pick' && <div className="mt-3"><OpenAppFile onOpen={setFile} /></div>}
           {!design && <h4 className="mb-2 mt-5 text-sm font-bold">Or just one board</h4>}
           {design !== 'app' &&
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -350,6 +356,10 @@ function Cell({ f, i, d, set, act, compact, onOpen }: { f: Field; i: WorkItem; d
       <option value="" className="bg-slate-900">{compact ? '' : 'None'}</option>{ref && !has && <option value={ref.id} className="bg-slate-900">{ref.name}</option>}{other.items.map((x) => <option key={x.id} value={x.id} className="bg-slate-900">{x.name}</option>)}
     </select>;
   }
+  if (f.type === 'photo') {
+    const text = showValue(f, v);
+    return compact ? <button aria-label={`${name}: ${text || 'Add photos'}`} onClick={onOpen} className="block whitespace-nowrap px-2 py-1.5 text-left text-sm text-slate-300 hover:text-white">{text || <span className="text-slate-500">Add photos</span>}</button> : <Photos value={v} name={f.name} save={save} />;
+  }
   if (isLinkType(f.type)) { const kind = f.type, ref = v as Ref | undefined, cur = findRow(d.rows[kind], ref); return <PickRow key={`${ref?.id}:${cur?.label}`} kind={kind} rows={d.rows[kind]} now={cur?.label ?? ref?.name ?? ''} name={name} box={`${box} ${compact ? 'min-w-44' : ''}`} onPick={(row) => (row ? act(async () => { await save(await refToRow(kind, row)); }) : save(undefined))} />; }
   if (f.type === 'notes' && compact) return <button aria-label={`${name}: ${v ? String(v) : 'Add notes'}`} onClick={onOpen} className="block max-w-56 truncate px-2 py-1.5 text-left text-sm text-slate-300 hover:text-white">{v ? String(v) : <span className="text-slate-600">Add notes</span>}</button>;
   return <Typed key={`${f.id}:${String(v ?? '')}`} f={f} v={v as string | number | undefined} box={box} name={name} compact={compact} save={save} />;
@@ -406,7 +416,7 @@ function ItemPanel({ wrong, onGo, comments, board, item, d, error, set, act, me,
     const back = document.activeElement as HTMLElement | null;
     document.getElementById('board-item-close')?.focus();
     // Not while something's being asked in front of it.
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.getElementById('board-asking')) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.getElementById('board-asking') && !document.getElementById('board-photo')) onClose(); };
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('keydown', key); back?.focus?.(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

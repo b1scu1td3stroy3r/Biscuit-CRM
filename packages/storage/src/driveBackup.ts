@@ -16,6 +16,7 @@
 //   - If the person has turned encryption on (backupLock.ts), a readable backup is
 //     never written: with no usable key, backing up fails instead.
 
+import { forBackup } from './boardPicStore';
 import { API_DONE, API_SETTING } from './apiDesk';
 import { WEBHOOK_KEYS } from './webhooks';
 import { isSample, loadedCompany, workspaceIsCurrent } from './workspace';
@@ -122,6 +123,7 @@ export async function buildSnapshot(): Promise<BackupSnapshot> {
     if (table.name === 'settings') {
       rows = rows.filter((r: any) => !SECRET_SETTING.test(String(r?.key ?? '')) && !DEVICE_SETTINGS.has(r?.key));
     }
+    if (table.name === 'boardPics') rows = forBackup(rows);
     tables[table.name] = rows;
   }
 

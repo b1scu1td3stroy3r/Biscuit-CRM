@@ -14,6 +14,8 @@ import { checkGroup, checkRoom } from './ownAppStore';
 import { rank } from './progression';
 import { BoardScope, canUseBoard } from './whiteboard';
 import { toStore } from './boardLinks';
+import { cleanPics, picsIn } from './boardPics';
+import { dropPics } from './boardPicStore';
 import { Checks, cleanChecks, cleanSums, NeedsMore, Sum, sumsProblem, workOut, wrongWith } from './boardSums';
 import { cleanBoard, cleanFields, cleanItem, cleanValue, Field, fieldsProblem, MAX_ITEMS, Ref, showValue, WorkBoard, WorkItem } from './workBoards';
 
@@ -58,7 +60,7 @@ export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string)
   const fields = cleanFields(d.fields.map((f) => ({ ...f, name: f.name.trim() })));
   const problem = fieldsProblem(d.name, d.fields.filter((f) => !f.calc));
   if (problem) throw new Error(problem);
-  return db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, async () => {
+  return db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, db.boardPics, async () => {
     if (!canOpen(d.scope, me, await db.employees.toArray())) throw new Error('You can’t make a board for that group.');
     const was = id ? await open(id, me) : undefined;
     if (was && !canDesign(was, me)) throw new Error('Only the person who made this board, or a manager, can change it.');
@@ -78,6 +80,13 @@ export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string)
     const upside = Object.entries(checks).find(([, c]) => c.min !== undefined && c.max !== undefined && c.min > c.max);
     if (upside) throw new Error(`${fields.find((f) => f.id === upside[0])!.name}: the lowest is more than the highest.`);
     await db.workBoards.put(toStore(b));
+    // They were told what's in a column goes with it, and a photo would otherwise stay in the shared folder for good.
+    for (const f of (was?.fields ?? []).filter((x) => x.type === 'photo' && !fields.some((y) => y.id === x.id))) for (const i of await db.workItems.where('boardId').equals(b.id).toArray()) {
+      const pics = cleanPics(i.values?.[f.id]);
+      if (!pics) continue;
+      const { [f.id]: _gone, ...values } = i.values;
+      await dropPics(pics); await db.workItems.put({ ...i, values, updatedAt: now() });
+    }
     if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await shareItems(b.id);
     return b;
   });
@@ -116,11 +125,12 @@ export async function makeApp(me: EmployeeProfile, app: BoardApp, scope: BoardSc
 }
 
 export async function deleteWorkBoard(me: EmployeeProfile, id: string): Promise<void> {
-  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.teamForms, db.approvals, db.workApps], async () => {
+  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.teamForms, db.approvals, db.workApps, db.boardPics], async () => {
     const b = await open(id, me);
     if (!canDesign(b, me)) throw new Error('Only the person who made this board, or a manager, can delete it.');
     await db.teamForms.where('boardId').equals(id).delete();
     await stopAsking(await db.workItems.where('boardId').equals(id).primaryKeys());
+    for (const i of await db.workItems.where('boardId').equals(id).toArray()) await dropPics(picsIn(i.values));
     await db.workItems.where('boardId').equals(id).delete();
     await db.workComments.where('boardId').equals(id).delete();
     await db.workBoards.delete(id);
@@ -155,7 +165,7 @@ async function insist(b: WorkBoard, item: WorkItem, again: (more: Record<string,
 
 /** Changes the name, or some of the columns together. Throws if what was typed doesn't fit the column. */
 export async function setItem(me: EmployeeProfile, itemId: string, change: { name: string } | { field: string; value: unknown } | { values: Record<string, unknown> }): Promise<void> {
-  await db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, async () => {
+  await db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, db.boardPics, async () => {
     const i = await db.workItems.get(itemId);
     if (!i) throw new Error('That item no longer exists.');
     const b = await open(i.boardId, me);
@@ -169,13 +179,15 @@ export async function setItem(me: EmployeeProfile, itemId: string, change: { nam
       const f = b.fields.find((x) => x.id === id);
       if (!f) throw new Error('That column no longer exists.');
       const v = cleanValue(f, value);
-      const blank = value === undefined || value === null || value === false || (typeof value === 'string' && !value.trim());
-      if (v === undefined && !blank) throw new Error(f.type === 'link' ? `${f.name}: that isn’t a web address.` : f.type === 'date' ? `${f.name}: that isn’t a date.` : f.type === 'status' ? `${f.name}: that choice no longer exists.` : `${f.name}: that isn’t a number.`);
+      const blank = value === undefined || value === null || value === false || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length);
+      if (v === undefined && !blank) throw new Error(f.type === 'photo' ? `${f.name}: that isn’t a photo.` : f.type === 'link' ? `${f.name}: that isn’t a web address.` : f.type === 'date' ? `${f.name}: that isn’t a date.` : f.type === 'status' ? `${f.name}: that choice no longer exists.` : `${f.name}: that isn’t a number.`);
       const approved = values[f.id] === v ? undefined : needsManager(f, v, me);
       if (approved) agreed.push(`Set ${f.name} to ${approved.label}.`);
       if (v === undefined) delete values[f.id]; else values[f.id] = v;
     }
     await insist(b, cleanItem({ ...i, values }, b.fields)!, (more) => setItem(me, itemId, { values: { ...all, ...more } }), Object.keys(all));
+    const kept = new Set(picsIn(values).map((p) => p.id));
+    await dropPics(picsIn(i.values).filter((p) => !kept.has(p.id)));
     // Who said yes, kept where everyone on the board can see it.
     for (const text of agreed) await db.workComments.add({ id: newRecordId(), boardId: b.id, itemId, by: { id: 'approval', name: me.name }, text, at: now(), ...(isPersonal(b.scope) ? { personal: true } : {}) });
     await db.workItems.put({ ...i, values, updatedAt: now() });
@@ -188,11 +200,12 @@ async function stopAsking(itemIds: string[]) {
 }
 
 export async function deleteItem(me: EmployeeProfile, itemId: string): Promise<void> {
-  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.approvals], async () => {
+  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.approvals, db.boardPics], async () => {
     const i = await db.workItems.get(itemId);
     if (!i) return;
     await open(i.boardId, me);
     await stopAsking([itemId]);
+    await dropPics(picsIn(i.values));
     await db.workItems.delete(itemId);
     await db.workComments.where('itemId').equals(itemId).delete();
   });

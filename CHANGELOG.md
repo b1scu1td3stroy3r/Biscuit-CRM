@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Photos on boards, and apps you can pass on** (29 December 2026)
+- Add a **Photos** column to a board, and up to 6 photos to each item. They're made smaller first, which also takes off the location a phone adds. ([guide](docs/boards-and-workload.md#photos))
+- Forms can ask for photos, and whoever agrees the form sees them.
+- With team sync on, each photo is encrypted and sent separately from your other records.
+- Save an app as a file for someone else to open. It holds the design only, never what's on your boards. ([guide](docs/boards-and-workload.md#saving-an-app-as-a-file))
+- An app from a file is shown to you before anything's made, and its automations start switched off.
+- Colleagues on an older version don't see photo columns, but don't lose them.
+
 **Boards that point at jobs, suppliers and stock** (29 December 2026)
 - New kinds of column: a job, a supplier, or something in stock. Start typing and choose from the list, then open the record from the item. ([guide](docs/boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock))
 - Customers, jobs, suppliers and stock items now show what your boards have about them, with a box to add more. You only see boards you can open.

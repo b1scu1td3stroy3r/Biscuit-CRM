@@ -5,7 +5,7 @@
 A board is a list of anything you need to keep track of: vehicles, vacancies, building sites, bugs. You choose the columns. **Apps and boards** is under Tools & Analytics, or **More** in the simple view, and everyone can open it.
 
 1. **New board:** start with a template (projects, building sites, vehicles, recruitment, new customers, content plan, cases, software sprints, bug tracker) or a blank one.
-2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, jobs, suppliers, stock, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
+2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, jobs, suppliers, stock, photos, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
 3. **Work on it:** as a table, as cards you drag between choices, by date, or as a roadmap. Search, sort, show one person's items, and download a spreadsheet.
 
 A column's type can't be changed once it's saved. Add a new column instead.
@@ -83,7 +83,19 @@ Apps made before this are listed by name on the same screen. Press **Make this a
 
 Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
 
-What's planned next, such as photos and saving an app as a file, is in [building your own apps](app-builder.md).
+What's planned next is in [building your own apps](app-builder.md).
+
+### Saving an app as a file
+
+Open an app and press **Save as a file**. Someone in another business can open that file in their Biscuit, and get the same app with nothing on its boards.
+
+- **What's in it:** the boards, their columns and rules, forms, automations and the front page.
+- **What isn't:** anything on the boards, and the names of customers and colleagues it uses. If a form or automation names a person, that's changed to their manager, or to a column of people. Biscuit lists what it changed or left out.
+- **Read it through first.** The names of boards, columns, choices and forms, and the words in questions and automations, go as they're written.
+- **Opening one:** press **New app**, then **Open an app from a file**. You see what's in it, and choose who it's for, before anything's made. Automations start switched off, so check each one first. An app for just you can't have forms, so those are left out.
+- **Files from people you don't know:** a file can't run anything, or change what you have already. It's only a design. Still read its automations before you switch them on.
+- **Who can:** saving one takes someone who could change the app. Opening one for other people takes someone who manages people.
+- A file from a newer version of Biscuit won't open until you reload.
 
 ### Links between boards
 
@@ -99,6 +111,18 @@ Add a column of that kind to a board, such as a **Supplier** column on a list of
 - **On forms,** people choose from the names, even if they don't have that screen.
 - **Anyone who can open the board** sees the names of the jobs, suppliers or stock it can point at. It doesn't show prices.
 - **Colleagues on an older version** don't see these columns. They can still change the board without losing them.
+
+### Photos
+
+Add a **Photos** column for pictures of the van, the damage or the finished job. Open an item and press **Add photos**. On a phone, that can use the camera. Up to 6 fit in a column.
+
+- **They're made smaller first,** to 1,600 pixels on the longest side. That also takes off the location a phone adds.
+- **Forms can ask for them,** and whoever agrees the form sees the photos. If one's swapped after it was sent, Biscuit says the answers have changed.
+- **With team sync on,** each photo is encrypted and sent on its own, so a slow one doesn't hold up everything else. Colleagues get it when they open the item. The key is on the item, so anyone who can open your shared folder and read your team's records can see the photos too.
+- **Just me boards** keep theirs on your computer. If you share the board, they're sent then.
+- **Deleting** a photo, its item, its column or its board deletes the shared copy too. If a colleague on an older version deletes the item, the encrypted copy stays in the shared folder.
+- **Backups** hold every photo that's only on your computer, up to about 75 MB of them. Once one's in the shared folder, a backup holds only what's needed to fetch it, so keep the shared folder as well as your backups.
+- **Colleagues on an older version** don't see the column. They can still change the board and its items without losing the photos.
 
 ### Roadmap
 

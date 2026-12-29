@@ -5,15 +5,16 @@
 // themselves are drawn by WorkBoards.tsx.
 
 import React, { useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Boxes, CalendarDays, ChevronLeft, CircleCheck, ClipboardList, CodeXml, Eye, EyeOff, Hammer, Handshake, House, KeyRound, Laptop, Leaf, Plus, Settings2, ShieldCheck, Star, Trash2, Truck, Users, Utensils, Wrench, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Boxes, CalendarDays, ChevronLeft, CircleCheck, ClipboardList, CodeXml, Download, Eye, EyeOff, Hammer, Handshake, House, KeyRound, Laptop, Leaf, Plus, Settings2, ShieldCheck, Star, Trash2, Truck, Users, Utensils, Wrench, X } from 'lucide-react';
 import { EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { sumFields } from '../packages/storage/src/dashboards';
-import { canChangeApp, hideApp, removeApp, saveApp, saveFront } from '../packages/storage/src/ownAppStore';
+import { canChangeApp, hideApp, removeApp, saveApp, saveAppFile, saveFront } from '../packages/storage/src/ownAppStore';
 import { APP_ICONS, AppIcon, appOf, Counting, COUNTING, FrontTile, justMe, MAX_APP_BOARDS, MAX_FRONT, showTile, WorkApp } from '../packages/storage/src/ownApps';
 import { scopeLabel } from '../packages/storage/src/whiteboard';
 import { deadlineField, statusFields, TEMPLATES, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 import { canApprove } from '../packages/storage/src/workBoardStore';
+import { downloadText } from '../lib/downloadText';
 import { ChartPicker, Show } from './Dashboards';
 import { AppForms } from './TeamForms';
 
@@ -43,10 +44,11 @@ export function IconPicker({ value, onChange }: { value: AppIcon; onChange: (i: 
 
 /** An app's page: its front page, or whichever of its boards is open (`children`). */
 export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, onBack, onChange, children }: { me: EmployeeProfile; app: WorkApp; boards: Loaded[]; people: EmployeeProfile[]; /** Not in this person's menu. */ hidden: boolean; open: string | null; said?: React.ReactNode; onOpen: (boardId: string | null) => void; onBack: () => void; onChange: () => void; children?: React.ReactNode }) {
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''), [file, setFile] = useState<string[] | null>(null);
   const mine = app.boards.flatMap((id) => boards.find((b) => b.board.id === id) ?? []), can = canChangeApp(app, me);
   const act = async (f: () => Promise<unknown>) => { setError(''); try { await f(); return true; } catch (e) { setError(why(e)); return false; } };
   const remove = async () => { if (confirm(`Remove “${app.name}”${justMe(app) ? '' : ', for everyone'}? Its boards, and everything on them, stay under Apps and boards.`) && await act(() => removeApp(me, app.id))) onBack(); };
+  const save = () => act(async () => { setFile(null); const f = await saveAppFile(me, app.id); downloadText(f.text, f.name); setFile(f.left); });
   const tab = (on: boolean) => `${btn} ${on ? 'bg-slate-200 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`;
   return (
     <section aria-label={app.name} className="space-y-4 text-slate-100">
@@ -59,10 +61,12 @@ export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, o
         <div className="flex flex-wrap gap-2">
           <button onClick={() => act(() => hideApp(app.id, !hidden))} className={quiet}>{hidden ? <><Eye className="h-3.5 w-3.5" /> Show in my menu</> : <><EyeOff className="h-3.5 w-3.5" /> Hide from my menu</>}</button>
           {can && <button onClick={onChange} className={quiet}><Settings2 className="h-3.5 w-3.5" /> Change app</button>}
+          {can && mine.length > 0 && <button onClick={save} className={quiet}><Download className="h-3.5 w-3.5" /> Save as a file</button>}
           {can && <button aria-label="Remove app" onClick={remove} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
       </div>
       {said}
+      {file && <div role="status" className={`${card} space-y-1 text-xs text-slate-300`}><p><b>Saved as a file.</b> It holds the design: boards, columns, forms, automations and the front page. Nothing that’s on the boards is in it. Someone else can open it under Apps and boards, with New app. Read the names and questions before you send it, because those go as they are.</p>{file.length > 0 && <><p className="font-bold text-amber-200">Left out</p><ul className="list-disc pl-5">{file.map((l) => <li key={l}>{l}</li>)}</ul></>}</div>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <nav aria-label={`${app.name}: pages`} className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
         <button aria-current={!open ? 'page' : undefined} onClick={() => onOpen(null)} className={tab(!open)}>Front page</button>

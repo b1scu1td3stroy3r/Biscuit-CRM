@@ -45,7 +45,7 @@ describe('how they’re saved', () => {
     expect(b.checks).toEqual({ j: { must: true } });
   });
   it('what arrives is checked, and a kind from a newer version is kept', async () => {
-    const junk = [null, 5, { id: '__proto__', type: 'job' }, { id: 'a', type: 'job' }, { id: 'x', type: 5 }, { id: 'ok', type: 'job', name: { a: 1 }, after: 9 }, { id: 'ok', type: 'stock' }, { id: 'pic', type: 'photo', name: 'Photo', big: true }];
+    const junk = [null, 5, { id: '__proto__', type: 'job' }, { id: 'a', type: 'job' }, { id: 'x', type: 5 }, { id: 'ok', type: 'job', name: { a: 1 }, after: 9 }, { id: 'ok', type: 'stock' }, { id: 'pic', type: 'film', name: 'Photo', big: true }];
     const r = withLinks([f('a', 'text')], junk, MAX_FIELDS);
     expect([r.fields, r.left]).toEqual([[f('a', 'text'), { id: 'ok', name: 'Untitled', type: 'job' }], [junk.at(-1)]]);
     expect(withLinks([], 'x', 30).fields).toEqual([]);

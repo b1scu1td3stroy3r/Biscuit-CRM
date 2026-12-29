@@ -3,10 +3,14 @@
 // Saves the apps people make (ownApps.ts). Anyone can make one for themselves.
 // One for other people takes someone who manages people, or the MD.
 
+import { APP_FORMAT, openApp, packApp } from './appFile';
+import { toStore } from './boardLinks';
+import { cleanRules, RULES_KEY, saveRule } from './boardRules';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { appOf, AppIcon, boardsIn, cleanApp, cleanFront, FrontTile, justMe, MAX_APP_BOARDS, MAX_APPS, startFront, WorkApp } from './ownApps';
 import type { BoardScope } from './whiteboard';
+import { cleanTeamForm, TeamForm } from './teamForms';
 import { cleanBoard, fromTemplate, TEMPLATES, WorkBoard } from './workBoards';
 import { canApprove, canOpen, shareBoard } from './workBoardStore';
 
@@ -116,5 +120,38 @@ export async function removeApp(me: EmployeeProfile, id: string): Promise<void> 
     if (!(canOpen(a.scope, me, await db.employees.toArray()) && canChangeApp(a, me))) throw new Error('Only someone who manages people can remove this app.');
     await label(a.boards, undefined, justMe(a), a.name);
     await db.workApps.delete(id);
+  });
+}
+
+// ------------------------------------------------------------------- as a file
+
+/** The app's design, for somebody else to open. Only from what this person can open, and only if they could change it. */
+export async function saveAppFile(me: EmployeeProfile, id: string): Promise<{ text: string; name: string; left: string[] }> {
+  const app = (await loadApps(me)).find((a) => a.id === id);
+  if (!app) throw new Error('That app no longer exists.');
+  if (!canChangeApp(app, me)) throw new Error('Only someone who manages people can save this app as a file.');
+  const [boards, forms, rules] = await Promise.all([db.workBoards.bulkGet(app.boards), db.teamForms.toArray(), db.settings.get(RULES_KEY)]);
+  const mine = boards.map(cleanBoard).filter((b): b is WorkBoard => !!b);
+  if (!mine.length) throw new Error('There’s nothing in this app to save yet.');
+  const { file, left } = packApp(app, mine, forms.map(cleanTeamForm).filter((f): f is TeamForm => !!f), cleanRules(rules?.value));
+  return { text: JSON.stringify(file, null, 1), name: `${app.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'App'}.${APP_FORMAT}.json`, left };
+}
+
+/** Makes an app from a file, all of it or nothing. Its automations start switched off. */
+export async function addAppFile(me: EmployeeProfile, text: string, o: { name: string; icon: AppIcon; scope: BoardScope }): Promise<WorkApp> {
+  const x = openApp(text, newRecordId), name = o.name.trim().slice(0, 60);
+  if (!name) throw new Error('Give the app a name.');
+  return db.transaction('rw', [db.workApps, db.workBoards, db.teamForms, db.employees, db.settings], async () => {
+    checkGroup(o.scope, me, await db.employees.toArray());
+    await checkRoom();
+    const taken = new Set((await db.workBoards.toArray()).map((b) => String(b.name ?? '').trim().toLowerCase())), free = (n: string) => { let out = n; for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${n.slice(0, 76)} ${i}`; taken.add(out.toLowerCase()); return out; };
+    const stamp = { scope: o.scope, createdById: me.id, createdAt: now(), updatedAt: now(), updatedBy: me.name };
+    await db.workBoards.bulkAdd(x.boards.map((b) => toStore({ ...b, ...stamp, name: free(b.name), app: name })));
+    // A form is for other people to fill in, so an app that's just yours can't have any.
+    if (!justMe(o)) await db.teamForms.bulkAdd(x.forms.map((f) => ({ ...f, scope: o.scope, createdById: me.id, updatedAt: now(), updatedBy: me.name })));
+    for (const r of x.rules) await saveRule(r);
+    const a = cleanApp({ ...x.app, ...stamp, id: newRecordId(), name, icon: o.icon, boards: x.boards.map((b) => b.id) })!;
+    await db.workApps.add(a);
+    return a;
   });
 }

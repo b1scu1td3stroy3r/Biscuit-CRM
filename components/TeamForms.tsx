@@ -17,6 +17,9 @@ import { runBoardRules } from '../packages/storage/src/boardRules';
 import { canApprove, refTo } from '../packages/storage/src/workBoardStore';
 import { Field, Ref, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 
+import { Photos } from './BoardPhotos';
+import { cleanPics, picsIn } from '../packages/storage/src/boardPics';
+import { dropPics } from '../packages/storage/src/boardPicStore';
 import { isLinkType, LinkType } from '../packages/storage/src/boardLinks';
 import { refToRow } from '../packages/storage/src/boardLinkStore';
 import { BoardScope, scopeLabel } from '../packages/storage/src/whiteboard';
@@ -77,6 +80,15 @@ function Sent({ s, me }: { s: FormsData['sent'][number]; me: EmployeeProfile }) 
   return <li className="flex flex-wrap items-center justify-between gap-2 py-2.5"><span className="min-w-0"><span className="block break-words font-semibold">{s.item.name}</span><span className="text-xs text-slate-400">{s.form}, {uk(s.item.createdAt)}</span>{error && <span role="alert" className="block text-xs text-rose-300">{error}</span>}</span><span className="flex items-center gap-3 text-xs"><span className={TONE[s.standing.state]}>{s.standing.text || 'Sent'}</span>{s.standing.state === 'waiting' && <button className="underline" onClick={() => { if (confirm('Take this back? What you sent stays on the board.')) takeBack(me, s.item.id).catch((e) => setError(why(e))); }}>Take back</button>}</span></li>;
 }
 
+/** The photos that were sent, for whoever's agreeing: the words only say how many. */
+function Sees({ r }: { r: ApprovalRequest }) {
+  const [item, setItem] = useState<WorkItem | null>(null);
+  useEffect(() => { const s = liveQuery(() => db.workItems.get(r.ref)).subscribe({ next: (i) => setItem(i ?? null), error: () => {} }); return () => s.unsubscribe(); }, [r.ref]);
+  // Only what was asked on the form. The board may have photos of its own that aren't theirs to see.
+  const sets = r.kind === 'form' ? (r.asked ?? []).map((f) => cleanPics(item?.values?.[f])).filter(Boolean) : [];
+  return <>{sets.map((p, n) => <Photos key={n} value={p} name={sets.length > 1 ? `Photos sent, set ${n + 1}` : 'Photos sent'} />)}</>;
+}
+
 /** What someone sent, in words, with yes and no. */
 export function Agree({ r, me, onDone }: { r: ApprovalRequest; me: EmployeeProfile; onDone?: () => void }) {
   const [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -85,6 +97,7 @@ export function Agree({ r, me, onDone }: { r: ApprovalRequest; me: EmployeeProfi
     <article aria-label={r.title} className={`${card} space-y-3`}>
       <div><h3 className="break-words text-sm font-bold">{r.title}</h3><p className="text-xs text-slate-400">From {r.requestedBy}, {uk(r.createdAt)}. {r.reasons.join(' ')}</p></div>
       <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">{(Array.isArray(r.said) ? r.said : []).map((x, n) => <div key={n} className="min-w-0"><dt className="text-xs text-slate-400">{String(x?.q ?? '')}</dt><dd className="whitespace-pre-line break-words">{String(x?.a ?? '')}</dd></div>)}</dl>
+      <Sees r={r} />
       <input aria-label="Note" className={input} maxLength={1000} placeholder="Note (needed to turn it down)" value={note} onChange={(e) => setNote(e.target.value)} />
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button disabled={busy} onClick={() => decide(true)} className={`${btn} bg-emerald-500 text-slate-950`}>Agree</button><button disabled={busy} onClick={() => decide(false)} className={`${btn} border border-slate-700 text-rose-300`}>Turn down</button></div>
@@ -111,7 +124,7 @@ function Fill({ me, h, people, onClose }: { me: EmployeeProfile; h: FormHere; pe
   const wantsCustomers = board.fields.some((f) => f.type === 'customer' && form.questions.some((q) => q.field === f.id));
   useEffect(() => { if (wantsCustomers) db.contacts.toArray().then((l) => setContacts(l.filter((c) => !c.isDeleted).sort((x, y) => (x.company || x.name).localeCompare(y.company || y.name)))); }, [wantsCustomers]);
   const put = (f: string, v: unknown) => { setError(''); setA((x) => ({ ...x, [f]: v })); };
-  const leave = () => { if (!(title || Object.keys(a).length) || confirm('Leave without sending? What you’ve filled in will be lost.')) onClose(); };
+  const leave = () => { if (!(title || Object.keys(a).length) || confirm('Leave without sending? What you’ve filled in will be lost.')) { dropPics(picsIn(a)).catch(() => {}); onClose(); } };
   const send = async () => {
     setTried(true); setError('');
     if (bad.size || (form.title && !title.trim())) return setError('Some answers still need looking at.');
@@ -139,6 +152,7 @@ function Answer({ f, text, name, help, v, put, people, contacts, list, bad, onEr
   const [picked, setPicked] = useState('');
   if (f.type === 'tick') return <div className="space-y-1"><label className="flex items-start gap-3 text-sm font-semibold"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-500" checked={v === true} onChange={(e) => put(e.target.checked || undefined)} /><span>{text}{under}</span></label>{wrong}</div>;
   if (f.type === 'status' && options.length <= 5) return <fieldset className="space-y-1.5"><legend className="text-sm font-semibold">{text}{under}</legend><div className="flex flex-wrap gap-2">{options.map((o) => <label key={o.id} className={`cursor-pointer rounded-lg border px-4 py-2.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-amber-400 ${v === o.id ? 'border-amber-400 bg-amber-500/20 text-amber-100' : 'border-slate-700 text-slate-300'}`}><input type="radio" className="sr-only" name={f.id} checked={v === o.id} onChange={() => put(o.id)} />{o.label}</label>)}</div>{wrong}</fieldset>;
+  if (f.type === 'photo') return <div className="space-y-1.5 text-sm font-semibold"><span className="block">{text}{under}</span><Photos value={v} name={name} save={(x) => { const kept = new Set(x?.map((p) => p.id)); dropPics((cleanPics(v) ?? []).filter((p) => !kept.has(p.id))).catch(() => {}); put(x); return true; }} />{wrong}</div>;
   const ref = v as Ref | undefined;
   const pick = (kind: 'person' | 'customer', id: string) => (id ? refTo(kind, Number(id)).then(put, (e) => onError(why(e))) : put(undefined));
   const rows: any[] = f.type === 'person' ? people : contacts, chosen = rows.find((r) => r.syncId === ref?.id || (Array.isArray(r.syncAliases) && r.syncAliases.includes(ref?.id)));

@@ -16,9 +16,12 @@ export const LINK_TYPES = ['job', 'supplier', 'stock'] as const;
 export type LinkType = (typeof LINK_TYPES)[number];
 /** What a record's own screen can ask about. */
 export type About = LinkType | 'customer';
+/** Kinds of column kept beside the ordinary ones: links, and photos. */
+export type BesideType = LinkType | 'photo';
+const isBeside = (t: unknown): t is BesideType => t === 'photo' || LINK_TYPES.includes(t as LinkType);
 export const isLinkType = (t: unknown): t is LinkType => LINK_TYPES.includes(t as LinkType);
 
-export interface StoredLink { id: string; name: string; type: LinkType; after?: string; check?: Check }
+export interface StoredLink { id: string; name: string; type: BesideType; after?: string; check?: Check }
 
 const goodId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,80}$/.test(v) && !(v in Object.prototype);
 
@@ -28,7 +31,7 @@ export function withLinks(fields: Field[], raw: unknown, max: number): { fields:
   for (const x of Array.isArray(raw) ? raw.slice(0, 100) : []) {
     if (!x || typeof x !== 'object' || !goodId(x.id) || seen.has(x.id) || typeof x.type !== 'string') continue;
     seen.add(x.id);
-    if (!isLinkType(x.type)) { left.push(x); continue; }
+    if (!isBeside(x.type)) { left.push(x); continue; }
     if (out.length >= max) continue;
     const f: Field = { id: x.id, name: (typeof x.name === 'string' ? x.name : '').slice(0, 60) || 'Untitled', type: x.type };
     // Without a column to come after, it was first. If that column's gone, it goes last.
@@ -42,10 +45,10 @@ export function withLinks(fields: Field[], raw: unknown, max: number): { fields:
 /** A board as it's saved. Everything that writes a whole board goes through this. */
 export function toStore(b: WorkBoard): WorkBoard {
   const typed = b.fields.filter((f) => !f.calc), links: unknown[] = [], checks: Checks = {};
-  typed.forEach((f, n) => { if (isLinkType(f.type)) links.push({ id: f.id, name: f.name, type: f.type, ...(n ? { after: typed[n - 1].id } : {}), ...(b.checks?.[f.id] ? { check: b.checks[f.id] } : {}) }); });
-  for (const [id, c] of Object.entries(b.checks ?? {})) if (!isLinkType(typed.find((f) => f.id === id)?.type)) checks[id] = c;
+  typed.forEach((f, n) => { if (isBeside(f.type)) links.push({ id: f.id, name: f.name, type: f.type, ...(n ? { after: typed[n - 1].id } : {}), ...(b.checks?.[f.id] ? { check: b.checks[f.id] } : {}) }); });
+  for (const [id, c] of Object.entries(b.checks ?? {})) if (!isBeside(typed.find((f) => f.id === id)?.type)) checks[id] = c;
   const { links: left, checks: _c, ...rest } = b, all = [...links, ...(left ?? [])];
-  return { ...rest, fields: typed.filter((f) => !isLinkType(f.type)), ...(Object.keys(checks).length ? { checks } : {}), ...(all.length ? { links: all } : {}) };
+  return { ...rest, fields: typed.filter((f) => !isBeside(f.type)), ...(Object.keys(checks).length ? { checks } : {}), ...(all.length ? { links: all } : {}) };
 }
 
 // ------------------------------------------------------ what there is to point at

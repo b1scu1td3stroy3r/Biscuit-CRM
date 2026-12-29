@@ -9,15 +9,16 @@
 
 import { locale } from './country';
 import { isLinkType, LinkType, withLinks } from './boardLinks';
+import { cleanPics, Pic, sayPics } from './boardPics';
 import { addsUp, Checks, cleanChecks, cleanSums, sayDays, Sum } from './boardSums';
 import type { BoardScope } from './whiteboard';
 import { validDate } from './leave';
 import { home, homeUnit } from './homeCurrency';
 
-export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item' | LinkType;
+export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item' | LinkType | 'photo';
 export const FIELD_LABEL: Record<FieldType, string> = {
   status: 'Choices (status, stage, type)', text: 'Short text', notes: 'Notes', number: 'Number', money: `Money (${homeUnit()})`, hours: 'Hours of work', percent: 'Percentage done',
-  date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board', job: 'Job', supplier: 'Supplier', stock: 'Something in stock',
+  date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board', job: 'Job', supplier: 'Supplier', stock: 'Something in stock', photo: 'Photos',
 };
 export const FIELD_TYPES = Object.keys(FIELD_LABEL) as FieldType[];
 
@@ -42,7 +43,7 @@ export interface Field {
 
 /** A person, customer or item: found by an ID every computer shares, with the name as it was in case they've gone. */
 export interface Ref { id: string; name: string }
-export type Value = string | number | boolean | Ref;
+export type Value = string | number | boolean | Ref | Pic[];
 
 export interface WorkBoard {
   id: string;
@@ -108,6 +109,7 @@ export function cleanValue(f: Field, v: unknown): Value | undefined {
     case 'link': return typeof v === 'string' ? safeLink(v)?.slice(0, 500) : undefined;
     case 'date': return typeof v === 'string' && validDate(v) ? v : undefined;
     case 'tick': return v === true ? true : undefined;
+    case 'photo': return cleanPics(v);
     case 'person': case 'customer': case 'item': case 'job': case 'supplier': case 'stock': return isRef(v) && v.id ? { id: v.id.slice(0, 80), name: v.name.slice(0, 200) } : undefined;
     default: {
       const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/[£,%\s]/g, '')) : NaN;
@@ -182,6 +184,7 @@ const uk = (d: string) => d.split('-').reverse().join('/');
 export function showValue(f: Field, v: Value | undefined): string {
   if (v === undefined) return '';
   if (isRef(v)) return v.name;
+  if (Array.isArray(v)) return sayPics(v.length);
   if (f.calc?.kind === 'days') return sayDays(Number(v), f.calc.way);
   switch (f.type) {
     case 'status': return f.options?.find((o) => o.id === v)?.label ?? '';

@@ -102,7 +102,7 @@ export function formProblem(form: TeamForm, b: Pick<WorkBoard, 'fields' | 'scope
 }
 
 type Answers = Record<string, unknown>;
-const blank = (v: unknown) => v === undefined || v === null || v === false || (typeof v === 'string' && !v.trim());
+const blank = (v: unknown) => v === undefined || v === null || v === false || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
 /** The questions to ask, given the answers so far. One whose column has gone isn't asked. */
 export function asking(form: Pick<TeamForm, 'questions'>, b: Pick<WorkBoard, 'fields'>, a: Answers): { q: Question; f: Field }[] {
   const out: { q: Question; f: Field }[] = [];
@@ -124,7 +124,7 @@ export function readAnswers(form: TeamForm, b: Pick<WorkBoard, 'fields' | 'check
   for (const { q, f } of asking(form, b, a)) {
     const v = blank(a[f.id]) ? undefined : cleanValue(f, a[f.id]), say = (why: string) => problems.push({ field: f.id, why });
     if (f.type === 'status' && f.options?.find((o) => o.id === v)?.manager) say('Only a manager can choose that.');
-    else if (v === undefined && !blank(a[f.id])) say(f.type === 'date' ? 'That isn’t a date.' : f.type === 'link' ? 'That isn’t a web address.' : canCount(f) || f.type === 'percent' ? 'Give a number.' : 'Choose one from the list.');
+    else if (v === undefined && !blank(a[f.id])) say(f.type === 'date' ? 'That isn’t a date.' : f.type === 'link' ? 'That isn’t a web address.' : f.type === 'photo' ? 'Add a photo.' : canCount(f) || f.type === 'percent' ? 'Give a number.' : 'Choose one from the list.');
     else if (v === undefined && q.must) say(f.type === 'tick' ? 'This has to be ticked.' : 'This one’s needed.');
     else if (v !== undefined) values[f.id] = v;
   }
@@ -168,8 +168,8 @@ export function agreersFor(s: Step, sender: EmployeeProfile, people: EmployeePro
 }
 export const sayWho = (w: Who) => (w.kind === 'manager' ? 'Their manager' : w.kind === 'rank' ? RANK_LABEL[w.rank] : w.person.name);
 
-/** Exactly what was sent, so a change made afterwards shows. */
-export const sumOf = (i: Pick<WorkItem, 'name' | 'values'>, fields: string[]) => JSON.stringify([i.name, ...[...fields].sort().map((f) => { const v = i.values?.[f] as any; return [f, v === undefined ? null : isRef(v) ? v.id : v]; })]);
+/** Exactly what was sent, so a change made afterwards shows. Photos by ID, without the keys that open them. */
+export const sumOf = (i: Pick<WorkItem, 'name' | 'values'>, fields: string[]) => JSON.stringify([i.name, ...[...fields].sort().map((f) => { const v = i.values?.[f] as any; return [f, v === undefined ? null : isRef(v) ? v.id : Array.isArray(v) ? v.map((p) => p?.id) : v]; })]);
 /** The answers in words, for whoever's agreeing. */
 export const inWords = (form: TeamForm, b: Pick<WorkBoard, 'fields'>, values: Record<string, Value>) => asking(form, b, values).map(({ q, f }) => ({ q: askOf(q, f).slice(0, 200), a: (showValue(f, values[f.id]) || (f.type === 'tick' ? 'No' : 'Not answered')).slice(0, 1000) }));
 export const titleFor = (form: TeamForm, typed: string | undefined, who: string, day: string) => (form.title && typed?.trim() ? typed.trim() : `${form.name}, ${who}, ${day.split('-').reverse().join('/')}`).slice(0, 200);
