@@ -10,6 +10,8 @@ assumed: `07700 900123` becomes `+447700900123`) and opens it as a `tel:`,
 updates their last-call fields. Numbers Biscuit can't read are flagged on the
 list rather than dialled.
 
+To ring from the business's own number, or have Biscuit answer it, see [phone-system.md](phone-system.md).
+
 ## Incoming call pop-ups
 
 Works with any phone system that can send a webhook when a call comes in

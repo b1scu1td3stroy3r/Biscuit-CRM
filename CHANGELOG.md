@@ -10,6 +10,13 @@
 - Forms and recorded time don't work in one yet, and an app you have already can't be made private.
 - Update Biscuit for everyone in the group first. Older versions don't show private apps.
 
+**Let Biscuit answer your business's number** (29 December 2026)
+- Calls → Phone system: a welcome, a menu, your team's own phones in turn, opening hours, and voicemail when nobody's free. ([guide](docs/phone-system.md))
+- Voicemails are on the ring-back list and in the customer inbox. Play or delete them there.
+- Texts to your number arrive in the customer inbox, and you can text back. If one doesn't arrive, Biscuit says why.
+- It can text a mobile that didn't get through, and you can ring customers from your business's number.
+- It uses your own Twilio account, which charges you. Deploy your relay again first.
+
 **Sign out everywhere** (28 December 2026)
 - For a lost or stolen computer: **More → Sign out everywhere** ends your Google or Microsoft sign-in with Biscuit on every computer, including this one. One that's in use can carry on for up to an hour.
 - It then lists what only you can do, such as changing your password and expiring a Stripe key.

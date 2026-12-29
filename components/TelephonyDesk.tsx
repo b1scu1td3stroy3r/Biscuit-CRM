@@ -27,6 +27,8 @@ import { CallCampaign, CampaignPerson, loadNext, recordCampaignCall, setNoCalls 
 import { fillMerge, mergeValues } from '../packages/storage/src/marketing';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import RingBack, { usePhone } from './RingBack';
+import PhoneSystem, { usePhonePlan } from './PhoneSystem';
+import { callFromUs } from '../packages/storage/src/phoneLine';
 import CallCampaigns, { sayWhy } from './CallCampaigns';
 import CallFigures from './CallFigures';
 
@@ -42,12 +44,14 @@ interface TelephonyDeskProps {
 
 type Outcome = keyof typeof CALL_LOG_OUTCOME;
 type OnList = { campaign: CallCampaign; person: CampaignPerson };
-type Tab = 'ring' | 'back' | 'campaigns' | 'figures';
+type Tab = 'ring' | 'back' | 'campaigns' | 'figures' | 'system';
 
-const PROTOCOL_KEY = 'biscuit_crm_cti_protocol';
+const PROTOCOL_KEY = 'biscuit_crm_cti_protocol', MINE_KEY = 'biscuit_crm_my_phone';
 
 export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview, sees }: TelephonyDeskProps) {
-  const [protocol, setProtocol] = useState<DialProtocol>('tel');
+  const [protocol, setProtocol] = useState<DialProtocol | 'ours'>('tel');
+  const plan = usePhonePlan(), myPhones = plan ? [...new Map(plan.teams.flatMap((t) => t.people).map((p) => [p.phone, p])).values()] : [];
+  const [mine, setMine] = useState('');
   const [active, setActive] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound'; startedAt: number; from?: OnList } | null>(null);
   const [tab, setTab] = useState<Tab>('ring');
   const phone = usePhone(contacts);
@@ -95,7 +99,9 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
   const [relayBusy, setRelayBusy] = useState(false);
 
   useEffect(() => {
-    setProtocol(safeProtocol(localStorage.getItem(PROTOCOL_KEY)));
+    const how = localStorage.getItem(PROTOCOL_KEY);
+    setProtocol(how === 'ours' ? 'ours' : safeProtocol(how));
+    setMine(localStorage.getItem(MINE_KEY) || '');
     return onRelayStatus(setStatus);
   }, []);
 
@@ -128,12 +134,18 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
   };
 
   const dial = (contact: Contact, from?: OnList) => {
-    const url = contact.phone ? dialUrl(protocol, contact.phone) : null;
+    const url = contact.phone ? dialUrl(protocol === 'ours' ? 'tel' : protocol, contact.phone) : null;
     if (!url) {
       setNotice({ kind: 'error', text: `${contact.name}'s number doesn't look valid. Edit it on their record.` });
       return;
     }
     startCall(contact, 'Outbound', from);
+    if (protocol === 'ours' && plan) {
+      const me = myPhones.find((p) => p.phone === mine)?.phone;
+      setNotice({ kind: 'ok', text: 'Your phone’s about to ring. Pick up and press 1, and Biscuit rings your customer from the business’s number.' });
+      (me ? callFromUs(contact.phone!, me) : Promise.reject(new Error('Choose which phone is yours, under Click to dial.'))).catch((e) => { setActive(null); setNotice({ kind: 'error', text: e instanceof Error ? e.message : String(e) }); });
+      return;
+    }
     // An anchor click hands tel:/callto:/sip: links to the dialler without leaving Biscuit.
     const a = document.createElement('a');
     a.href = url;
@@ -474,10 +486,12 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Calls">{([['ring', 'Ring'], ['back', `Ring back${phone.waiting.length ? ` (${phone.waiting.length})` : ''}`], ['campaigns', 'Campaigns'], ['figures', 'Figures']] as const).map(([id, name]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${tab === id ? 'bg-slate-700 text-white' : id === 'back' && phone.waiting.length ? 'text-amber-300 hover:bg-slate-800' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>{name}</button>)}</div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Calls">{([['ring', 'Ring'], ['back', `Ring back${phone.waiting.length ? ` (${phone.waiting.length})` : ''}`], ['campaigns', 'Campaigns'], ['figures', 'Figures'], ['system', 'Phone system']] as const).map(([id, name]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${tab === id ? 'bg-slate-700 text-white' : id === 'back' && phone.waiting.length ? 'text-amber-300 hover:bg-slate-800' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>{name}</button>)}</div>
       {tab === 'back' && <RingBack phone={phone} currentUser={currentUser} connected={status.configured} busy={!!active} onRing={(c) => dial(c)} onOpenContact={onOpenContact} />}
       {tab === 'campaigns' && <CallCampaigns contacts={contacts} me={me} currentUser={currentUser} holidays={phone.holidays} busy={!!active} onRing={(c, campaign, person) => dial(c, { campaign, person })} onOpenContact={onOpenContact} />}
       {tab === 'figures' && <CallFigures contacts={contacts} phone={phone} me={me} currentUser={currentUser} />}
+
+      {tab === 'system' && <PhoneSystem me={me} connected={status.configured} alone={!me} onRing={() => setTab('ring')} />}
 
       {tab === 'ring' && <>
       {/* Dialling and phone system */}
@@ -490,7 +504,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
             <select
               value={protocol}
               onChange={(e) => {
-                const next = safeProtocol(e.target.value);
+                const next = e.target.value === 'ours' ? 'ours' : safeProtocol(e.target.value);
                 setProtocol(next);
                 localStorage.setItem(PROTOCOL_KEY, next);
               }}
@@ -499,8 +513,10 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
               <option value="tel">tel: (phone, Teams, most softphones)</option>
               <option value="callto">callto: (Skype and some VoIP apps)</option>
               <option value="sip">sip: (SIP softphones, desk phone apps)</option>
+              {plan && <option value="ours">your business’s number (rings your phone first)</option>}
             </select>
           </label>
+          {protocol === 'ours' && plan && <label className="flex items-center gap-2 text-xs text-slate-300">My phone is<select value={myPhones.some((p) => p.phone === mine) ? mine : ''} onChange={(e) => { setMine(e.target.value); localStorage.setItem(MINE_KEY, e.target.value); }} className="min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-slate-100"><option value="">Choose…</option>{myPhones.map((p) => <option key={p.phone} value={p.phone}>{p.name}, {p.phone}</option>)}</select></label>}
         </div>
 
         <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">

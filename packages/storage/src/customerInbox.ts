@@ -24,7 +24,7 @@ import type { Enquiry } from './webFormStore';
 import { long } from './webForms';
 
 /** Something said about an enquiry after it arrived. */
-export interface Said { at: string; from: 'us' | 'them'; by: string; to?: string; text: string }
+export interface Said { at: string; from: 'us' | 'them'; by: string; to?: string; text: string; /** A text's ID with the phone company, and why it didn't arrive. */ ref?: string; failed?: string }
 export type InboxKind = 'enquiry' | 'chat' | 'meeting' | 'ticket' | 'survey' | 'portal' | 'order' | 'talk' | 'call' | 'email';
 export interface InboxItem {
   /** Kind of record and its ID, so two kinds can't be mixed up. */
@@ -70,7 +70,7 @@ function ofEnquiry(e: Enquiry, contacts: Map<number, Contact>): InboxItem {
     about: e.via ? thread.filter((s) => s.from === 'them').at(-1)?.text || thread.at(-1)?.text || e.formName : e.booking?.cancelledAt ? 'Cancelled their meeting' : says || list(e.chat).filter((l) => l.from === 'them').at(-1)?.text || e.formName,
     owner: e.assignedTo, to: typed,
     // A live chat where we had the last word was answered there and then.
-    answered: latest(...thread.filter((s) => s.from === 'us').map((s) => s.at)) > at || (list(e.chat).at(-1)?.from === 'us' && !thread.some((s) => s.from === 'them')),
+    answered: latest(...thread.filter((s) => s.from === 'us' && !s.failed).map((s) => s.at)) > at || (list(e.chat).at(-1)?.from === 'us' && !thread.some((s) => s.from === 'them')),
     unsure: !!c && !!typed && !sameAddress(typed, c.email),
   };
 }
@@ -106,7 +106,7 @@ export function inboxItems(w: InboxWorld): InboxItem[] {
       return { key: `order:${o.id}`, kind: 'order', id: o.id, name: nameOf(c) || 'Someone', contactId: c?.id, at: o.at, about: `Wants to order ${n === 1 ? list(o.lines)[0].name : `${n} things`}`, owner: o.assignedTo, answered: false };
     }),
     ...(w.talks ?? []).map((t): InboxItem => ({ key: `talk:${t.room}`, kind: 'talk', id: t.room, name: t.name, contactId: t.contactId, at: t.at, about: t.text, answered: t.answered })),
-    ...(w.missed ?? []).map((m): InboxItem => ({ key: `call:${m.key}`, kind: 'call', id: m.key, name: m.contact ? nameOf(m.contact) || m.name : m.name === 'Unknown caller' ? m.phone : m.name, contactId: m.contact?.id, at: m.last, about: `${m.sure ? 'Missed call' : 'Rang, and may not have been answered'}${m.calls.length > 1 ? `, ${m.calls.length} times` : ''}${m.tries ? `. Rung back ${m.tries === 1 ? 'once' : `${m.tries} times`} without getting through` : ''}`, owner: m.taken?.by, answered: false })),
+    ...(w.missed ?? []).map((m): InboxItem => ({ key: `call:${m.key}`, kind: 'call', id: m.key, name: m.contact ? nameOf(m.contact) || m.name : m.name === 'Unknown caller' ? m.phone : m.name, contactId: m.contact?.id, at: m.last, about: `${m.messages.length ? 'Left a message' : m.sure ? 'Missed call' : 'Rang, and may not have been answered'}${m.calls.length > 1 ? `, ${m.calls.length} times` : ''}${m.tries ? `. Rung back ${m.tries === 1 ? 'once' : `${m.tries} times`} without getting through` : ''}`, owner: m.taken?.by, answered: false })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -151,10 +151,10 @@ export async function saidSoFar(i: Pick<InboxItem, 'kind' | 'id'>): Promise<numb
 export class AnsweredAlready extends Error { constructor() { super('Somebody has replied since you opened this. Read what they said, then press send again if yours is still needed.'); } }
 
 /** Notes that a reply has gone. */
-export async function recordSent(i: InboxItem, text: string, by: string, to = i.to): Promise<void> {
+export async function recordSent(i: InboxItem, text: string, by: string, to = i.to, ref?: string): Promise<void> {
   if (i.kind === 'email') await noteSent(i.id, { text: long(text, 5000), to: to ?? '' });
   else if (i.kind === 'ticket') await recordReply(i.id, by, long(text, 5000));
-  else await addTo(i.id, { at: new Date().toISOString(), from: 'us', by, to, text: long(text, 5000) });
+  else await addTo(i.id, { at: new Date().toISOString(), from: 'us', by, to, text: long(text, 5000), ...(ref ? { ref } : {}) });
 }
 /** Emails a reply from the person's own mailbox, then notes it. `seen` is what saidSoFar said when they started. */
 export async function sendReply(i: InboxItem, m: { subject: string; text: string }, by: string, seen: number, send: typeof sendMail = sendMail): Promise<void> {

@@ -14,6 +14,7 @@ import { pullRelayEvents } from '../packages/storage/src/edgeWorkerRelay';
 import { applyUnsubscribeEvent } from '../packages/storage/src/unsubscribes';
 import { emit, loadRelaySettings, relayStatus } from '../packages/storage/src/relayClient';
 import { findContactByNumber, isMissedCall, parseCallEvent, shouldScreenPop } from '../packages/storage/src/telephony';
+import { keepLineEvent } from '../packages/storage/src/phoneLine';
 import { addCaller, keepPhoneEvent } from '../packages/storage/src/missedCalls';
 import { isSample, workspaceIsCurrent } from '../packages/storage/src/workspace';
 
@@ -26,6 +27,8 @@ interface Pop {
   at: string;
   test?: boolean;
   missed?: boolean;
+  /** The colleague who took it. */
+  by?: string;
 }
 
 interface Props {
@@ -46,7 +49,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
   const addPop = useCallback((p: Omit<Pop, 'key' | 'contact'>) => {
     const contact = findContactByNumber(contactsRef.current, p.phone);
     setPops((list) => {
-      if (p.callId && list.some((x) => x.callId === p.callId)) return list;
+      if (p.callId && list.some((x) => x.callId === p.callId)) return p.by ? list.map((x) => (x.callId === p.callId ? { ...x, by: p.by } : x)) : list;
       return [{ ...p, contact, key: `${p.callId || p.phone}-${p.at}` }, ...list].slice(0, 3);
     });
   }, []);
@@ -64,6 +67,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
         lastEventAt = event.receivedAt;
         // Unsubscribe link clicks from campaign emails come through the same relay.
         if (event.source === 'unsubscribe') { await applyUnsubscribeEvent(event.body, event.receivedAt); return; }
+        if (await keepLineEvent(event.source, event.body, event.receivedAt)) return;
         const call = parseCallEvent(event.body, event.contentType);
         if (!call) return;
         // Kept first, so a missed call is on the list to ring back whatever happens to its pop-up.
@@ -73,7 +77,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
           if (call.callId) setPops((list) => (call.missed ? list.map((x) => (x.callId === call.callId ? { ...x, missed: true } : x)) : list.filter((x) => x.callId !== call.callId)));
           return;
         }
-        if (shouldScreenPop(call)) addPop({ callId: call.callId, phone: call.from, callerName: call.callerName, at: event.receivedAt, missed: isMissedCall(event.receivedAt) });
+        if (shouldScreenPop(call)) addPop({ callId: call.callId, phone: call.from, callerName: call.callerName, at: event.receivedAt, missed: isMissedCall(event.receivedAt), by: call.by });
       });
       emit({ configured: true, lastPollAt: new Date().toISOString(), lastEventAt, error: null });
     } catch (err) {
@@ -110,7 +114,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
       contactName: contact.name,
       companyName: contact.company,
       phoneNumber: pop.phone,
-      callerName: currentUser,
+      callerName: pop.by || currentUser,
       direction: 'Inbound',
       durationSeconds: 0,
       outcome: pop.missed ? 'Busy / No Answer' : 'Spoke with DM',
@@ -151,6 +155,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
                 {p.contact?.company ? ` · ${p.contact.company}` : ''}
                 {p.contact?.accountNumber ? ` · ${p.contact.accountNumber}` : ''}
               </p>
+              {p.by && <p className="text-xs font-semibold text-emerald-300">{p.by} took it</p>}
             </div>
             <button onClick={() => setPops((l) => l.filter((x) => x.key !== p.key))} className="text-slate-500 hover:text-white" aria-label="Dismiss">
               <X className="w-4 h-4" />

@@ -79,6 +79,8 @@ export interface CallEvent {
   status: 'ringing' | 'answered' | 'ended' | 'unknown';
   /** The phone system said outright that nobody answered. */
   missed?: boolean;
+  /** Which colleague took it, from Biscuit's own phone system. */
+  by?: string;
 }
 
 const FROM_KEYS = ['from', 'caller', 'callerid', 'caller_id', 'callernumber', 'caller_number', 'cli', 'callingnumber', 'calling_number', 'ani', 'from_number', 'fromnumber', 'source', 'phonenumber', 'phone_number', 'number'];
@@ -160,6 +162,7 @@ export function parseCallEvent(body: string, contentType = ''): CallEvent | null
     direction,
     status,
     ...(missed ? { missed } : {}),
+    ...(typeof flat.by === 'string' && flat.by.trim() ? { by: flat.by.trim().slice(0, 60) } : {}),
   };
 }
 

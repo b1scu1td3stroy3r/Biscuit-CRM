@@ -737,7 +737,7 @@ export class BiscuitDB extends Dexie {
   bundles!: Table<import('./pricing').Bundle, string>;
   callReviews!: Table<import('./callReviewStore').CallReview, string>;
   phoneEvents!: Table<import('./missedCalls').PhoneEvent, string>;
-  phoneSetup!: Table<import('./missedCalls').PhoneSetup, string>;
+  phoneSetup!: Table<import('./missedCalls').PhoneSetup | import('./phonePlan').PhonePlan, string>;
   callCampaigns!: Table<import('./callCampaigns').CallCampaign, string>;
   callCampaignPeople!: Table<import('./callCampaigns').CampaignPerson, string>;
   callScores!: Table<import('./callReviewStore').CallScore, string>;
