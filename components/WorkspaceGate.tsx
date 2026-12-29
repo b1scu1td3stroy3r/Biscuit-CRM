@@ -5,6 +5,7 @@
 // records are read, synced, backed up or emailed until it lets the app through.
 // The rules are in packages/storage/src/workspace.ts.
 
+import AgreeTerms from './AgreeTerms';
 import AppLock from './AppLock';
 import { AskPasscode, SetPasscode } from './PasscodeCard';
 import ServerPasswordPrompt from './ServerPasswordPrompt';
@@ -103,6 +104,8 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
   const proven = useRef<WebDavConfig | null>(null);
   const connecting = useRef<Cloud | null>(null);
   const hasRecords = useRef(false);
+  /** Who has been let in, so the terms are agreed to by them. */
+  const who = useRef<Account | null>(null);
   const [, redraw] = useState(0);
 
   /** Decides what this account may open. `fresh` means they signed in just now. */
@@ -110,6 +113,7 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
     if (account.provider === 'server' && (!proven.current || serverAccountId(proven.current) !== account.id)) throw new Error('Sign in to your server first.');
     if (currentWorkspace().sample) await seedSampleBusiness();
     if (await settleHome()) return window.location.reload();
+    who.current = account;
     const records = businessRecords(await buildSnapshot());
     hasRecords.current = records > 0;
     const access = accessFor(account, records);
@@ -261,6 +265,7 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
   })();
   /** Opens data that has no proven owner. A server account then takes over from the typed name. */
   const claim = (a: Account) => withPasscode(undefined, () => {
+    who.current = a;
     addOwner(a);
     if (a.provider === 'server') dropNameOnlyOwners();
     adoptServer(a);
@@ -268,7 +273,7 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
   });
 
   if (state.at === 'open' && hasRecords.current && offerPasscode()) return <SetPasscode onDone={() => { localStorage.setItem(PASSCODE_ASKED, '1'); redraw((n) => n + 1); }} />;
-  if (state.at === 'open') return <AppLock onSignOut={async () => { await signOutCompletely(); window.location.replace('/'); }}>{children}<ServerPasswordPrompt /></AppLock>;
+  if (state.at === 'open') return <AppLock onSignOut={async () => { await signOutCompletely(); window.location.replace('/'); }}><AgreeTerms who={currentWorkspace().sample ? null : who.current} hasRecords={hasRecords.current} onSignOut={goBack}>{children}<ServerPasswordPrompt /></AgreeTerms></AppLock>;
   if (state.at === 'passcode') return <AskPasscode settings={state.settings} onRight={state.then} onBack={goBack} />;
   if (state.at === 'checking' || state.at === 'signed-out') {
     return (

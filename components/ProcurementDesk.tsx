@@ -2,6 +2,7 @@
 
 import { locale, taxWord, TaxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
+import { useInMoney } from './InMoney';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../packages/storage/src/db';
 import {
@@ -47,7 +48,8 @@ import { downloadCsv } from '../packages/storage/src/csv';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
 import { RecordTalkWindow } from './RecordTalk';
-import { useOpenRecord } from './openRecord';
+import { useOpenRecord, useWanted } from './openRecord';
+import { BoardItems, useBoardLinks } from './BoardItems';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 import { homeSign, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
@@ -155,9 +157,11 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   // Vendors, purchase orders and quotes live in their own tables (recordTables.ts),
   // shared live with every other screen.
   const [vendors, setVendors] = useRecords<Vendor>('procurementVendors');
-  const supplierFields = useHasOwn('supplier');
+  const ownSupplierFields = useHasOwn('supplier'), onBoards = useBoardLinks('supplier'), supplierFields = ownSupplierFields || onBoards;
   const [openVendor, setOpenVendor] = useState('');
   const [talk, setTalk] = useState<{ id: string; name: string } | null>(null);
+  useOpenRecord('supplier', (id) => { setActiveTab('vendors'); setOpenVendor(id); });
+  useWanted('stock', () => setActiveTab('stock'));
   useOpenRecord('purchase', (id) => { setActiveTab('pos'); void db.table('purchaseOrders').get(id).then((o: any) => o && setTalk({ id, name: o.poNumber })); });
   const [pos, setPos] = useRecords<PurchaseOrder>('purchaseOrders');
   const [quotes, setQuotes] = useRecords<VendorQuote>('vendorQuotes');
@@ -246,7 +250,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const committedPOs = filteredPOs.filter((p) => p.status !== 'Draft' && p.status !== 'Cancelled');
   const totalPOSpend = committedPOs.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + (Number(q.totalAmount) || 0), 0);
-  const costs = useCosts();
+  const costs = useCosts(), inMoney = useInMoney();
   /** A price, or why there isn't one. Never nothing, or £0. */
   const priced = (n: number | undefined) => (costs.hidden ? 'Hidden' : n == null ? 'No price yet' : `${homeSign()}${Number(n).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   /** An order started by someone who couldn't see what it would cost. */
@@ -347,7 +351,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     const poId = `po-${Date.now()}`;
     const gate = blind ? { ok: false, who: costs.ask } : await needsSignOff(poId, poNum, newPO.vendorName, calculatedAmount);
     // Nothing is paid until it's approved.
-    const isCard = newPO.paymentType === 'Card Upfront' && gate.ok;
+    const isCard = newPO.paymentType === 'Card Upfront' && gate.ok && !inMoney;
     const entry: PurchaseOrder = {
       id: poId,
       poNumber: poNum,
@@ -915,7 +919,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               {vendors.map(v => (
                 <React.Fragment key={v.id}>
                 <tr className="hover:bg-slate-800/40 transition">
-                  <th scope="row" className="py-3 px-4 font-bold text-white">{v.name}{supplierFields && <button aria-expanded={openVendor === v.id} aria-label={`More about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</th>
+                  <th scope="row" className="py-3 px-4 font-bold text-white">{v.name}{supplierFields && <button aria-expanded={openVendor === v.id} aria-label={`${openVendor === v.id ? 'Less' : 'More'} about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</th>
                   <td className="py-3 px-4 text-slate-300">{v.contact}</td>
                   <td className="py-3 px-4 text-slate-400">{v.email}</td>
                   <td className="py-3 px-4 font-mono text-purple-300">{v.vatNumber}</td>
@@ -930,7 +934,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     </span>
                   </td>
                 </tr>
-                {openVendor === v.id && <tr><td colSpan={6} className="space-y-2 px-4 pb-3"><OwnFieldsCard on="supplier" id={v.id} values={v.customFields} /><LockedDetails on="supplier" id={v.id} /></td></tr>}
+                {openVendor === v.id && <tr><td colSpan={6} className="space-y-2 px-4 pb-3"><OwnFieldsCard on="supplier" id={v.id} values={v.customFields} /><LockedDetails on="supplier" id={v.id} /><BoardItems kind="supplier" id={v.id} /></td></tr>}
                 </React.Fragment>
               ))}
             </tbody>
@@ -1071,6 +1075,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   </button>
                   <button aria-pressed={newPO.paymentType === 'Card Upfront'}
                     type="button"
+                    disabled={!!inMoney}
                     onClick={() => setNewPO({ ...newPO, paymentType: 'Card Upfront' })}
                     className={`p-2 rounded-xl border text-left text-xs font-bold transition ${
                       newPO.paymentType === 'Card Upfront'
@@ -1079,7 +1084,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     }`}
                   >
                     <div>Procurement Card Upfront</div>
-                    <div className="text-[10px] font-normal text-slate-400">Immediate settlement</div>
+                    <div className="text-[10px] font-normal text-slate-400">{inMoney ? `This goes straight in the books, which are in Money. Ask ${inMoney.ask}.` : 'Immediate settlement'}</div>
                   </button>
                 </div>
               </div>

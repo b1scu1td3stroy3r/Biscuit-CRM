@@ -8,14 +8,17 @@
 // cleanItem check the shape of everything before a screen uses it.
 
 import { locale } from './country';
+import { isLinkType, LinkType, withLinks } from './boardLinks';
+import { cleanPics, Pic, sayPics } from './boardPics';
+import { addsUp, Checks, cleanChecks, cleanSums, sayDays, Sum } from './boardSums';
 import type { BoardScope } from './whiteboard';
 import { validDate } from './leave';
 import { home, homeUnit } from './homeCurrency';
 
-export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item';
+export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item' | LinkType | 'photo';
 export const FIELD_LABEL: Record<FieldType, string> = {
   status: 'Choices (status, stage, type)', text: 'Short text', notes: 'Notes', number: 'Number', money: `Money (${homeUnit()})`, hours: 'Hours of work', percent: 'Percentage done',
-  date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board',
+  date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board', job: 'Job', supplier: 'Supplier', stock: 'Something in stock', photo: 'Photos',
 };
 export const FIELD_TYPES = Object.keys(FIELD_LABEL) as FieldType[];
 
@@ -32,11 +35,15 @@ export interface Field {
   deadline?: boolean;
   /** For 'item': the board it points at. */
   boardId?: string;
+  /** Worked out, not typed (boardSums.ts). Only on boards that have been loaded to show: it's never saved here. */
+  calc?: Sum;
+  /** Why it can't be worked out. */
+  broken?: string;
 }
 
 /** A person, customer or item: found by an ID every computer shares, with the name as it was in case they've gone. */
 export interface Ref { id: string; name: string }
-export type Value = string | number | boolean | Ref;
+export type Value = string | number | boolean | Ref | Pic[];
 
 export interface WorkBoard {
   id: string;
@@ -47,6 +54,11 @@ export interface WorkBoard {
   /** Who it's for: the same groups as the whiteboard. 'personal:' boards never leave this computer. */
   scope: BoardScope;
   fields: Field[];
+  /** Columns that work something out, and what the others insist on. Beside `fields`, where older versions leave them alone. */
+  sums?: Sum[];
+  checks?: Checks;
+  /** Columns kept beside the others when it's saved (boardLinks.ts). Once it's been read, only kinds a newer version added. */
+  links?: unknown[];
   createdById?: number;
   createdAt: string;
   updatedAt: string;
@@ -97,7 +109,8 @@ export function cleanValue(f: Field, v: unknown): Value | undefined {
     case 'link': return typeof v === 'string' ? safeLink(v)?.slice(0, 500) : undefined;
     case 'date': return typeof v === 'string' && validDate(v) ? v : undefined;
     case 'tick': return v === true ? true : undefined;
-    case 'person': case 'customer': case 'item': return isRef(v) && v.id ? { id: v.id.slice(0, 80), name: v.name.slice(0, 200) } : undefined;
+    case 'photo': return cleanPics(v);
+    case 'person': case 'customer': case 'item': case 'job': case 'supplier': case 'stock': return isRef(v) && v.id ? { id: v.id.slice(0, 80), name: v.name.slice(0, 200) } : undefined;
     default: {
       const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/[£,%\s]/g, '')) : NaN;
       if (!Number.isFinite(n) || Math.abs(n) > 1e12) return undefined;
@@ -109,7 +122,7 @@ export function cleanValue(f: Field, v: unknown): Value | undefined {
 }
 
 function cleanField(x: any): Field | null {
-  if (!x || typeof x !== 'object' || !goodId(x.id) || !FIELD_TYPES.includes(x.type)) return null;
+  if (!x || typeof x !== 'object' || x.calc || !goodId(x.id) || !FIELD_TYPES.includes(x.type)) return null;
   const f: Field = { id: x.id, name: str(x.name, 60) || 'Untitled', type: x.type };
   if (f.type === 'status') {
     const seen = new Set<string>();
@@ -139,7 +152,8 @@ export function cleanFields(raw: unknown): Field[] {
 
 export function cleanBoard(x: any): WorkBoard | null {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || typeof x.scope !== 'string') return null;
-  return { ...x, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, app: str(x.app, 80) || undefined, fields: cleanFields(x.fields), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
+  const put = withLinks(cleanFields(x.fields), x.links, MAX_FIELDS), fields = put.fields, sums = cleanSums(x.sums, fields), checks = cleanChecks({ ...(x.checks && typeof x.checks === 'object' ? x.checks : {}), ...put.checks }, fields), { sums: _s, checks: _c, links: _l, ...rest } = x;
+  return { ...rest, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, app: str(x.app, 80) || undefined, fields, ...(put.left.length ? { links: put.left } : {}), ...(sums.length ? { sums } : {}), ...(Object.keys(checks).length ? { checks } : {}), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
 }
 
 export function cleanItem(x: any, fields: Field[]): WorkItem | null {
@@ -170,6 +184,8 @@ const uk = (d: string) => d.split('-').reverse().join('/');
 export function showValue(f: Field, v: Value | undefined): string {
   if (v === undefined) return '';
   if (isRef(v)) return v.name;
+  if (Array.isArray(v)) return sayPics(v.length);
+  if (f.calc?.kind === 'days') return sayDays(Number(v), f.calc.way);
   switch (f.type) {
     case 'status': return f.options?.find((o) => o.id === v)?.label ?? '';
     case 'money': return Number(v).toLocaleString(locale(), { style: 'currency', currency: home() });
@@ -212,7 +228,7 @@ export function arrange(b: WorkBoard, items: WorkItem[], look: Look): WorkItem[]
 export function totals(b: Pick<WorkBoard, 'fields'>, items: WorkItem[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of b.fields) {
-    if (!['number', 'money', 'hours', 'percent'].includes(f.type)) continue;
+    if (!['number', 'money', 'hours', 'percent'].includes(f.type) || !addsUp(f)) continue;
     const ns = items.map((i) => i.values[f.id]).filter((v): v is number => typeof v === 'number');
     if (!ns.length) continue;
     const sum = ns.reduce((a, n) => a + n, 0);

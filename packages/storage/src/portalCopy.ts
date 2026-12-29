@@ -6,11 +6,14 @@
 
 import type { Contact } from './db';
 import type { Party, RawTalk } from './outsideChat';
+import { dayHere } from './country';
+import { isHome } from './homeCurrency';
+import { placeHere } from './portalHtml';
 import { portalFileId } from './portalKeys';
 import { MAX_PORTAL_FILE } from './portalStore';
 import { addDays, belongsTo, CompanyDetails, Invoice, invoiceTotals, lineNet } from './invoicing';
 import type { Job } from './jobs';
-import { cleanCopy, londonDay, MAX_INVOICES, MAX_LINES, MAX_QUOTES, MAX_VISITS, PortalContract, PortalCopy, PortalPurchase, TalkMessage } from './portalPage';
+import { cleanCopy, MAX_INVOICES, MAX_LINES, MAX_QUOTES, MAX_VISITS, PortalContract, PortalCopy, PortalPurchase, TalkMessage } from './portalPage';
 import type { PortalOrder, PortalShop } from './portalOrder';
 import { lineText, lineTotals, Quote, quoteTotals } from './quoting';
 
@@ -39,7 +42,7 @@ export function buildTalk(talk: RawTalk[], named: Named, onPage: (kind: string, 
 }
 /** A supplier's page: the conversation, and the orders they've been sent. */
 export function buildSupplierCopy(p: Party, company: CompanyDetails, talk: RawTalk[] | null, purchases: PortalPurchase[], named: Named, now = Date.now()): PortalCopy {
-  return cleanCopy({ supplier: true, business: { name: company.name, phone: company.phone, email: company.email }, customer: p.name, updated: now, trimmed: purchases.length > 50, purchases, talk: talk && buildTalk(talk, named, (kind, n) => kind === 'purchase' && purchases.some((o) => o.number === n)) });
+  return cleanCopy({ supplier: true, place: placeHere(), business: { name: company.name, phone: company.phone, email: company.email }, customer: p.name, updated: now, trimmed: purchases.length > 50, purchases, talk: talk && buildTalk(talk, named, (kind, n) => kind === 'purchase' && purchases.some((o) => o.number === n)) });
 }
 
 const newest = <T>(rows: T[], by: (r: T) => string) => [...rows].sort((a, b) => by(b).localeCompare(by(a)));
@@ -47,7 +50,7 @@ const bytes = (c: PortalCopy) => new TextEncoder().encode(JSON.stringify(c)).len
 const n = (v: unknown) => Number(v) || 0;
 
 export function buildCopy(d: PortalSource, now = Date.now()): PortalCopy {
-  const today = londonDay(now), twoYears = addDays(today, -730), lastYear = addDays(today, -365), { contact } = d;
+  const today = dayHere(now), twoYears = addDays(today, -730), lastYear = addDays(today, -365), { contact } = d;
   const invoices = d.invoices
     .filter((i) => belongsTo(i, contact) && !!i.number && !!i.issueDate && ['issued', 'sent', 'part_paid', 'paid'].includes(i.status))
     .map((i) => ({ i, t: invoiceTotals(i) }))
@@ -59,6 +62,7 @@ export function buildCopy(d: PortalSource, now = Date.now()): PortalCopy {
 
   // cleanCopy drops anything not named in it, and is what the preview and the portal both show.
   const copy = cleanCopy({
+    place: placeHere(),
     business: { name: d.company.name, phone: d.company.phone, email: d.company.email },
     customer: contact.company || contact.name,
     updated: now,
@@ -66,7 +70,7 @@ export function buildCopy(d: PortalSource, now = Date.now()): PortalCopy {
     invoices: ordered.map(({ i, t }) => ({
       number: i.number, issued: i.issueDate, due: i.dueDate, currency: i.currency, net: t.net, vat: t.vat, total: t.gross, paid: t.paid, owed: t.balance,
       // Only while the link is for exactly what's owed. A different amount means it's about to be replaced.
-      pay: i.payLink && !i.payLink.closed && i.currency === 'GBP' && i.payLink.amount === t.balance ? i.payLink.url : '',
+      pay: i.payLink && !i.payLink.closed && isHome(i.currency) && i.payLink.amount === t.balance ? i.payLink.url : '',
       // Part of a list would look like all of it, so a very long one is left to the emailed invoice.
       lines: i.lines.length > MAX_LINES ? [] : i.lines.map((l) => ({ what: l.description, qty: n(l.quantity), each: n(l.unitPrice), off: 0, net: lineNet(l) })),
     })),

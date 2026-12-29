@@ -38,7 +38,7 @@ A rate can't be edited, because that would change invoices you've already sent. 
 
 ## With a team
 
-Everyone shares one list. What a rate means is kept in each line of an invoice, so it's right even on a computer that hasn't had the list yet.
+Everyone shares one list. If two people change it while apart, every rate either of them added is kept, and the last thing said about each one counts. A change by anyone except the person who first set them waits until a director or Finance has said yes. What a rate means is kept in each line of an invoice, so it's right even on a computer that hasn't had the list yet.
 
 ## How it works
 

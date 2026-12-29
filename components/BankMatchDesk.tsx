@@ -4,12 +4,13 @@
 // then deal with the rest one click at a time. Lines are saved, so a
 // half-finished reconciliation is still there next visit.
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Landmark, Sparkles, Check, EyeOff } from 'lucide-react';
 import { TaxWord, taxWord } from '../packages/storage/src/country';
 import { db, BankStatementLine, JournalEntry } from '../packages/storage/src/db';
-import { MatchCandidate, parseBankFile, planMatches, Payable } from '../packages/storage/src/bankMatch';
+import { MatchCandidate, readBankFile, planMatches, Payable } from '../packages/storage/src/bankMatch';
 import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched, tickOffRecorded } from '../packages/storage/src/bankMatchStore';
 import { Invoice } from '../packages/storage/src/invoicing';
 import { CARD_COMPANIES, feeFor, likelyPayout, recordPayout, waitingPayouts } from '../packages/storage/src/cardPayouts';
@@ -21,7 +22,7 @@ import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode, usualBuy, usualCode }
 import StatementFolder from './StatementFolder';
 import { homeSign } from '../packages/storage/src/homeCurrency';
 
-export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
+function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
   const [lines, setLines] = useState<BankStatementLine[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payables, setPayables] = useState<Payable[]>([]);
@@ -65,12 +66,13 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setNotice('');
     run(async () => {
-      const parsed = parseBankFile(file.name, await file.text());
+      const { lines: parsed, turned } = readBankFile(file.name, await file.text());
       if (!parsed.length) throw new Error('No transactions found in that file. Export it from your bank as CSV or OFX.');
       const { added, skipped } = await importBankLines(parsed);
       const { matched, suggested } = await autoMatch(vatBasis);
-      setNotice(`${added} line${added === 1 ? '' : 's'} added${skipped ? `, ${skipped} already here` : ''}. ${matched} matched automatically${suggested ? `, ${suggested} with suggestions` : ''}.`);
+      setNotice(`${added} line${added === 1 ? '' : 's'} added${skipped ? `, ${skipped} already here` : ''}. ${matched} matched automatically${suggested ? `, ${suggested} with suggestions` : ''}.${turned ? ` The dates in that file are ${turned} first, so that’s how they were read.` : ''}`);
     });
   };
 
@@ -222,3 +224,5 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
     </div>
   );
 }
+
+export default needsBooks(BankMatchDesk, 'Bank statements are matched by someone who can open the books.');

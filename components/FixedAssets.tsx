@@ -3,6 +3,7 @@
 // Vans, machines and other things the business keeps: what they cost, what
 // they're worth now, and the monthly depreciation (fixedAssets.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus } from 'lucide-react';
@@ -10,7 +11,7 @@ import { dayHere, locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { assetProblem, chargesDue, CostFrom, disposeAsset, FixedAsset, lastFullMonth, matchingCosts, runDepreciation, saveAsset } from '../packages/storage/src/fixedAssets';
 import { ukDate } from '../packages/storage/src/invoicing';
-import { home, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const today = () => dayHere();
@@ -20,10 +21,10 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const CATEGORIES: FixedAsset['category'][] = ['Equipment', 'Vehicles', 'Computers & IT', 'Leasehold', 'Fixtures & Fittings'];
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-type Form = { id?: string; name: string; category: FixedAsset['category']; purchaseDate: string; cost: string; end: string; method: FixedAsset['method']; years: string; rate: string; soFar: string; from: string };
-const blank = (): Form => ({ name: '', category: 'Equipment', purchaseDate: today(), cost: '', end: '0', method: 'Straight Line', years: '3', rate: '25', soFar: '0', from: '' });
+type Form = { id?: string; name: string; category: FixedAsset['category']; purchaseDate: string; cost: string; end: string; method: FixedAsset['method']; years: string; rate: string; soFar: string; from: string; car: '' | 'yes' | 'no' };
+const blank = (): Form => ({ name: '', category: 'Equipment', purchaseDate: today(), cost: '', end: '0', method: 'Straight Line', years: '3', rate: '25', soFar: '0', from: '', car: '' });
 
-export default function FixedAssets() {
+function FixedAssets() {
   const [assets, setAssets] = useState<FixedAsset[]>([]);
   const [ledger, setLedger] = useState<JournalEntry[]>([]);
   const [form, setForm] = useState<Form | null>(null);
@@ -45,6 +46,7 @@ export default function FixedAssets() {
     if (!form) return;
     run(async () => {
       if (!form.name.trim()) throw new Error('Say what it is.');
+      if (form.category === 'Vehicles' && ukTax() && !form.car) throw new Error('Say whether it’s a car.');
       const match = matches.find((m) => `ledger:${m.id}` === form.from);
       const from: CostFrom | null = match ? { kind: 'ledger', account: match.debitAccount } : form.from === 'owner' ? { kind: 'owner' } : form.from === 'already' ? { kind: 'already' } : null;
       if (!from) throw new Error('Choose how it’s in the books already, so it isn’t counted twice.');
@@ -54,6 +56,7 @@ export default function FixedAssets() {
       await saveAsset({
         ...(old ?? {}), id: form.id, name: form.name.trim(), category: form.category, purchaseDate: form.purchaseDate, costBasis: Number(form.cost), salvageValue: Number(form.end) || 0,
         usefulLifeYears: Number(form.years) || 0, method: form.method, yearlyRatePct: Number(form.rate) || 0, accumulatedDepreciation: soFar,
+        car: form.category === 'Vehicles' && form.car ? form.car === 'yes' : undefined,
         // What's been charged already runs to the last full month; the next charge is the one after.
         chargedTo: soFar > 0 ? to : undefined,
       }, from);
@@ -92,6 +95,7 @@ export default function FixedAssets() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className={`${label} lg:col-span-2`}>What is it?<input className={input} maxLength={100} value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ford Transit, table saw" /></label>
             <label className={label}>Kind<select className={input} value={form.category} onChange={(e) => set({ category: e.target.value as Form['category'] })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            {form.category === 'Vehicles' && ukTax() && <label className={label}>Is it a car?<select className={input} value={form.car} onChange={(e) => set({ car: e.target.value as Form['car'] })}><option value="">Choose</option><option value="yes">Yes, a car</option><option value="no">No, a van, lorry or motorbike</option></select></label>}
             <label className={label}>Bought on<input type="date" max={today()} className={input} value={form.purchaseDate} onChange={(e) => set({ purchaseDate: e.target.value, from: '' })} /></label>
             <label className={label}>Cost, without VAT you reclaimed ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={form.cost} onChange={(e) => set({ cost: e.target.value, from: '' })} /></label>
             <label className={label}>Worth at the end ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={form.end} onChange={(e) => set({ end: e.target.value })} /></label>
@@ -122,7 +126,8 @@ export default function FixedAssets() {
                 const problem = assetProblem(a) ?? (a.onBalanceSheet ? null : 'Not on the balance sheet yet.');
                 return (
                   <tr key={a.id}>
-                    <th scope="row" className="p-3"><span className="block font-semibold">{a.name}</span><span className="block text-slate-400">{a.category} · {a.method === 'Straight Line' ? `${a.usefulLifeYears} ${a.usefulLifeYears === 1 ? 'year' : 'years'}` : `${a.yearlyRatePct || '?'}% a year`}{a.chargedTo ? ` · charged to ${monthName(a.chargedTo)}` : ''}</span>{problem && <span className="block text-amber-300">{problem}</span>}</th>
+                    <th scope="row" className="p-3"><span className="block font-semibold">{a.name}</span><span className="block text-slate-400">{a.category} · {a.method === 'Straight Line' ? `${a.usefulLifeYears} ${a.usefulLifeYears === 1 ? 'year' : 'years'}` : `${a.yearlyRatePct || '?'}% a year`}{a.chargedTo ? ` · charged to ${monthName(a.chargedTo)}` : ''}</span>{problem && <span className="block text-amber-300">{problem}</span>}
+                      {a.category === 'Vehicles' && a.onBalanceSheet && ukTax() && a.car === undefined && <span className="mt-1 block font-normal text-amber-300">Is it a car? Income Tax treats cars differently. {([['Yes', true], ['No', false]] as const).map(([t, car]) => <button key={t} aria-label={`${t}, ${a.name} ${car ? 'is' : 'isn’t'} a car`} onClick={() => run(async () => { await db.fixedAssets.update(a.id, { car } as Partial<FixedAsset>); return `${a.name} is down as ${car ? 'a car' : 'not a car'}.`; })} className="mr-2 underline">{t}</button>)}</span>}</th>
                     <td className="whitespace-nowrap p-3">{ukDate(a.purchaseDate)}</td>
                     <td className="p-3 text-right tabular-nums">{gbp(a.costBasis)}</td>
                     <td className="p-3 text-right tabular-nums">{gbp(a.accumulatedDepreciation)}</td>
@@ -130,7 +135,7 @@ export default function FixedAssets() {
                     <td className="p-3 text-right">
                       {a.onBalanceSheet
                         ? <button onClick={() => { setMsg(null); setSelling({ id: a.id, on: today(), amount: '' }); }} className="text-slate-300 underline">Sold or scrapped</button>
-                        : <button onClick={() => { setMsg(null); setForm({ id: a.id, name: a.name, category: a.category, purchaseDate: a.purchaseDate, cost: String(a.costBasis), end: String(a.salvageValue), method: a.method, years: String(a.usefulLifeYears), rate: String(a.yearlyRatePct ?? 25), soFar: String(a.accumulatedDepreciation), from: '' }); }} className="text-amber-300 underline">Finish</button>}
+                        : <button onClick={() => { setMsg(null); setForm({ id: a.id, name: a.name, category: a.category, purchaseDate: a.purchaseDate, cost: String(a.costBasis), end: String(a.salvageValue), method: a.method, years: String(a.usefulLifeYears), rate: String(a.yearlyRatePct ?? 25), soFar: String(a.accumulatedDepreciation), from: '', car: a.car === undefined ? '' : a.car ? 'yes' : 'no' }); }} className="text-amber-300 underline">Finish</button>}
                     </td>
                   </tr>
                 );
@@ -155,3 +160,5 @@ export default function FixedAssets() {
     </section>
   );
 }
+
+export default needsBooks(FixedAssets, 'What the business owns, and what it’s worth now, is part of the books.');

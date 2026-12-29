@@ -3,6 +3,7 @@
 // What's owed, what came in and went out, and the way in to the fuller
 // accounts screens. Figures come from the invoices and the ledger.
 
+import { InMoneyNote, useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ChevronRight } from 'lucide-react';
@@ -36,18 +37,21 @@ const MORE: [MoneyScreen, string, string][] = [
   ['dashboard', 'Full accounts', 'Every figure, the ledger, and profit and loss.'],
 ];
 
+/** What still works without the books. */
+const WITHOUT_BOOKS = new Set<MoneyScreen>(['expenses', 'time', 'credit_control', 'tax_rates']);
 const UK_ONLY = new Set<MoneyScreen>(['payroll', 'cis', 'tax_hmrc', 'income_tax']);
 
 export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => void; onOpen: (s: MoneyScreen) => void }) {
-  const [data, setData] = useState<{ invoices: Invoice[]; ledger: JournalEntry[] } | null>(null);
+  const [data, setData] = useState<{ invoices: Invoice[]; ledger: JournalEntry[] } | null>(null), inMoney = useInMoney();
   useEffect(() => {
     const sub = liveQuery(() => Promise.all([db.invoices.toArray(), db.journalEntries.toArray()])).subscribe({ next: ([invoices, ledger]) => setData({ invoices, ledger }), error: () => setData({ invoices: [], ledger: [] }) });
     return () => sub.unsubscribe();
   }, []);
   const m = useMemo(() => data && moneySummary(data.invoices, data.ledger, dayHere()), [data]);
   if (!m) return <p className="text-sm text-slate-400">Adding it up…</p>;
-  const cards: [string, number, string][] = [
-    ['Owed to you', m.owed, m.overdue > 0 ? `${gbp(m.overdue)} of it is overdue` : 'None of it is overdue'],
+  const owed: [string, number, string] = ['Owed to you', m.owed, m.overdue > 0 ? `${gbp(m.overdue)} of it is overdue` : 'None of it is overdue'];
+  const cards: [string, number, string][] = inMoney ? [owed] : [
+    owed,
     ['In this month', m.monthIn, 'Money received'],
     ['Out this month', m.monthOut, 'Money paid'],
     [m.profit < 0 ? 'Loss this tax year' : 'Profit this tax year', Math.abs(m.profit), `Before tax, since ${ukDate(m.taxYearFrom)}`],
@@ -68,7 +72,8 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
           </div>
         ))}
       </div>
-      <p className="text-xs text-slate-400">These only count what’s been recorded in Biscuit. Money in and out includes any {taxWord()}.</p>
+      {inMoney ? <InMoneyNote who={inMoney}>Money in and out, profit, bills and the bank are there. You can still send invoices, take payments and see who owes what.</InMoneyNote>
+        : <p className="text-xs text-slate-400">These only count what’s been recorded in Biscuit. Money in and out includes any {taxWord()}.</p>}
       {m.late.length > 0 && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -82,7 +87,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
         </div>
       )}
       <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/40">
-        {MORE.filter(([id]) => (ukTax() ? id !== 'tax_rates' : !UK_ONLY.has(id))).map(([id, label, text]) => (
+        {MORE.filter(([id]) => (!inMoney || WITHOUT_BOOKS.has(id)) && (ukTax() ? id !== 'tax_rates' : !UK_ONLY.has(id))).map(([id, label, text]) => (
           <li key={id}><button onClick={() => onOpen(id)} className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-slate-800/60"><span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-slate-400">{text}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button></li>
         ))}
       </ul>

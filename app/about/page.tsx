@@ -1,12 +1,9 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { DONATE_URL, MAINTAINER, REPO, SECURITY_REPORT_URL, SUPPORT_EMAIL } from '../../lib/supportLinks';
 import pkg from '../../package.json';
+import { pageMetadata } from '../../lib/site';
 
-export const metadata = {
-  title: 'About Biscuit CRM',
-  description: 'Why Biscuit CRM exists, who makes it, how it stays free, and how far it has been tested.',
-  alternates: { canonical: '/about' },
-};
+export const metadata = pageMetadata('/about', 'About Biscuit CRM: Who Makes It and Why It’s Free', 'Why Terry White built Biscuit CRM, a free, open-source business app: the story behind the name, how it stays free, and how far it has been tested.');
 
 // Only say what the README's capability register backs up.
 export default function About() {
@@ -62,7 +59,7 @@ export default function About() {
       <ul>
         <li><strong>Your records are yours.</strong> They live in your browser and your own Google, Microsoft, folder or server. Biscuit has no database of them, and you can leave whenever you like.</li>
         <li><strong>Everything is free.</strong> No paid plan, no add-ons, and no features held back.</li>
-        <li><strong>No trackers.</strong> No analytics, no adverts, and no list of who uses it.</li>
+        <li><strong>No trackers.</strong> No analytics, no adverts, and no list of who uses it, apart from anyone who asks to be sent important notices.</li>
         <li><strong>Security you can check.</strong> The code is public, and so is the <a href={`${REPO}/blob/main/docs/threat-model.md`}>threat model</a>, including the gaps that are still open.</li>
         <li><strong>Honest about what&rsquo;s proven.</strong> The <a href={`${REPO}#capability-register`}>capability register</a> lists what has been tested, how, and what hasn&rsquo;t.</li>
       </ul>

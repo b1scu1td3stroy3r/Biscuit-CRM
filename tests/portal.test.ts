@@ -413,7 +413,7 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   it('tells Biscuit which links and devices there are, with nothing that opens one', async () => {
     time += 5 * DAY;
     const r = await biscuit('GET', pat.customer), said = await r.text();
-    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }], can: ['sign', 'order', 'talk'] });
+    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }], can: ['sign', 'order', 'talk', 'place'] });
     for (const s of [secretOf(pat), pat.linkSecret]) expect(said).not.toContain(s);
   });
 

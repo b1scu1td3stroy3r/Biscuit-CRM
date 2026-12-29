@@ -10,9 +10,11 @@
 
 import { country, countryFor, isCountry, Where } from './country';
 import { db, JournalEntry } from './db';
+import { needBooks } from './inMoney';
 import { toIsoDate } from './dates';
 import { Invoice, invoiceTotals } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
+import { currentVatBasis } from './invoiceStore';
 import { validDate } from './leave';
 import { newCode, openFile, sealFile, tidyCode } from './lockedFile';
 import { liveEntries, posting } from './postings';
@@ -40,7 +42,12 @@ export interface Item {
   status: 'open' | 'answered' | 'added' | 'declined';
   answer?: string;
 }
-export interface Books { id: string; business: string; /** What the books are kept in: pounds in files from before it could be anything else. */ currency: string; /** Where the business is. */ country: Where; vatNumber?: string; madeAt: string; startMonth: number; entries: BookEntry[]; invoices: BookInvoice[]; bills: BookBill[]; items: Item[] }
+/** An invoice's state in words. One that's past its date says so, whatever was last done with it. */
+export function invoiceState(i: Pick<BookInvoice, 'status' | 'due' | 'owed'>, on: string): string {
+  const said = i.status.replace(/_/g, ' ');
+  return i.status !== 'void' && i.owed > 0 && !!i.due && i.due < on ? (i.status === 'part_paid' ? 'overdue, part paid' : 'overdue') : said;
+}
+export interface Books { id: string; business: string; /** What the books are kept in: pounds in files from before it could be anything else. */ currency: string; /** Where the business is. */ country: Where; vatNumber?: string; madeAt: string; /** Whether VAT goes by invoices or by payments. Missing from files made before it was said. */ vatBasis?: 'invoice' | 'cash'; startMonth: number; entries: BookEntry[]; invoices: BookInvoice[]; bills: BookBill[]; items: Item[] }
 export interface Reply { id: string; items: Item[] }
 interface Settings { id: string; code: string; items: Item[] }
 
@@ -90,7 +97,7 @@ export async function openBooks(text: string, code: string): Promise<Books> {
   const b = await open('books', text, code);
   const m = num(b?.startMonth);
   return {
-    id: str(b?.id, 60), business: str(b?.business, 200) || 'Unnamed business', currency: /^[A-Z]{3}$/.test(b?.currency) ? b.currency : 'GBP', country: isCountry(b?.country) ? b.country : countryFor(/^[A-Z]{3}$/.test(b?.currency) ? b.currency : 'GBP'), vatNumber: str(b?.vatNumber, 20) || undefined, madeAt: str(b?.madeAt, 30), startMonth: m >= 1 && m <= 12 ? Math.trunc(m) : 4,
+    id: str(b?.id, 60), business: str(b?.business, 200) || 'Unnamed business', currency: /^[A-Z]{3}$/.test(b?.currency) ? b.currency : 'GBP', country: isCountry(b?.country) ? b.country : countryFor(/^[A-Z]{3}$/.test(b?.currency) ? b.currency : 'GBP'), vatNumber: str(b?.vatNumber, 20) || undefined, madeAt: str(b?.madeAt, 30), ...(b?.vatBasis === 'cash' || b?.vatBasis === 'invoice' ? { vatBasis: b.vatBasis } : {}), startMonth: m >= 1 && m <= 12 ? Math.trunc(m) : 4,
     entries: list(b?.entries).map((e) => ({ entryDate: str(e.entryDate, 30), reference: str(e.reference, 200), memo: str(e.memo, 500), debitAccount: str(e.debitAccount, 100), creditAccount: str(e.creditAccount, 100), amount: num(e.amount), reconciled: e.reconciled === true, createdAt: str(e.createdAt, 30), ...(e.vatCode ? { vatCode: str(e.vatCode, 200) as any } : {}), ...(typeof e.vatRate === 'number' ? { vatRate: num(e.vatRate) } : {}), ...(e.box6 ? { box6: num(e.box6) } : {}), ...(e.undoes ? { undoes: str(e.undoes, 200) } : {}) })),
     invoices: list(b?.invoices).map((i) => ({ number: str(i.number, 60), customer: str(i.customer, 200), date: str(i.date, 10), due: str(i.due, 10), currency: str(i.currency, 3), total: num(i.total), owed: num(i.owed), status: str(i.status, 20) })),
     bills: list(b?.bills).map((i) => ({ supplier: str(i.supplier, 200), reference: str(i.reference, 100), date: str(i.date, 10), net: num(i.net), vat: num(i.vat), total: num(i.total), paid: i.paid === true })),
@@ -118,12 +125,13 @@ export async function startSharing(): Promise<Settings> {
 
 /** Only the books: no contact details, bank details, staff, wages or notes. */
 export async function buildBooks(startMonth: number): Promise<Books> {
+  needBooks('This sends the books');
   const s = await accountantSettings();
   if (!s) throw new Error('Make a code first.');
   const { company } = await loadInvoiceSettings();
   const [entries, invoices, bills] = await Promise.all([db.journalEntries.toArray(), db.invoices.toArray() as Promise<Invoice[]>, db.table('financialTransactions').toArray() as Promise<any[]>]);
   return {
-    id: s.id, business: company.name || '', currency: home(), country: country(), vatNumber: company.vatNumber || undefined, madeAt: new Date().toISOString(), startMonth,
+    id: s.id, business: company.name || '', currency: home(), country: country(), vatNumber: company.vatNumber || undefined, madeAt: new Date().toISOString(), vatBasis: await currentVatBasis(), startMonth,
     entries: entries.map((e) => ({ entryDate: toIsoDate(e.entryDate) || String(e.entryDate ?? ''), reference: e.reference, memo: e.memo, debitAccount: e.debitAccount, creditAccount: e.creditAccount, amount: Number(e.amount) || 0, reconciled: !!e.reconciled, createdAt: e.createdAt, vatCode: e.vatCode, vatRate: e.vatRate, box6: e.box6, undoes: e.undoes })),
     invoices: invoices.filter((i) => i.status !== 'draft').map((i) => { const t = invoiceTotals(i); return { number: i.number, customer: i.customerName, date: i.issueDate ?? '', due: i.dueDate ?? '', currency: i.currency, total: t.gross, owed: i.status === 'void' ? 0 : t.balance, status: i.status }; }),
     bills: bills.filter((b) => b.category === 'Supplier Payable').map((b) => ({ supplier: b.counterparty ?? '', reference: b.invoiceNumber || b.reference || '', date: toIsoDate(b.invoiceDate || b.timestamp) || '', net: Number(b.netAmount) || 0, vat: Number(b.vatAmount) || 0, total: Number(b.cis?.billed ?? b.grossAmount) || 0, paid: b.status === 'Settled' })),

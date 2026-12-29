@@ -6,11 +6,12 @@
 import { ukTax } from '../packages/storage/src/homeCurrency';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, ImagePlus, Monitor, Plus, Smartphone, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, ImagePlus, Monitor, Plus, Smartphone, Trash2, Upload } from 'lucide-react';
 import { locale, taxWord, TaxWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Block, blockProblems, BlockKind, BLOCKS, allNews, byOrder, canPublish, changesSince, checkSite, Details, eventsNow, detailProblems, fileName, gapsIn, isHome, isLink, isNews, jobsNow, Kind, KINDS, Last, Legal, longDay, newBlock, pathOf, Problem, Site, slugOf, target, WebPage, WebPic, World } from '../packages/storage/src/website';
+import { connectWebsite, forgetWebsiteLink, loadWebsiteLink, lookAtWebsite, SiteState, updateWebsite, WebsiteError } from '../packages/storage/src/websitePublish';
 import { preview, safePic } from '../packages/storage/src/websitePages';
 import { addPic, deletePage, detailsFromInvoices, download, fillIn, movePage, newPage, postFromNews, prepare, readAll, savePage, saveSite, startSite, tidyPics } from '../packages/storage/src/websiteStore';
 
@@ -56,7 +57,7 @@ export default function Website({ me }: { me: Me }) {
   if (editing) return <PageEditor key={editing.id} start={editing} d={d} site={site} onClose={(m) => { setEditing(null); setMsg(m ?? ''); }} />;
   return (
     <section aria-label="Website" className="space-y-4">
-      <div role="tablist" aria-label="Website" className="flex flex-wrap gap-1">{([['pages', 'Pages'], ['news', 'News'], ['look', 'How it looks'], ['details', 'Business details'], ['out', 'Check and download']] as const).map(([v, t]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? `${btn} bg-slate-200 text-slate-950` : quiet} onClick={() => { setView(v); setMsg(''); }}>{t}</button>)}</div>
+      <div role="tablist" aria-label="Website" className="flex flex-wrap gap-1">{([['pages', 'Pages'], ['news', 'News'], ['look', 'How it looks'], ['details', 'Business details'], ['out', 'Check and publish']] as const).map(([v, t]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? `${btn} bg-slate-200 text-slate-950` : quiet} onClick={() => { setView(v); setMsg(''); }}>{t}</button>)}</div>
       {msg && <p role="status" className="text-sm text-emerald-300">{msg}</p>}
       {view === 'pages' && <Pages d={d} site={site} onEdit={(p) => { setMsg(''); setEditing(p); }} />}
       {view === 'news' && <News d={d} me={me} onEdit={(p) => { setMsg(''); setEditing(p); }} onSaid={setMsg} />}
@@ -72,7 +73,7 @@ function Start() {
   return (
     <section aria-label="Website" className={`${card} max-w-xl space-y-4`}>
       <h2 className="text-base font-bold text-white">Make a website</h2>
-      <p className="text-sm text-slate-300">You get a draft with a home page and four more, and Biscuit asks for the parts only you know. When you’re happy, you download it and put it on your own hosting. It’s yours, and it’s free apart from your own web address.</p>
+      <p className="text-sm text-slate-300">You get a draft with a home page and four more, and Biscuit asks for the parts only you know. When you’re happy, you put it on your own hosting. It’s yours, and it’s free apart from your own web address.</p>
       <label className={label}>What kind of business is it?<select className={input} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>{Object.entries(KINDS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       <label className={label}>What is it legally? The law asks different businesses to show different things.<select className={input} value={legal} onChange={(e) => setLegal(e.target.value as Legal)}><option value="">Choose one</option>{Object.entries(LEGAL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
@@ -140,7 +141,7 @@ function PageEditor({ start, d, site, onClose }: { start: WebPage; d: All; site:
   const set = (x: Partial<WebPage>) => setP({ ...p, ...x }), put = (blocks: Block[]) => set({ blocks }), change = (b: Block) => put(p.blocks.map((x) => (x.id === b.id ? b : x)));
   const shift = (i: number, by: number) => { const to = [...p.blocks]; [to[i], to[i + by]] = [to[i + by], to[i]]; put(to); };
   const pages = useMemo(() => [...d.pages.filter((x) => x.id !== p.id), { ...p, title: p.title || 'New page', slug: home ? '' : p.slug || slugOf(p.title) || 'new' }], [d.pages, p, home]);
-  const save = async (draft: boolean) => { setError(''); try { await savePage({ ...p, draft }); await tidyPics(); onClose(draft ? 'Saved as a draft. It won’t be in the website until you say it’s ready.' : news && p.day! > d.world.today ? `Saved. It goes in when you download the website on or after ${longDay(p.day!)}.` : 'Saved. It goes out the next time you download the website.'); } catch (e) { setError(why(e)); } };
+  const save = async (draft: boolean) => { setError(''); try { await savePage({ ...p, draft }); await tidyPics(); onClose(draft ? 'Saved as a draft. It won’t be in the website until you say it’s ready.' : news && p.day! > d.world.today ? `Saved. It goes in when you publish the website on or after ${longDay(p.day!)}.` : 'Saved. It goes out the next time you publish the website.'); } catch (e) { setError(why(e)); } };
   const vat = !!site.details.vat.trim();
   return (
     <section aria-label={start.title || (news ? 'New piece of news' : 'New page')} className="space-y-4">
@@ -187,8 +188,8 @@ function BlockEditor({ b, onChange, addPicTo, pages, pics, vat, world }: { world
     case 'quotes': return <>{title}<p className="text-xs text-slate-400">Only real ones, in their own words. Made-up reviews are against the law.</p><Items items={b.items} blank={{ text: '', who: '', agreed: false }} name="quote" onChange={(items) => onChange({ ...b, items })}>{(it, set, n) => <><textarea aria-label={`Quote ${n}`} placeholder="What they said" rows={3} className={input} maxLength={600} value={it.text} onChange={(e) => set({ text: e.target.value, agreed: false })} /><input aria-label={`Who said quote ${n}`} placeholder="Their name, as they want it" className={input} maxLength={100} value={it.who} onChange={(e) => set({ who: e.target.value, agreed: false })} /><label className="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" className="mt-0.5" checked={it.agreed} onChange={(e) => set({ agreed: e.target.checked })} />They agreed to these words and this name being on the website</label></>}</Items></>;
     case 'button': return <><label className={label}>What it says<input className={input} maxLength={60} value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} /></label><Where to={b.to} onChange={(to) => onChange({ ...b, to })} pages={pages} world={world} /></>;
     case 'news': return <>{title}<label className={label}>How much<select className={input} value={b.most} onChange={(e) => onChange({ ...b, most: Number(e.target.value) })}><option value={3}>The newest 3</option><option value={6}>The newest 6</option><option value={0}>All of it</option></select><span className="block text-slate-400">It fills itself in from the News tab.</span></label></>;
-    case 'events': return <>{title}<p className="text-xs text-slate-300">{eventsNow(world).length ? `It lists the events people can book now: ${eventsNow(world).map((x) => x.title).join(', ')}.` : 'You have no events on the web now, so it says so. Put one up under Marketing → Events.'} It’s up to date each time you download the website, and not in between.</p></>;
-    case 'jobs': return <>{title}<p className="text-xs text-slate-300">{jobsNow(world).length ? `It lists the jobs you have on the web now: ${jobsNow(world).map((j) => j.title).join(', ')}.` : 'You have no jobs on the web now, so it says so. Put one up under Employee Hub → Hiring, starters & compliance.'} It’s up to date each time you download the website, and not in between.</p></>;
+    case 'events': return <>{title}<p className="text-xs text-slate-300">{eventsNow(world).length ? `It lists the events people can book now: ${eventsNow(world).map((x) => x.title).join(', ')}.` : 'You have no events on the web now, so it says so. Put one up under Marketing → Events.'} It’s up to date each time you publish the website, and not in between.</p></>;
+    case 'jobs': return <>{title}<p className="text-xs text-slate-300">{jobsNow(world).length ? `It lists the jobs you have on the web now: ${jobsNow(world).map((j) => j.title).join(', ')}.` : 'You have no jobs on the web now, so it says so. Put one up under Employee Hub → Hiring, starters & compliance.'} It’s up to date each time you publish the website, and not in between.</p></>;
     case 'place': return <>{title}<label className={label}>Address<textarea rows={4} className={input} maxLength={400} value={b.address} onChange={(e) => onChange({ ...b, address: e.target.value })} /><span className="block text-slate-400">It’s followed by a link to a map. Nothing is loaded from the map’s owner until someone presses it.</span></label></>;
   }
 }
@@ -208,16 +209,16 @@ function LinkEditor({ start, d, onClose }: { start: WebPage; d: All; onClose: (m
       <Where to={p.to ?? ''} onChange={(to) => setP({ ...p, to })} pages={d.pages} world={d.world} />
       {p.to && !ok && <p className="text-xs text-amber-200">That doesn’t work yet. A web address has to start with https://.</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      <div className="flex gap-2"><button className={go} disabled={!ok || !p.title.trim()} onClick={async () => { setError(''); try { await savePage(p); onClose('Saved. It goes out the next time you download the website.'); } catch (e) { setError(why(e)); } }}>Save</button><button className={quiet} onClick={() => onClose()}>Cancel</button></div>
+      <div className="flex gap-2"><button className={go} disabled={!ok || !p.title.trim()} onClick={async () => { setError(''); try { await savePage(p); onClose('Saved. It goes out the next time you publish the website.'); } catch (e) { setError(why(e)); } }}>Save</button><button className={quiet} onClick={() => onClose()}>Cancel</button></div>
     </section>
   );
 }
 function News({ d, me, onEdit, onSaid }: { d: All; me: Me; onEdit: (p: WebPage) => void; onSaid: (m: string) => void }) {
   const [error, setError] = useState(''), news = allNews(d.pages), run = (f: () => Promise<unknown>) => { setError(''); onSaid(''); f().catch((e) => setError(why(e))); };
-  const state = (p: WebPage) => (p.draft ? 'draft' : p.day! > d.world.today ? 'waiting for its day' : d.last?.files[`${pathOf(p)}index.html`] ? 'in the last download' : 'ready for the next download');
+  const state = (p: WebPage) => (p.draft ? 'draft' : p.day! > d.world.today ? 'waiting for its day' : (d.last?.web?.files ?? d.last?.files)?.[`${pathOf(p)}index.html`] ? 'published' : 'ready to publish');
   return (
     <div className="max-w-2xl space-y-4">
-      <p className="text-sm text-slate-300">Finished jobs, new people, changes to your hours. Each has a page of its own, and goes out when you next download the website.</p>
+      <p className="text-sm text-slate-300">Finished jobs, new people, changes to your hours. Each has a page of its own, and goes out when you next publish the website.</p>
       <button className={main} onClick={() => run(async () => onEdit(await newPage('news')))}><Plus className="h-4 w-4" /> Write some news</button>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       {!news.length ? <p className="text-sm text-slate-400">Nothing yet. The first one adds a News page to your menu.</p> : <ul className="space-y-2">{news.map((p) => <li key={p.id} className={`${card} flex flex-wrap items-center gap-1 py-2 pl-4 pr-2`}>
@@ -277,10 +278,11 @@ function DetailsForm({ site, me }: { site: Site; me: Me }) {
 
 function Out({ d, me, onEdit, onDetails }: { d: All; me: Me; onEdit: (p: WebPage) => void; onDetails: () => void }) {
   const [r, setR] = useState<Awaited<ReturnType<typeof prepare>> | null>(null), [error, setError] = useState(''), [ok, setOk] = useState(false), [done, setDone] = useState(false);
+  const [link, setLink] = useState(loadWebsiteLink), web = r?.last?.web, last = link ? web : r?.last?.at ? r.last : undefined;
   useEffect(() => { let on = true; setOk(false); prepare().then((x) => on && setR(x)).catch((e) => on && setError(why(e))); return () => { on = false; }; }, [d]);
   if (error && !r) return <p role="alert" className="text-sm text-rose-300">{error}</p>;
   if (!r) return <p className="text-sm text-slate-400">Checking it…</p>;
-  const allowed = canPublish(r.site, me), c = changesSince(r.last, r.prints), some = c.added.length + c.changed.length + c.gone.length;
+  const allowed = canPublish(r.site, me), c = changesSince(last, r.prints), some = c.added.length + c.changed.length + c.gone.length;
   const order = [...r.pages.filter((p) => !p.kind).sort(byOrder), ...allNews(r.pages)].map((p) => `${pathOf(p)}index.html`), rank = (f: string) => (order.includes(f) ? order.indexOf(f) : f.endsWith('/index.html') ? 100 : f.startsWith('pics/') ? 101 : f === 'style.css' ? 102 : 103);
   const list = (title: string, paths: string[]) => { const n = new Map<string, number>(); for (const f of [...paths].sort((a, b) => rank(a) - rank(b))) { const t = fileName(f, r.pages); n.set(t, (n.get(t) ?? 0) + 1); } return paths.length > 0 && <div><h4 className="text-xs font-semibold text-slate-300">{title}</h4><ul className="list-disc pl-5 text-sm text-slate-200">{[...n].map(([t, k]) => <li key={t}>{t}{k > 1 ? ` (${k})` : ''}</li>)}</ul></div>; };
   const problems = (l: Problem[]) => <ul className="space-y-1.5 text-sm">{l.map((x, i) => { const p = d.pages.find((y) => y.id === x.page); return <li key={i}>{p ? <button className="text-left underline" onClick={() => onEdit(p)}>{p.title || 'A page with no title'}</button> : null}{p ? ': ' : ''}{x.text}</li>; })}</ul>;
@@ -289,14 +291,58 @@ function Out({ d, me, onEdit, onDetails }: { d: All; me: Me; onEdit: (p: WebPage
       {done && <div role="status" className="space-y-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-4 text-sm text-emerald-100"><p className="font-bold">Your website has downloaded as biscuit-website.zip.</p><p>It isn’t on the web yet. Put it on your hosting. With Cloudflare, that’s Workers &amp; Pages → Create application → Drag and drop your files. For most other hosts, unzip it first.</p></div>}
       {r.must.length > 0 && <div className="space-y-2 rounded-2xl border border-rose-500/40 bg-rose-500/5 p-4 text-rose-100"><h3 className="text-sm font-bold">To put right first ({r.must.length})</h3>{problems(r.must)}<button className={quiet} onClick={onDetails}>Open business details</button></div>}
       {r.could.length > 0 && <div className="space-y-2 rounded-2xl border border-slate-700 p-4 text-slate-200"><h3 className="text-sm font-bold">Worth a look</h3>{problems(r.could)}</div>}
-      <div className={`${card} space-y-3`}><h3 className="text-sm font-bold text-white">{r.last ? `Since it was last downloaded, on ${new Date(r.last.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })} by ${r.last.by}` : 'What’s going in it'}</h3>
-        {some ? <>{list(r.last ? 'New' : 'Everything', c.added)}{list('Changed', c.changed)}{list('Taken out', c.gone)}</> : <p className="text-sm text-slate-300">Nothing has changed.</p>}
-        {r.last && c.gone.length > 0 && <p className="text-xs text-slate-400">On a host where you upload files one by one, delete the ones taken out. Cloudflare does it for you.</p>}
-        {!allowed ? <p className="text-sm text-amber-200">Only the MD, or someone they’ve chosen, can download it to publish.</p> : <>
+      <div className={`${card} space-y-3`}><h3 className="text-sm font-bold text-white">{last ? `Since it was last ${link ? 'updated' : 'downloaded'}, on ${new Date(last.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })} by ${last.by}` : 'What’s going in it'}</h3>
+        {some ? <>{list(last ? 'New' : 'Everything', c.added)}{list('Changed', c.changed)}{list('Taken out', c.gone)}</> : <p className="text-sm text-slate-300">Nothing has changed.</p>}
+        {last && !link && c.gone.length > 0 && <p className="text-xs text-slate-400">On a host where you upload files one by one, delete the ones taken out. Cloudflare does it for you.</p>}
+        {!allowed ? <p className="text-sm text-amber-200">Only the MD, or someone they’ve chosen, can publish it.</p> : <>
           <label className="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" className="mt-1" checked={ok} disabled={r.must.length > 0} onChange={(e) => setOk(e.target.checked)} />I’ve looked at the pages, and I’m happy for anyone to see them</label>
-          <button className={go} disabled={!ok || r.must.length > 0} onClick={async () => { setError(''); try { const zip = await download(me, r.prints), url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' })), a = document.createElement('a'); a.href = url; a.download = 'biscuit-website.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000); setDone(true); } catch (e) { setError(why(e)); } }}><Download className="h-4 w-4" /> Download my website</button></>}
+          {link && <GoLive me={me} prints={r.prints} ready={ok && r.must.length === 0} />}
+          <button className={link ? quiet : go} disabled={!ok || r.must.length > 0} onClick={async () => { setError(''); try { const zip = await download(me, r.prints), url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' })), a = document.createElement('a'); a.href = url; a.download = 'biscuit-website.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000); setDone(true); } catch (e) { setError(why(e)); } }}><Download className="h-4 w-4" /> Download my website</button></>}
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       </div>
+      {allowed && <Connect link={link} onChange={() => { setLink(loadWebsiteLink()); setDone(false); }} />}
     </div>
+  );
+}
+
+/** The button, once it's connected. */
+function GoLive({ me, prints, ready }: { me: Me; prints: Record<string, string>; ready: boolean }) {
+  const [state, setState] = useState<SiteState | null>(null), [over, setOver] = useState(false), [doing, setDoing] = useState(''), [said, setSaid] = useState(''), [error, setError] = useState('');
+  const url = loadWebsiteLink()?.url;
+  useEffect(() => { let on = true; lookAtWebsite().then((x) => on && setState(x)).catch((e) => on && setError(why(e))); return () => { on = false; }; }, []);
+  const run = async () => {
+    setError(''); setSaid(''); setDoing('Checking what’s changed…');
+    try {
+      const r = await updateWebsite(me, prints, over, setDoing);
+      setState('ours'); setOver(false);
+      setSaid(r.live ? 'Your website is up to date.' : 'Cloudflare has your new website. The old one was still showing a minute later, so look again shortly.');
+    } catch (e) { setError(why(e)); if (e instanceof WebsiteError && e.status === 409) setState('other'); }
+    setDoing('');
+  };
+  return (
+    <div className="space-y-2">
+      {state === 'other' && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm text-amber-100"><p className="font-bold">The website isn’t what Biscuit last put there.</p><p>A colleague may have just updated it, and it hasn’t reached you yet. Or it was put up another way. If nobody you know changed it, someone else may have the publishing token: look at the website, then run set-keys.sh again for a new one.</p><label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={over} onChange={(e) => setOver(e.target.checked)} />Replace it with this one</label></div>}
+      <button className={go} disabled={!ready || !!doing || (state === 'other' && !over)} onClick={run}><Upload className="h-4 w-4" /> Update my website</button>
+      <div role="status">{doing ? <p className="text-sm text-slate-300">{doing} Keep this open.</p> : said && <p className="text-sm text-emerald-300">{said} <a className="underline" href={url} target="_blank" rel="noopener noreferrer">Open it</a></p>}</div>
+      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
+/** Joins Biscuit to the website, so it can be updated with one button. */
+function Connect({ link, onChange }: { link: ReturnType<typeof loadWebsiteLink>; onChange: () => void }) {
+  const [url, setUrl] = useState(''), [token, setToken] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  if (link) return <div className={`${card} flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300`}><p>This computer can update <a className="underline" href={link.url} target="_blank" rel="noopener noreferrer">{link.url.replace(/^https?:\/\//, '')}</a>.</p><button className={quiet} onClick={() => { if (confirm('Disconnect this computer? The website stays up, but you can’t update it from here until you connect again.')) { forgetWebsiteLink(); onChange(); } }}>Disconnect</button></div>;
+  return (
+    <details className={card}><summary className="cursor-pointer text-sm font-bold text-white">Update it with one button instead</summary>
+      <form className="mt-3 space-y-3" onSubmit={async (e) => { e.preventDefault(); setError(''); setBusy(true); try { await connectWebsite(url, token); onChange(); } catch (x) { setError(why(x)); } setBusy(false); }}>
+        <p className="text-sm text-slate-300">Your website can run on your own free Cloudflare account, and Biscuit can update it for you. Setting it up takes about 20 minutes, once. The steps are in the <a className="underline" href="https://github.com/b1scu1td3stroy3r/Biscuit-CRM/blob/main/workers/website/README.md" target="_blank" rel="noopener noreferrer">website set-up guide</a>.</p>
+        <label className={label}>Its address, ending in .workers.dev<input className={input} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://biscuit-website.yourname.workers.dev" /></label>
+        <label className={label}>Publishing token<input className={input} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} /></label>
+        <p className="text-xs text-slate-400">The token is in biscuit-website-key.txt, and stays on this computer. Don’t paste your Cloudflare key here: Biscuit never needs it.</p>
+        <button className={main} disabled={busy || !url.trim() || !token.trim()}>{busy ? 'Checking…' : 'Connect'}</button>
+        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+      </form>
+    </details>
   );
 }

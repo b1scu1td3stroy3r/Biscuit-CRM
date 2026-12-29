@@ -89,7 +89,7 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
     }
   }
 
-  if (area === 'visits' && !id && request.method === 'GET') return json({ visits: await allVisits(kv), tests: await allOpenings(kv), zones: true });
+  if (area === 'visits' && !id && request.method === 'GET') return json({ visits: await allVisits(kv), tests: await allOpenings(kv), zones: true, currencies: true });
 
   if (area === 'submissions') {
     if (!id && request.method === 'GET') {

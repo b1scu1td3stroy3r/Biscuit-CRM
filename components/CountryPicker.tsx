@@ -54,7 +54,7 @@ export function WhereWeAre() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { hasAmounts().then((yes) => setOpen(!yes), () => {}); }, []);
-  if (open === null || (!open && zonesFor(where).length < 2)) return null;
+  if (open === null) return null;
   const moved = where !== country() || currency !== home(), changed = moved || clock !== zone();
   const save = async () => {
     setBusy(true); setError('');
@@ -64,6 +64,7 @@ export function WhereWeAre() {
     <div className="space-y-2">
       {open ? <CountryFields where={where} currency={currency} clock={clock} disabled={busy} onChange={(w, c, z) => { setWhere(w); setCurrency(c); setClock(z); }} />
         : <ClockField where={where} clock={clock} disabled={busy} onChange={setClock} />}
+      {!open && <p className="text-xs text-slate-400">This company already has amounts in it, so its country and currency can’t change: old dates and tax would change too. To keep books somewhere else, add another company.</p>}
       {changed && (
         <div role="note" className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
           {moved && (where !== 'GB' || currency !== 'GBP') && <p>{NO_TAX}</p>}

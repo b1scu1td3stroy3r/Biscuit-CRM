@@ -116,13 +116,28 @@ export function money(s: string): number {
   return Number.isFinite(n) ? (neg ? -n : n) : 0;
 }
 
-/** Dates as Xero and QuickBooks UK/US export them → YYYY-MM-DD. Day first, or month first in the US and Canada, unless it can't be. */
+const SLASHED = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?:[ T,].*)?$/;
+/**
+ * Whether a file's dates are month first. One day after the 12th settles it for all
+ * of them, and otherwise it's `usual`. 'both' if they can't all be the same way round.
+ */
+export function monthsFirst(dates: string[], usual = monthFirst()): boolean | 'both' {
+  let day = false, month = false;
+  for (const s of dates) {
+    const m = SLASHED.exec(String(s || '').trim());
+    if (m && Number(m[1]) > 12) day = true; else if (m && Number(m[2]) > 12) month = true;
+  }
+  return day && month ? 'both' : day || month ? month : usual;
+}
+export const BOTH_WAYS = 'The dates in that file are written both ways, some day first and some month first, so Biscuit can’t tell which is which. Download it again, or put them all the same way round.';
+
+/** Dates as Xero and QuickBooks UK/US export them → YYYY-MM-DD. Day first, or month first in the US and Canada, unless it can't be. For a whole file, ask monthsFirst which way round it is first. */
 export function isoDate(s: string, preferUS = monthFirst()): string {
   const t = String(s || '').trim();
   if (!t) return '';
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(t);
+  m = SLASHED.exec(t);
   if (m) {
     let [a, b] = [Number(m[1]), Number(m[2])];
     const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
@@ -175,11 +190,12 @@ export interface ImportedContact {
 /** Adds the business's own fields to what was read. `bad` counts cells that didn't fit, which are left empty. */
 export function withOwnFields(t: Table, source: ImportSource, own: OwnField[], preferUS = monthFirst()): { list: ImportedContact[]; found: string[]; bad: number } {
   const cols = own.filter(f => { const h = norm(f.label); return h && t.headers.includes(h) && !KNOWN.has(h); });
+  const ways = new Map(cols.filter(f => f.type === 'date').map(f => [f.id, monthsFirst(t.rows.map(r => r[norm(f.label)] || ''), preferUS)]));
   let bad = 0;
   const list = t.rows.flatMap(r => mapContacts({ headers: t.headers, rows: [r] }, source).map(c => {
     const customFields: Record<string, OwnValue> = {};
     for (const f of cols) {
-      const cell = r[norm(f.label)] || '', v = f.type === 'date' && cell ? readOwn(f, isoDate(cell, preferUS) || cell) : readOwn(f, cell);
+      const cell = r[norm(f.label)] || '', way = ways.get(f.id), v = way !== undefined && cell ? (way === 'both' ? null : readOwn(f, isoDate(cell, way) || cell)) : readOwn(f, cell);
       if (v === null) bad++; else if (v !== undefined) customFields[f.id] = v;
     }
     return Object.keys(customFields).length ? { ...c, customFields } : c;
@@ -213,13 +229,16 @@ export function mapInvoices(t: Table, source: ImportSource, opts: { preferUS?: b
     if (!num) { problems.push('A row has no invoice number and was skipped.'); continue; }
     groups.set(num, [...(groups.get(num) || []), r]);
   }
+  const issued = (r: Record<string, string>) => pick(r, 'invoicedate', 'date', 'transactiondate');
+  const way = monthsFirst([...groups.values()].flat().flatMap(r => [issued(r), pick(r, 'duedate')]), opts.preferUS);
+  if (way === 'both') return { invoices: [], problems: [...problems, BOTH_WAYS] };
   const invoices: Invoice[] = [];
   for (const [number, rows] of groups) {
     const first = rows[0];
     const status = pick(first, 'status').toLowerCase();
     if (/void|deleted|draft/.test(status)) continue;
-    const issueDate = isoDate(pick(first, 'invoicedate', 'date', 'transactiondate'), opts.preferUS);
-    const dueDate = isoDate(pick(first, 'duedate'), opts.preferUS) || issueDate;
+    const issueDate = isoDate(issued(first), way);
+    const dueDate = isoDate(pick(first, 'duedate'), way) || issueDate;
     let lines: InvoiceLine[];
     let total: number;
     let paid: number;

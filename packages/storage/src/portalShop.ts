@@ -10,7 +10,7 @@
 import type { Contact, InventoryItem } from './db';
 import { HIDDEN } from './contractWords';
 import { addDays, startingVat, stockVat, type CompanyDetails } from './invoicing';
-import { londonDay } from './portalHtml';
+import { dayHere } from './country';
 import { MAX_EACH, MAX_ITEMS, MAX_ORDERS, type OrderState, type PortalOrder, type PortalShop, type StockWord } from './portalOrder';
 import { linePrice, type PriceBook } from './pricing';
 import { available, normaliseSku } from './stock';
@@ -67,11 +67,11 @@ export const isOffered = (i: InventoryItem) => i.offered === true && !!i.orderKe
 
 /** Null unless ordering is on for them and there's an address to send it to. IDs here are Biscuit's own; portalClient.ts makes each customer's. */
 export function shopFor(contact: Contact, book: PriceBook, company: CompanyDetails | undefined, delivery: string, now: number): PortalShop | null {
-  const to = String(contact.shippingAddress || '').trim(), day = londonDay(now);
+  const to = String(contact.shippingAddress || '').trim(), day = dayHere(now);
   if (!contact.ordering || !to) return null;
   const items = book.items.filter((i) => isOffered(i) && !offerProblem(i, company)).sort((a, b) => a.name.localeCompare(b.name)).flatMap((i) => {
     const prices = pricesFor(i.sku, book, contact.id, day);
-    return prices ? [{ id: i.orderKey!, name: i.name.trim(), prices, vat: stockVat(i, company), stock: stockWord(i), ref: '' }] : [];
+    return prices ? [{ id: i.orderKey!, name: i.name.trim(), prices, vat: stockVat(i, company, contact), stock: stockWord(i), ref: '' }] : [];
   }).slice(0, MAX_ITEMS);
   return { to, delivery, items };
 }
@@ -82,7 +82,7 @@ const STATE: Record<string, OrderState> = { Dispatched: 'sent', Delivered: 'sent
 export function ordersFor(contact: Contact, orders: SalesOrder[], requests: OrderRequest[], items: InventoryItem[], now: number): PortalOrder[] {
   const mine = requests.filter((r) => r.contactId === contact.id);
   if (contact.id == null || (!contact.ordering && !mine.length)) return [];
-  const since = addDays(londonDay(now), -365), day = (at?: string) => (at && Number.isFinite(Date.parse(at)) ? londonDay(Date.parse(at)) : ''), keys = new Map(items.filter((i) => i.orderKey).map((i) => [normaliseSku(i.sku), i.orderKey!]));
+  const since = addDays(dayHere(now), -365), day = (at?: string) => (at && Number.isFinite(Date.parse(at)) ? dayHere(Date.parse(at)) : ''), keys = new Map(items.filter((i) => i.orderKey).map((i) => [normaliseSku(i.sku), i.orderKey!]));
   const real = orders.filter((o) => o.contactId === contact.id).map((o): PortalOrder => {
     const goods = o.items ?? [], bundled = goods.some((g) => g.bundle);
     return {

@@ -12,6 +12,7 @@ import { Contact, db, JournalEntry } from './db';
 import { newRecordId } from './contract/ids';
 import { belongsTo, CompanyDetails, CREDIT_METHOD, formatMoney, Invoice, invoiceTotals, isOpen, ukDate } from './invoicing';
 import { creditInvoices, currentVatBasis } from './invoiceStore';
+import { addBill, addEntries } from './addToBooks';
 import { addRecord } from './recordTables';
 import { posting, SOURCE } from './postings';
 import { randomRef } from './refs';
@@ -189,9 +190,9 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
       reason: d.reason, issuedAt: at, date, issuedBy: d.by, parts, grossAmount: sum(parts) / 100, invoiceNumber: d.invoiceNumber || changed[0]?.number || undefined, refundDue: left || undefined, returned: returned.length ? returned : undefined,
     };
     // Cash basis: only money that moves counts, so a refund is posted when it's paid.
-    if (basis === 'invoice') await db.journalEntries.bulkAdd(posting(creditNotePostings(note, date), SOURCE.credit(note.id)));
+    if (basis === 'invoice') await addEntries(posting(creditNotePostings(note, date), SOURCE.credit(note.id)));
     await addRecord('creditNotes', note as any);
-    if (left > 0) await addRecord('financialTransactions', refundFor(note, contact) as any);
+    if (left > 0) await addBill(refundFor(note, contact) as any);
     return { note, changed };
   });
 }

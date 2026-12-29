@@ -5,8 +5,9 @@
 
 import { dayHere } from './country';
 import { costsHidden } from './costs';
+import { needBooks } from './inMoney';
 import { posting, SOURCE } from './postings';
-import { paidByCard } from './cardOrders';
+import { forOrder, paidByCard } from './cardOrders';
 import { db, InventoryItem } from './db';
 import { localDocs } from './localDocs';
 import { withoutOldSampleStock } from './sampleData';
@@ -197,19 +198,28 @@ export async function recordSupplierInvoice(poId: string, inv: Omit<SupplierInvo
   return match;
 }
 
+/** The order says it was paid by card, and the payment isn't on this computer. */
+export class CardPaymentMissing extends Error {
+  constructor(po: string) { super(`${po} is marked as paid by card, but the payment isn’t on this computer. If you share with a team, sync and try again.`); this.name = 'CardPaymentMissing'; }
+}
+
 /**
  * Approves a checked invoice for payment: it goes to Finance's payables and, on invoice basis, the ledger.
  * An order paid by card is in both already, so only what the invoice comes to over that is left to pay.
  * Returns something to tell the person, if there is anything.
  */
-export async function approveSupplierInvoice(poId: string, by: string, overrideNote: string | undefined, vatBasis: 'invoice' | 'cash'): Promise<string | undefined> {
+export async function approveSupplierInvoice(poId: string, by: string, overrideNote: string | undefined, vatBasis: 'invoice' | 'cash', evenSo = false): Promise<string | undefined> {
+  needBooks('Approving a supplier’s invoice puts a bill in the books');
   if (await costsHidden()) throw new Error('Approving a supplier’s invoice needs someone who can see what things cost.');
   const po: any = await db.table('purchaseOrders').get(poId);
   const inv: SupplierInvoice | undefined = po?.supplierInvoice;
   if (!inv?.match) throw new Error('Check the invoice first.');
   if (inv.approvedAt) return;
   if (!inv.match.ok && !overrideNote?.trim()) throw new Error('This invoice doesn’t match: write why it should be paid anyway.');
-  const card = await paidByCard(po.poNumber), p2 = (n: number) => Math.round(n * 100) / 100;
+  const card = await paidByCard(po.poNumber);
+  // The order can get here before its payment does. Billing it now would have it paid twice.
+  if (po.isPaidUpfront && !card && !evenSo) throw new CardPaymentMissing(po.poNumber);
+  const p2 = (n: number) => Math.round(n * 100) / 100;
   const billed = p2(inv.match.invoiceNet + (Number(inv.vat) || 0));
   const net = card ? p2(inv.match.invoiceNet - card.netAmount) : inv.match.invoiceNet;
   const vat = p2((Number(inv.vat) || 0) - (card?.vatAmount ?? 0));
@@ -219,7 +229,7 @@ export async function approveSupplierInvoice(poId: string, by: string, overrideN
     const same = Math.abs(net) <= 0.02 && Math.abs(vat) <= 0.02, money = (n: number) => formatMoney(n, home());
     return same ? `Already paid by card, so there’s nothing left to pay.` : `This was paid by card: ${money(card.grossAmount)}, with ${money(card.vatAmount)} of it VAT. The invoice says ${money(billed)}, with ${money(Number(inv.vat) || 0)} VAT. Nothing was added to pay. Put the difference right in Finance, or ask your accountant.`;
   }
-  const ref = `${inv.number} [PO: ${po.poNumber}]`;
+  const ref = `${inv.number} ${forOrder(po.poNumber)}`;
   if (vatBasis === 'invoice') {
     // The label follows the VAT charged; the amount reclaimed is exactly what's on the invoice, whatever mix of rates it has.
     const code = buyCode(net, vat);
@@ -228,7 +238,7 @@ export async function approveSupplierInvoice(poId: string, by: string, overrideN
   // Orders sent by older versions left an estimated bill behind. The real invoice replaces it, or it would be paid twice.
   const estimates = (await db.table('financialTransactions').toArray()).filter((t: any) => t.type === 'outgoing' && t.status === 'Pending' && t.reference === po.poNumber && t.counterparty === po.vendorName);
   await db.table('financialTransactions').bulkDelete(estimates.map((t: any) => t.id));
-  await db.table('financialTransactions').put({ id: newRecordId(), type: 'outgoing', category: 'Supplier Payable', reference: ref, counterparty: po.vendorName, grossAmount: gross, vatAmount: vat, netAmount: net, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: now(), recordedAt: now() } as any);
+  await db.table('financialTransactions').put({ id: newRecordId(), type: 'outgoing', category: 'Supplier Payable', reference: ref, counterparty: po.vendorName, grossAmount: gross, vatAmount: vat, netAmount: net, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: now(), recordedAt: now(), ...(card ? { overCard: true } : {}) } as any);
   await db.table('purchaseOrders').put({ ...po, supplierInvoice: { ...inv, approvedAt: now(), approvedBy: by, overrideNote: overrideNote?.trim() || undefined } });
   if (card) return `${formatMoney(card.grossAmount, home())} of this was paid by card. The other ${formatMoney(gross, home())} is waiting in Finance to be paid.`;
 }

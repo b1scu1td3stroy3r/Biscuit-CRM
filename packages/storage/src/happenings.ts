@@ -6,14 +6,15 @@
 // ("Events" on the relay already means webhooks, so these are happenings.)
 
 import { dayAt, moment, sayTime } from './booking';
-import { cleanClock, Clock, clockHere, localeOf, sayZone, zone, zoneOf } from './country';
-import { splitGross, VatCode } from './vat';
+import { CardCurrency, cardCurrency, ticketRange } from './cardCurrencies';
+import { cleanClock, Clock, clockHere, country, countryInfo, locale, localeOf, sayZone, zone, zoneOf } from './country';
+import { home, ukTax } from './homeCurrency';
+import { ownTax } from './taxRates';
+import { rateFor, splitGross, usualCode, VatCode } from './vat';
 import { FORM_ID, FormField, line, long, PublicForm, renderForm, STANDARD_FIELDS } from './webForms';
 
 export const MAX_PLACES = 1000, MAX_EACH = 10, MAX_WAITING = 200, MAX_HAPPENINGS = 50;
 const HOUR = 3_600_000, DAY_MS = 86_400_000;
-/** In pence, for one place. */
-export const MIN_PRICE = 100, MAX_PRICE = 100_000;
 /** How long a place is kept while somebody pays: straight away, or after being offered one. */
 export const HOLD_MS = 30 * 60_000, OFFER_MS = DAY_MS;
 export interface Seller { address: string; email: string; phone: string }
@@ -22,8 +23,8 @@ export interface Refunds { days: number | null; cooling: boolean }
 
 /** What the relay is told. Times are moments, so it only needs the clock to say them. */
 export interface PublicHappening extends Clock { title: string; about: string; where: string; start: number; end: number; /** No booking after this. */ closes: number; places: number; /** The most one person can book. */ most: number; waiting: boolean; cancelled: boolean; business: string; colour: string; privacyUrl: string;
-  /** Pence for one place. 0 is free, and then none of the rest matters. */
-  price: number; vat: boolean; seller: Seller; refunds: Refunds; /** Stripe's page for each number of places. */ pay: Record<string, string> }
+  /** Pence for one place, or cents. 0 is free, and then none of the rest matters. */
+  price: number; /** As Stripe writes it. Left out for pounds. */ currency?: CardCurrency; vat: boolean; seller: Seller; refunds: Refunds; /** Stripe's page for each number of places. */ pay: Record<string, string> }
 export interface Happening {
   id: string; title: string; about: string; where: string;
   /** Dates and times on the business's own clock, as typed. */
@@ -56,15 +57,16 @@ export const at = (d: string, t: string) => (day.test(d) && time.test(t) && !Num
 export function toPublic(h: Happening): PublicHappening {
   const start = at(h.day, h.from), end = at(h.endDay || h.day, h.to);
   return { ...clockHere(), title: h.title, about: h.about, where: h.where, start, end, closes: start - h.closeHours * HOUR, places: h.places, most: h.most, waiting: h.waiting, cancelled: h.cancelled, business: h.business, colour: h.colour, privacyUrl: h.privacyUrl,
-    price: h.price ?? 0, vat: !!h.vat && !['outside_scope', 'exempt'].includes(h.vatCode ?? 'standard'), seller: h.seller ?? { address: '', email: '', phone: '' }, refunds: { days: h.refundDays ?? null, cooling: h.leisure === false }, pay: Object.fromEntries(Object.entries(h.links ?? {}).map(([n, l]) => [n, l.url])) };
+    price: h.price ?? 0, ...((h.price || Number.isNaN(h.price)) && home() !== 'GBP' ? { currency: (cardCurrency(home()) ?? home()) as CardCurrency } : {}), vat: !!h.vat && (ukTax() ? !['outside_scope', 'exempt'].includes(ticketCode(h)) : rateFor(ticketCode(h)) > 0), seller: h.seller ?? { address: '', email: '', phone: '' }, refunds: { days: h.refundDays ?? null, cooling: h.leisure === false && asksLeisure() }, pay: Object.fromEntries(Object.entries(h.links ?? {}).map(([n, l]) => [n, l.url])) };
 }
 /** Fit to publish. The relay checks again, because anything could be sent to it. */
 export function cleanHappening(raw: unknown, now: number, live = false): { happening: PublicHappening; problems: string[] } {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, url = line(r.privacyUrl, 500);
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, url = line(r.privacyUrl, 500), coin = cardCurrency(r.currency);
   const h: PublicHappening = { ...cleanClock(r), title: line(r.title, 120), about: long(r.about, 4000), where: line(r.where, 200), start: whole(r.start, 0, 9e15), end: whole(r.end, 0, 9e15), closes: whole(r.closes, 0, 9e15), places: whole(r.places, 1, MAX_PLACES), most: whole(r.most, 1, MAX_EACH), waiting: r.waiting === true, cancelled: r.cancelled === true, business: line(r.business, 120), colour: /^#[0-9a-f]{6}$/i.test(String(r.colour)) ? String(r.colour) : '#1f2937', privacyUrl: /^https:\/\/[^\s"<>]+$/.test(url) ? url : '',
-    price: r.price === undefined ? 0 : r.price === 0 ? 0 : whole(r.price, MIN_PRICE, MAX_PRICE), vat: r.vat === true, seller: { address: long((r.seller as any)?.address, 400), email: line((r.seller as any)?.email, 200), phone: line((r.seller as any)?.phone, 60) }, refunds: { days: (r.refunds as any)?.days == null ? null : whole((r.refunds as any).days, 0, 365), cooling: (r.refunds as any)?.cooling === true }, pay: {} };
+    price: r.price === undefined ? 0 : r.price === 0 ? 0 : whole(r.price, ...ticketRange(coin ?? 'gbp')), ...(r.price && coin && coin !== 'gbp' ? { currency: coin } : {}), vat: r.vat === true, seller: { address: long((r.seller as any)?.address, 400), email: line((r.seller as any)?.email, 200), phone: line((r.seller as any)?.phone, 60) }, refunds: { days: (r.refunds as any)?.days == null ? null : whole((r.refunds as any).days, 0, 365), cooling: (r.refunds as any)?.cooling === true }, pay: {} };
   const problems: string[] = [];
-  if (Number.isNaN(h.price)) problems.push(`A place can cost from ${money(MIN_PRICE)} to ${money(MAX_PRICE)}, or be free.`);
+  if (r.price && !coin) problems.push('Tickets can’t be sold in that currency yet.');
+  else if (Number.isNaN(h.price)) { const [least, most] = ticketRange(coin!), c = { ...h, currency: coin! }; problems.push(`A place can cost from ${money(least, c)} to ${money(most, c)}, or be free.`); }
   if (h.price) {
     // Somebody buying has to be told who from, and how to reach them, before they pay.
     if (!h.seller.address || !h.seller.email) problems.push('People buying have to see your address and email. Add them to your business details, under Invoices.');
@@ -90,9 +92,13 @@ export function cleanHappening(raw: unknown, now: number, live = false): { happe
 const sayDate = (ms: number, c: Clock) => new Date(ms).toLocaleDateString(localeOf(c), { timeZone: zoneOf(c), weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^(\w+), (?=\d)/, '$1 '); // some browsers add a comma
 export const sayWhen = (start: number, end: number, c: Clock = clockHere()) => (dayAt(start, zoneOf(c)) === dayAt(end, zoneOf(c)) ? `${sayDate(start, c)}, ${sayTime(start, c)} to ${sayTime(end, c)}` : `${sayDate(start, c)}, ${sayTime(start, c)}, to ${sayDate(end, c)}, ${sayTime(end, c)}`);
 export const clockName = (c: Clock) => sayZone(zoneOf(c));
-/** £10, or £10.50. */
-export const money = (pence: number) => `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: pence % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-export const priceOf = (h: Pick<PublicHappening, 'price' | 'vat'>) => (h.price ? `${money(h.price)} a place${h.vat ? ', including VAT' : ''}` : 'Free');
+type Priced = Pick<PublicHappening, 'currency' | 'country'>;
+/** £10, or £10.50. The relay has no currency of its own, so it always says whose event it is. Plain spaces, because it's in the choices on a form and has to come back the same. */
+export const money = (pence: number, e?: Priced): string => (pence / 100).toLocaleString(e ? localeOf(e) : locale(), { style: 'currency', currency: (e ? e.currency ?? 'gbp' : home()).toUpperCase(), minimumFractionDigits: pence % 100 ? 2 : 0, maximumFractionDigits: 2 }).replace(/\s/g, ' ');
+/** "$10 CAD", where it matters most: somebody buying might take a dollar for their own. */
+export const inFull = (pence: number, e: Priced): string => { const m = money(pence, e); return m.startsWith('$') ? `${m} ${(e.currency ?? '').toUpperCase()}` : m; };
+export const withTax = (e: Pick<PublicHappening, 'vat' | 'country'>) => (e.vat ? `, including ${countryInfo(e.country ?? 'GB').taxWord}` : '');
+export const priceOf = (e: Priced & Pick<PublicHappening, 'price' | 'vat'>) => (e.price ? `${inFull(e.price, e)} a place${withTax(e)}` : 'Free');
 export const placesOf = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;
 
 // ------------------------------------------------------------- the places
@@ -138,14 +144,18 @@ export const sellerWords = (e: Pick<PublicHappening, 'business' | 'seller'>) => 
 export const sayUntil = (ms: number, now: number, c: Clock = clockHere()) => (dayAt(ms, zoneOf(c)) === dayAt(now, zoneOf(c)) ? `${sayTime(ms, c)} today` : `${sayTime(ms, c)} on ${sayDate(ms, c)}`);
 /** They paid, and should have it back. */
 export const owedBack = (h: Pick<Happening, 'cancelled'>, g: Guest) => !!g.pay?.id && !g.refunded && (!!g.pay.refund || h.cancelled);
-/** The price without VAT, and the VAT in it, in pounds. */
+/** The tax in it. Outside the UK it's one of the business's own rates, and one from before it was chosen is their usual. */
+export const ticketCode = (h: Pick<Happening, 'vatCode'>): VatCode => { const c = h.vatCode ?? 'standard'; return ukTax() || ownTax(c) || c === 'exempt' || c === 'outside_scope' ? c : usualCode(); };
+/** Whether the law gives people 14 days to change their mind about some things bought online. It does in the UK and Ireland. Somewhere Biscuit doesn't know, it asks. */
+export const asksLeisure = (): boolean => !['US', 'CA', 'AU', 'NZ'].includes(country());
+/** The price without tax, and the tax in it, in whole pounds or dollars. */
 export const ticketVat = (pence: number, code: VatCode) => splitGross(pence / 100, code);
 
 // --------------------------------------------------------------- the pages
 
 const pick = (k: string): FormField => ({ ...STANDARD_FIELDS.find((f) => f.key === k)!, required: k !== 'phone' });
 /** How many places, from the choice. With a price, each says what it comes to. */
-const choice = (e: PublicHappening, n: number) => (e.price ? `${n} (${money(n * e.price)})` : String(n));
+const choice = (e: PublicHappening, n: number) => (e.price ? `${n} (${money(n * e.price, e)})` : String(n));
 export const howMany = (v: string) => parseInt(v, 10);
 export function bookingForm(e: PublicHappening, all: Held[], now = Date.now()): PublicForm {
   const wait = placeFor(e, all, 1, now) !== 'in';
@@ -176,7 +186,7 @@ export function mailFor(h: Pick<Happening, 'price'>, kind: MailKind): { name: st
 }
 /** What their email says about money. */
 export function paidWords(h: Happening, g: Pick<Guest, 'state' | 'pay' | 'n'> | undefined, now: number): string {
-  const p = g?.pay, vat = toPublic(h).vat ? ', including VAT' : '';
+  const p = g?.pay, vat = withTax(toPublic(h));
   if (h.cancelled) return p?.id ? `We’ll refund the ${money(p.amount ?? p.due)} you paid to the card you used. It usually takes 5 to 10 working days to show.` : 'You don’t need to do anything.';
   if (g?.state === 'pay' && p?.until) return `To keep ${g.n === 1 ? 'it' : 'them'}, pay ${money(p.due)}${vat} by ${sayUntil(p.until, now)}. You can do that here:`;
   return p?.id ? `You’ve paid ${money(p.amount ?? p.due)}${vat}.` : p?.other ? `The price is ${money(p.due)}${vat}.` : '';

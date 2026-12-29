@@ -5,6 +5,10 @@
 
 import { locale } from '../packages/storage/src/country';
 import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
+import BooksFolder from './BooksFolder';
+import SettingsAsked from './SettingsAsked';
+import { useInMoney } from './InMoney';
+import { IN_MONEY_EVENT } from '../packages/storage/src/inMoney';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
 import {
@@ -14,6 +18,7 @@ import {
   resolveConflict,
   resolveSharePointSite,
   runTeamSyncNow,
+  agreeToShareLedger,
   shareLedgerWithTeam,
   saveTeamSyncSettings,
   storeFor,
@@ -57,7 +62,7 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', companyFacts: 'Companies House', creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front' };
+const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', companyFacts: 'Companies House', creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front', fields: 'Columns', sums: 'Columns that work something out', checks: 'What columns insist on' };
 
 /** A field's value as a person would say it. */
 export function describeValue(key: string, value: unknown): string {
@@ -70,6 +75,7 @@ export function describeValue(key: string, value: unknown): string {
   if (key === 'creditHold' || key === 'upfrontOnly') return value ? 'Yes' : 'No';
   if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString(locale());
   if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
+  if (key === 'checks' && value && typeof value === 'object') return `${Object.keys(value).length} ${Object.keys(value).length === 1 ? 'column' : 'columns'}`;
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
   if (value && typeof value === 'object' && '$ref' in value) return 'a linked record';
   return value && typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -180,17 +186,40 @@ function SpaceDevices({ settings }: { settings: TeamSyncSettings }) {
   );
 }
 
+const many = (n: number, one: string, more: string) => `${n.toLocaleString(locale())} ${n === 1 ? one : more}`;
+/** Before this computer's books go anywhere because of a switch somebody else set. */
+function AskToShare({ ask, spaceName, busy, mayStop }: { ask: NonNullable<TeamSyncStatus['ledgerAsk']>; spaceName: string; busy: boolean; mayStop: boolean }) {
+  const [doing, setDoing] = useState(false), [error, setError] = useState(''), devices = useDevices(), people = usePeople();
+  const act = async (f: () => Promise<void>) => { setDoing(true); setError(''); try { await f(); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); } setDoing(false); };
+  const who = nameFor(ask.by, devices, people);
+  return (
+    <div role="group" aria-label="Share this computer’s accounts?" className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/40 space-y-2 text-amber-100">
+      <p className="font-semibold">Share this computer’s accounts?</p>
+      <p>Sharing the accounts was switched on in “{spaceName}” by <b className="[overflow-wrap:anywhere]">{who || 'somebody your storage doesn’t name'}</b>. Nothing’s left this computer yet, and the team’s figures don’t count what’s here.</p>
+      <p>If you say yes, {ask.entries + ask.lines > 0 && <>{many(ask.entries, 'ledger entry', 'ledger entries')} and {many(ask.lines, 'bank line', 'bank lines')}, and </>}whatever’s added here from now on, go to everyone who can open that folder, whatever their department. You can’t take back what’s gone.</p>
+      <p>If you didn’t expect this, ask them first. Anyone who can change files in the folder can switch it on.</p>
+      <div className="flex flex-wrap gap-2">
+        <button disabled={doing || busy} onClick={() => act(agreeToShareLedger)} className="rounded-lg bg-amber-500 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-50">{doing ? 'Working…' : 'Yes, share them'}</button>
+        {mayStop && <button disabled={doing || busy} onClick={() => act(async () => shareLedgerWithTeam(false, (await currentVatBasis()) === 'cash' ? 'Cash Accounting' : 'Standard Accrual', loadIdentity()?.name || 'Someone'))} className="rounded-lg bg-slate-800 px-3 py-1.5 font-bold text-white disabled:opacity-50">No, switch it off for everyone</button>}
+      </div>
+      {error && <p role="alert" className="text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
 /** Finance or the MD can share the accounts with the space. Everyone else sees whether they're shared. */
 function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const who = loadIdentity();
   const mayChange = who?.role === 'MD' || who?.role === 'Finance';
-  const on = !!status.ledger?.on;
+  const on = !!status.ledger?.on, inMoney = useInMoney();
+  if (inMoney || status.move) return null; // BooksFolder says where they are
+  if (status.ledgerAsk) return <AskToShare ask={status.ledgerAsk} spaceName={spaceName} busy={status.running} mayStop={mayChange} />;
   const change = async () => {
     if (!window.confirm(on
       ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so VAT returns and accounts will be incomplete again. What’s already shared stays shared.`
-      : `Share the ledger and bank lines with everyone who can open “${spaceName}”?\n\nThey’ll be able to read your sales, costs, bank transactions and any wages in them, whatever their department. If that’s not right, only invite people who should see the accounts to this space.\n\nThe VAT scheme chosen here will be used on every device.`)) return;
+      : `Share the ledger and bank lines with everyone who can open “${spaceName}”?\n\nThey’ll be able to read your sales, costs, bank transactions and any wages in them, whatever their department. If that’s not right, only invite people who should see the accounts to this space.\n\nThe VAT scheme chosen here will be used on every device.\n\nDirectors and Finance are each asked on their own computer before its books are shared.`)) return;
     setBusy(true); setError('');
     try { await shareLedgerWithTeam(!on, (await currentVatBasis()) === 'cash' ? 'Cash Accounting' : 'Standard Accrual', who?.name || 'Someone'); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); }
     setBusy(false);
@@ -199,7 +228,7 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
     <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
       <p className="text-slate-200 font-semibold">Accounts: {on ? 'shared with this space' : 'kept on each device'}</p>
       <p>{on
-        ? <>Ledger entries and bank lines reach everyone in “{spaceName}”. Switched on by {status.ledger!.by}. Before a VAT return, make sure everyone who takes payments has synced.</>
+        ? <>Ledger entries and bank lines reach everyone in “{spaceName}”. Switched on by {status.ledger!.by}. Before a VAT return, make sure everyone who takes payments has synced, and that directors and Finance have each said yes on their own computer.</>
         : 'Each device only has the sales and payments recorded on it, so do VAT returns and accounts on one device, or share them.'}</p>
       {mayChange && <button onClick={change} disabled={busy || status.running} className="underline text-slate-300 hover:text-white disabled:opacity-50">{busy ? 'Working…' : on ? 'Stop sharing the accounts' : 'Share the accounts'}</button>}
       {error && <p role="alert" className="text-rose-400">{error}</p>}
@@ -222,6 +251,8 @@ export default function TeamSyncPanel() {
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => onTeamSyncStatus(setStatus), []);
+  // Moving the books, or a sync, can change where they're kept.
+  useEffect(() => { const look = () => setSettings(loadTeamSyncSettings()); window.addEventListener(IN_MONEY_EVENT, look); return () => window.removeEventListener(IN_MONEY_EVENT, look); }, []);
 
   // Team sync needs one extra permission, asked for only here (docs/sync-and-access.md).
   const [access, setAccess] = useState<boolean | null>(null);
@@ -322,11 +353,14 @@ export default function TeamSyncPanel() {
   };
 
   const toggle = (enabled: boolean) => {
-    if (!settings) return;
-    const next = { ...settings, enabled };
+    // As they are now, not as they were when this opened: a sync may have changed where the books are.
+    const now = loadTeamSyncSettings();
+    if (!now) return;
+    const next = { ...now, enabled };
     // Saving restarts the timer, which syncs straight away; a second run here would only find nothing left to do.
     saveTeamSyncSettings(next);
     setSettings(next);
+    setMessage(null); // “Switch sync on to start” isn't true any more
   };
 
   const keep = (record: SyncedRecord, version: string, bothPayments?: boolean) =>
@@ -362,6 +396,7 @@ export default function TeamSyncPanel() {
             {settings.provider === 'google' && !googleTeamSyncOn() ? 'Paused. Was set to sync through' : settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
             <button onClick={() => { if (settings.enabled && !window.confirm(`Stop sharing through “${settings.spaceName}” on this computer?\n\nNothing more is sent or received until you choose a space again. What you have here stays, and so does everything in the space.`)) return; saveTeamSyncSettings(null); setSettings(null); setSpaces(null); if (provider === 'google' && !googleTeamSyncOn()) setProvider('folder'); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
+          {settings.enabled && <SettingsAsked asks={status.asks ?? []} />}
           {settings.enabled && status.vat && (status.vat.differs ? (
             <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
           ) : (
@@ -375,10 +410,11 @@ export default function TeamSyncPanel() {
                 <button onClick={() => act(async () => { await chooseDetails('mine'); })} disabled={busy} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">Use these for the whole team</button>
               </div>
             </div>
-          ) : (
+          ) : !status.asks?.some((a) => a.kind === 'businessDetails') && (
             <p>Business name, address and bank details: the same for the whole team, last changed by {status.details.by}.</p>
           ))}
           {settings.enabled && status.lastResult && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
+          {settings.enabled && status.lastResult && <BooksFolder settings={settings} status={status} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
           {settings.provider === 'folder' && access === false && (
             <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 flex flex-wrap items-center gap-2">

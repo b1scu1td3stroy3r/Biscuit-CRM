@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { booksWaiting, putInBooks } from '../packages/storage/src/booksWaiting';
-import { payOrderByCard } from '../packages/storage/src/cardOrders';
+import { booksWaiting, moveOntoInvoice, putInBooks } from '../packages/storage/src/booksWaiting';
+import { billedAgain, payOrderByCard } from '../packages/storage/src/cardOrders';
 import { db } from '../packages/storage/src/db';
 import { loadInvoiceSettings, saveInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { loadMonthEnd } from '../packages/storage/src/monthEnd';
+import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
+import { makePaymentFile } from '../packages/storage/src/supplierPayments';
 import { approveSupplierInvoice, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { computeVatReturn } from '../packages/storage/src/vat';
 
@@ -71,5 +73,50 @@ describe('card orders from before this was fixed', () => {
     const from = (day: string, amounts: number[]) => db.journalEntries.bulkAdd(amounts.map((amount, line) => ({ entryDate: day, reference: 'BANK-1', memo: 'CARD', debitAccount: '5000 Cost', creditAccount: '1200 Bank', amount, reconciled: true, createdAt: 'x', posting: day, line, source: `bank:${day}` })) as any);
     await from('2026-12-20', [120]); expect((await booksWaiting())!.waiting).toHaveLength(1);
     await from('2026-11-12', [100, 20]); expect((await booksWaiting())!.waiting).toEqual([]);
+  });
+
+  /** As versions before the fix left it: the whole invoice in the books, and the whole bill to pay. */
+  const oldBill = async (basis: 'invoice' | 'cash' = 'invoice') => {
+    await order(); await recordSupplierInvoice('p1', { number: 'S-9', date: '2026-11-14', lines: [{ sku: 'A', name: 'Oak', quantity: 10, unitCost: 10 }], vat: 20 });
+    await approveSupplierInvoice('p1', 'Ann', undefined, basis); await old();
+    return (await bills()).find((b: any) => b.status === 'Pending') as any;
+  };
+  it.each(['invoice', 'cash'] as const)('aren’t offered once the invoice was approved, and count once when that’s marked as paid (%s)', async (basis) => {
+    localDocs.setItem('biscuit_crm_hmrc_settings', JSON.stringify({ accountingScheme: basis === 'cash' ? 'Cash Accounting Scheme' : 'Standard Accrual' }));
+    const bill = await oldBill(basis);
+    expect((await booksWaiting())!.waiting).toEqual([]);
+    expect([...billedAgain(await bills())].map(([id, c]) => [id, c.id])).toEqual([[bill.id, 'TX-1']]);
+    await settleSupplierBill(bill.id, '2026-11-20', basis, { reference: `${bill.reference} (BACS-1)` });
+    const b = await books(); expect([b['5000'], b['2201'], b['1200'], b['2100'] ?? 0]).toEqual([100, 20, -120, 0]);
+    expect((await booksWaiting())!.waiting).toEqual([]);
+  });
+  it('can’t have that bill go in a payment file', async () => {
+    const bill = await oldBill();
+    await expect(makePaymentFile({ ids: [bill.id], payer: { name: 'Us', sortCode: '000000', accountNumber: '00000000' } as any, format: 'csv' })).rejects.toThrow('paid by card');
+  });
+  it('are still offered when only the rest was billed', async () => {
+    await order(); await old(); await invoice(24, 12);
+    expect(billedAgain(await bills()).size).toBe(0);
+    expect((await booksWaiting())!.waiting).toMatchObject([{ kind: 'card', amount: 120 }]);
+  });
+  it('don’t mix up another supplier, or an order whose number starts the same', async () => {
+    await old();
+    const bill = (id: string, po: string, who: string) => db.table('financialTransactions').put({ id, type: 'outgoing', category: 'Supplier Payable', reference: `S [PO: ${po}]`, counterparty: who, grossAmount: 5, vatAmount: 0, netAmount: 5, status: 'Pending', timestamp: AT });
+    await bill('a', 'PO-1', 'Someone Else'); await bill('b', 'PO-10', 'Timber Co');
+    expect(billedAgain(await bills()).size).toBe(0); expect((await booksWaiting())!.waiting).toHaveLength(1);
+  });
+  it('don’t stop bank money being moved onto its invoice', async () => {
+    await old(); await expect(moveOntoInvoice('pay:nothing:1')).resolves.toBe(0);
+  });
+});
+
+describe('an order marked as paid by card, when the payment isn’t here', () => {
+  it('isn’t billed until somebody says it was never paid', async () => {
+    await order(); await db.table('purchaseOrders').update('p1', { isPaidUpfront: true });
+    await expect(invoice(20)).rejects.toThrow('the payment isn’t on this computer');
+    expect([await bills(), await books()]).toEqual([[], {}]);
+    expect(((await db.table('purchaseOrders').get('p1')) as any).supplierInvoice.approvedAt).toBeUndefined();
+    await approveSupplierInvoice('p1', 'Ann', undefined, 'invoice', true);
+    expect(await bills()).toMatchObject([{ status: 'Pending', grossAmount: 120 }]);
   });
 });

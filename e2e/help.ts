@@ -24,6 +24,8 @@ export async function ownBusiness(page: Page, name = 'Robin Test') {
   await page.getByRole('button', { name: 'Use without a Google or Microsoft account' }).click();
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('checkbox', { name: /agree/i }).check();
+  await page.getByRole('button', { name: 'Agree and open Biscuit' }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }
 

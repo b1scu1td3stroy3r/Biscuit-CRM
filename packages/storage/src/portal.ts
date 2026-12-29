@@ -12,7 +12,7 @@
 import { CORS, hmacHex, json, timingSafeEqualStr } from './edgeWorkerRelay';
 import { formToken, lockAsk, lockFile, lockReply, openPortalFile, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
 import { digitsAdd } from './signingCode';
-import { canAnswer, canSign, cleanCopy, copyHtml, londonDay, pageHtml, plainName, type PortalCopy } from './portalPage';
+import { canAnswer, canSign, cleanCopy, copyHtml, pageHtml, plainName, sayer, type PortalCopy } from './portalPage';
 import { checkHtml, freshEnough, MAX_NOTE, MAX_PO, orderBody, readChecked, readList } from './portalOrder';
 import { DEVICE_LIFE, INBOX, MAX_PORTAL_FILE, PortalStore, type InboxStore } from './portalStore';
 
@@ -64,9 +64,9 @@ export interface PortalEnv {
   PUBLISH_TOKEN: string;
 }
 
-function page(title: string, body: string, status = 200, headers: Record<string, string> = {}): Response {
+function page(title: string, body: string, status = 200, headers: Record<string, string> = {}, lang?: string): Response {
   const nonce = newPortalSecret();
-  return new Response(pageHtml(title, body, nonce), {
+  return new Response(pageHtml(title, body, nonce, lang), {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
@@ -202,7 +202,7 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       const refs = [...copy.quotes, ...copy.contracts], answered = Object.fromEntries(refs.flatMap((q) => { const at = q.ref && store.saidAt(q.ref); return at ? [[q.ref, at] as const] : []; }));
       const answers = Object.fromEntries(refs.flatMap((q) => { const said = q.ref && store.said(q.ref); return said ? [[q.ref, said] as const] : []; }));
       const acts = copy.reply ? { token: await formToken(secret, `send|${store.turn(device.id)}`), answers, answered, messaged: store.messaged(device.id), ordered: store.ordered() } : undefined;
-      return page(copy.business.name || 'Your page', copyHtml(copy, Date.now(), out, acts));
+      return page(copy.business.name || 'Your page', copyHtml(copy, Date.now(), out, acts), 200, {}, sayer(copy.place).lang);
     }
     case 'signOut': {
       const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
@@ -230,14 +230,14 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       if (route.name === 'answer') {
         // Only what this customer's own copy holds, and only while it can be answered.
         const q = copy.quotes.find((x) => x.ref && x.ref === sent.get('quote')), say = sent.get('say'), name = oneLine(sent.get('name'), 80);
-        if (!q || !canAnswer(q, londonDay(Date.now()))) return changed();
+        if (!q || !canAnswer(q, sayer(copy.place).day(Date.now()))) return changed();
         if (say !== 'yes' && say !== 'no') return refused();
         if (say === 'yes' && name.length < 2) return tryAgain('Type your name to say yes.');
         answer = { ref: q.ref, yes: say === 'yes' };
         body = { kind: say, name, quote: { ref: q.ref, number: q.number, version: q.version, total: q.total } };
       } else if (route.name === 'sign') {
         const c = copy.contracts.find((x) => x.ref && x.ref === sent.get('contract')), say = sent.get('say'), name = oneLine(sent.get('name'), 80), code = (sent.get('code') || '').replace(/[\s-]/g, '');
-        if (!c || !canSign(c, londonDay(Date.now()))) return changed('contract');
+        if (!c || !canSign(c, sayer(copy.place).day(Date.now()))) return changed('contract');
         if (say !== 'yes' && say !== 'no') return refused();
         const about = { ref: c.ref, id: c.id, title: c.title, version: c.version };
         if (say === 'yes') {
@@ -265,7 +265,7 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
         const po = oneLine(sent.get('po'), MAX_PO), note = (sent.get('note') || '').replace(/\r\n/g, '\n').trim();
         if (note.length > MAX_NOTE) return tryAgain('The note was too long. Keep it to 1,000 characters.');
         // Only exactly what they checked is ever sent. Checking uses nothing up, so the same token does for sending.
-        if (!sending || chose.gone || chose.moved || chose.edited) return page('Check your order', checkHtml(shop, chose, sent.get('token')!, copy.business.name || 'the business', { po, note }), sending ? 409 : 200);
+        if (!sending || chose.gone || chose.moved || chose.edited) return page('Check your order', checkHtml(shop, chose, sent.get('token')!, copy.business.name || 'the business', sayer(copy.place), { po, note }), sending ? 409 : 200, {}, sayer(copy.place).lang);
         body = orderBody(chose.chosen, po, note);
       } else {
         // A supplier's page only has a conversation. With none open, there's nowhere for this to go.
@@ -362,7 +362,7 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
     case 'forgetAnswer': store.forgetAnswer(id); return json({ done: true });
     case 'inbox': return json({ items: inbox.items() });
     case 'doneInbox': inbox.done(route.parts[0]); return json({ done: true });
-    case 'list': return json({ access: store.list(), can: ['sign', 'order', 'talk'] });
+    case 'list': return json({ access: store.list(), can: ['sign', 'order', 'talk', 'place'] });
     case 'removeCustomer': await store.removeAll(); return json({ removed: true });
     case 'removeAccess': await store.remove(id); return json({ removed: true });
     case 'addLink':

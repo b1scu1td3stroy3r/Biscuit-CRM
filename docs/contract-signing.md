@@ -25,6 +25,8 @@ Checked on 27 December 2026. This isn't legal advice.
 - **Scotland** gives more weight to stronger kinds of electronic signature. The guide will say to check first.
 - Consumers often have rights to cancel after signing. Biscuit won't check that the contract mentions them.
 
+**Other countries haven't been looked at.** Outside the UK the screen says to check that signing online counts where you and your customer are.
+
 A court would look at evidence. So the design is about being able to show **what** was agreed, **who** probably agreed it, and that it **hasn't changed**.
 
 ## How it goes

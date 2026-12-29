@@ -4,6 +4,7 @@
 // side, plus charts of any board. For managers, Finance and the MD.
 
 import { useCosts } from './useCosts';
+import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowLeft, ArrowRight, Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react';
@@ -46,14 +47,14 @@ export default function Dashboards({ me, money, first: opening, onGo }: { onGo?:
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
-  const first = useMemo(() => starter(money, newRecordId), [money]), costs = useCosts();
+  const first = useMemo(() => starter(money, newRecordId), [money]), costs = useCosts(), inMoney = useInMoney();
   if (!me) return <p className="text-sm text-slate-400">Dashboards need your name on the team list first. Add yourself under your profile, then come back.</p>;
   if (failed) return <p role="alert" className="text-sm text-rose-300">The dashboard couldn’t be loaded. Reload the page to try again.</p>;
   if (!d || !pattern) return <p className="text-sm text-slate-400">Adding it up…</p>;
 
   const all = d.saved.length ? d.saved : [first];
   const dash = all.find((x) => x.id === open) ?? all[0];
-  const records: Records = { ...d, pattern, ...(costs.hidden ? { costsWith: costs.ask } : {}) };
+  const records: Records = { ...d, pattern, ...(costs.hidden ? { costsWith: costs.ask } : {}), ...(inMoney ? { ledger: [], booksWith: inMoney.ask } : {}) };
   const today = new Date().toLocaleDateString('sv-SE');
   const save = async (next: Dashboard[]) => { setError(''); try { await db.settings.put({ key: DASH_KEY, value: next, updatedAt: new Date().toISOString() }); return true; } catch { setError('That couldn’t be saved. Try again.'); return false; } };
   const change = (p: Partial<Dashboard>) => save(all.map((x) => (x.id === dash.id ? { ...x, ...p } : x)));
@@ -112,7 +113,7 @@ export default function Dashboards({ me, money, first: opening, onGo }: { onGo?:
   );
 }
 
-function Show({ s }: { s: Shown }) {
+export function Show({ s }: { s: Shown }) {
   if (s.kind === 'figure') return <><p className="text-3xl font-bold tracking-tight">{s.text}</p>{s.note && <p className={`flex items-start gap-1 text-xs ${s.warn ? 'text-amber-200' : 'text-slate-400'}`}>{s.warn && <TriangleAlert aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />}{s.note}</p>}</>;
   if (s.kind === 'list') return s.rows.length ? <><ul className="divide-y divide-slate-800 text-sm">{s.rows.map((r, n) => <li key={n} className="flex justify-between gap-3 py-1.5"><span className="min-w-0 truncate">{r.label}</span><span className="shrink-0 text-xs text-slate-300">{r.text}</span></li>)}</ul>{s.more > 0 && <p className="text-xs text-slate-400">And {s.more} more.</p>}</> : <p className="text-sm text-slate-400">{s.empty}</p>;
   if (!s.rows.length) return <p className="text-sm text-slate-400">Nothing to show yet.</p>;
@@ -158,9 +159,6 @@ function Columns({ rows }: { rows: Row[] }) {
 
 function AddTile({ full, money, has, boards, onAdd }: { full: boolean; money: boolean; has: Tile[]; boards: Records['boards']; onAdd: (t: Tile) => void }) {
   const left = allowedTiles(money).filter((k) => !has.some((t) => 'kind' in t && t.kind === k.id));
-  const usable = boards.filter((b) => splitFields(b.board).length);
-  const [c, setC] = useState<Partial<BoardChart>>({});
-  const board = usable.find((b) => b.board.id === c.boardId)?.board;
   if (full) return <p className="text-xs text-slate-400">This dashboard is full. Remove a tile, or start another dashboard.</p>;
   return (
     <div className="space-y-4">
@@ -168,19 +166,28 @@ function AddTile({ full, money, has, boards, onAdd }: { full: boolean; money: bo
         <h3 className="text-sm font-bold">Add a tile</h3>
         {(['Money', 'Stock', 'Delivery', 'Team', 'Customers'] as Group[]).map((g) => { const mine = left.filter((k) => k.group === g); return mine.length > 0 && <div key={g} className="flex flex-wrap items-center gap-2"><span className="w-20 text-xs text-slate-400">{g}</span>{mine.map((k) => <button key={k.id} onClick={() => onAdd({ id: newRecordId(), kind: k.id })} className={quiet}><Plus className="h-3 w-3" /> {k.name}</button>)}</div>; })}
       </div>
-      {usable.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-bold">Or chart a board</h3>
-          <div className="grid items-end gap-3 sm:grid-cols-4">
-            <label className={label}>Board<select className={input} value={c.boardId ?? ''} onChange={(e) => { const b = usable.find((x) => x.board.id === e.target.value)?.board; setC(b ? { boardId: b.id, by: splitFields(b)[0].id } : {}); }}><option value="">Choose…</option>{usable.map((b) => <option key={b.board.id} value={b.board.id}>{b.board.name}</option>)}</select></label>
-            {board && <>
-              <label className={label}>Split by<select className={input} value={c.by} onChange={(e) => setC({ ...c, by: e.target.value })}>{splitFields(board).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-              <label className={label}>Showing<select className={input} value={c.sum ?? ''} onChange={(e) => setC({ ...c, sum: e.target.value || undefined })}><option value="">How many items</option>{sumFields(board).map((f) => <option key={f.id} value={f.id}>Total {f.name.toLowerCase()}</option>)}</select></label>
-              <div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" checked={!!c.open} onChange={(e) => setC({ ...c, open: e.target.checked || undefined })} /> Leave out finished</label><button onClick={() => { onAdd({ id: newRecordId(), chart: c as BoardChart }); setC({}); }} className={`${btn} bg-amber-500 text-slate-950`}>Add chart</button></div>
-            </>}
-          </div>
-        </div>
-      )}
+      <ChartPicker title="Or chart a board" boards={boards} onAdd={(chart) => onAdd({ id: newRecordId(), chart })} />
+    </div>
+  );
+}
+
+/** Chooses what to chart from someone's boards. */
+export function ChartPicker({ title, boards, onAdd }: { title: string; boards: Records['boards']; onAdd: (c: BoardChart) => void }) {
+  const usable = boards.filter((b) => splitFields(b.board).length);
+  const [c, setC] = useState<Partial<BoardChart>>({});
+  const board = usable.find((b) => b.board.id === c.boardId)?.board;
+  if (!usable.length) return null;
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-bold">{title}</h3>
+      <div className="grid items-end gap-3 sm:grid-cols-4">
+        <label className={label}>Board<select className={input} value={c.boardId ?? ''} onChange={(e) => { const b = usable.find((x) => x.board.id === e.target.value)?.board; setC(b ? { boardId: b.id, by: splitFields(b)[0].id } : {}); }}><option value="">Choose…</option>{usable.map((b) => <option key={b.board.id} value={b.board.id}>{b.board.name}</option>)}</select></label>
+        {board && <>
+          <label className={label}>Split by<select className={input} value={c.by} onChange={(e) => setC({ ...c, by: e.target.value })}>{splitFields(board).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+          <label className={label}>Showing<select className={input} value={c.sum ?? ''} onChange={(e) => setC({ ...c, sum: e.target.value || undefined })}><option value="">How many items</option>{sumFields(board).map((f) => <option key={f.id} value={f.id}>Total {f.name.toLowerCase()}</option>)}</select></label>
+          <div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" checked={!!c.open} onChange={(e) => setC({ ...c, open: e.target.checked || undefined })} /> Leave out finished</label><button onClick={() => { onAdd(c as BoardChart); setC({}); }} className={`${btn} bg-amber-500 text-slate-950`}>Add chart</button></div>
+        </>}
+      </div>
     </div>
   );
 }

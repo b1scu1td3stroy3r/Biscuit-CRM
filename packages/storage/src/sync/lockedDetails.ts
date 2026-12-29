@@ -35,17 +35,31 @@ const heads = (engine: SyncEngine, spaceId: string, type: string) =>
 export const RECENT_DAYS = 30;
 /** Goes up when there's something new to lock: a version from before it would go on sharing it. 2: what things cost. */
 const KNOWS = 2;
+/** This version knows the books can be in a folder of their own (moneyFolder.ts). */
+const KNOWS_FOLDERS = 1;
 const canId = (deviceId: string) => `can-${deviceId}`;
-/** Says this computer keeps locked details locked. True if it had to. */
-export function sayReady(engine: SyncEngine, spaceId: string): boolean {
-  const id = canId(engine.deviceId), r = engine.get(id);
-  if (r && !r.deleted && r.version.endsWith(`-${engine.deviceId}`) && (r.data as any).locks === KNOWS) return false;
-  engine.put(spaceId, DEVICE_CAN, id, { locks: KNOWS });
+/** Says this computer keeps locked details locked, and knows about folders. True if it had to. `clean`: its old files have nothing in them from Money. `open`: it has just opened Money. */
+export function sayReady(engine: SyncEngine, spaceId: string, also: { clean?: true; open?: string } = {}): boolean {
+  const id = canId(engine.deviceId), r = engine.get(id), said = r && !r.deleted && r.version.endsWith(`-${engine.deviceId}`) ? (r.data as any) : null;
+  if (said?.locks === KNOWS && said.folders === KNOWS_FOLDERS && (!also.clean || said.clean) && (!also.open || Date.parse(also.open) - Date.parse(said.open) < OPEN_EVERY_MS)) return false;
+  engine.put(spaceId, DEVICE_CAN, id, { ...(said?.clean ? { clean: true } : {}), ...(said?.open ? { open: said.open } : {}), ...also, locks: KNOWS, folders: KNOWS_FOLDERS });
   return true;
 }
-/** Computers used lately whose version of Biscuit would still share a locked detail. */
-export function notReady(engine: SyncEngine, spaceId: string, now = Date.now()): { who: string; at: string }[] {
-  const ready = new Set(heads(engine, spaceId, DEVICE_CAN).filter((v) => v.d.locks >= KNOWS && v.id === canId(v.version.slice(23))).map((v) => v.version.slice(23)));
+/** This computer's files are about to have words in again that would need cleaning. */
+export function notCleanNow(engine: SyncEngine, spaceId: string): void {
+  const id = canId(engine.deviceId), r = engine.get(id);
+  if (!r || r.deleted || !(r.data as any).clean) return;
+  const { clean: _, ...rest } = r.data as any;
+  engine.put(spaceId, DEVICE_CAN, id, rest);
+}
+/** Once a day is enough. */
+const OPEN_EVERY_MS = 20 * 60 * 60_000;
+/** The computers that have opened Money, and when each last said so. */
+export const openers = (engine: SyncEngine, spaceId: string): { deviceId: string; who: string; at: string }[] =>
+  heads(engine, spaceId, DEVICE_CAN).filter((v) => typeof v.d.open === 'string' && v.id === canId(v.version.slice(23))).map((v) => ({ deviceId: v.version.slice(23), who: v.author, at: v.d.open }));
+/** Computers used lately whose version of Biscuit would still share a locked detail, or doesn't know about folders. */
+export function notReady(engine: SyncEngine, spaceId: string, now = Date.now(), forFolders = false): { who: string; at: string }[] {
+  const ready = new Set(heads(engine, spaceId, DEVICE_CAN).filter((v) => v.d.locks >= KNOWS && (!forFolders || v.d.folders >= KNOWS_FOLDERS) && v.id === canId(v.version.slice(23))).map((v) => v.version.slice(23)));
   return engine.lastWrites(spaceId).filter((d) => d.deviceId !== engine.deviceId && !ready.has(d.deviceId) && d.at > now - RECENT_DAYS * 864e5)
     .sort((a, b) => b.at - a.at).map((d) => ({ who: d.author, at: new Date(Math.min(d.at, now)).toISOString() }));
 }

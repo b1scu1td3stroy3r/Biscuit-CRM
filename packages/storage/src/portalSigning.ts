@@ -4,7 +4,7 @@
 // they do. The design is in docs/contract-signing.md. Nothing a customer sends
 // changes a contract: a person checks it first.
 
-import { locale } from './country';
+import { dayHere, locale } from './country';
 import { db } from './db';
 import { cleanContract, Contract, lostLetters, PortalProof, sealFor, Signature } from './contracts';
 import { change } from './contractStore';
@@ -13,7 +13,8 @@ import { validDate } from './leave';
 import { askPortal, copyFor, loadPortal, settings } from './portalClient';
 import { MAX_CONTRACT, MAX_WAITING, toPortal, waiting } from './portalContracts';
 import { contractRef } from './portalKeys';
-import { contractHtml, londonDay, pageHtml } from './portalPage';
+import { placeHere, sayer } from './portalHtml';
+import { contractHtml, pageHtml } from './portalPage';
 import { PortalReply, settle } from './portalReplies';
 import { newSigningCode } from './signingCode';
 import { isSample } from './workspace';
@@ -45,14 +46,15 @@ export async function previewSigning(c: Contract, a: AskInput): Promise<string> 
   const p = await toPortal(withAsk(c, a, '', a.code ? '0000000' : undefined), Date.now());
   if (!p) throw new Error(CANT_SHOW);
   const name = (await copyFor(c.contactId!)).business.name || c.ourName || 'The business';
-  return pageHtml(name, contractHtml({ ...p, ref: 'x' }, londonDay(Date.now()), name, { token: '', answers: {} }).replace('<details>', '<details open>'));
+  const say = sayer(placeHere());
+  return pageHtml(name, contractHtml({ ...p, ref: 'x' }, dayHere(), name, say, { token: '', answers: {} }).replace('<details>', '<details open>'), '', say.lang);
 }
 const CANT_SHOW = 'Part of this contract can’t be shown exactly as it’s written, so it can’t be signed in the portal. It may have hidden letters in it from another program. Unlock it, retype that part, and lock it again.';
 
 /** Puts it in the customer's portal. The code comes back on the contract, to give them by phone. */
 export async function askToSign(id: string, a: AskInput, by: string, fetchImpl: typeof fetch = fetch): Promise<Contract> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes to the portal from here.');
-  const s = settings(), c = cleanContract(await db.contracts.get(id)), today = londonDay(Date.now());
+  const s = settings(), c = cleanContract(await db.contracts.get(id)), today = dayHere(Date.now());
   if (!c) throw new Error('That contract no longer exists.');
   const problem = askProblem(c, a, today);
   if (problem) throw new Error(problem);
@@ -96,7 +98,7 @@ export async function contractFor(r: PortalReply): Promise<{ contract: Contract;
   if (c.theirs) return { problem: 'It’s already signed for them.' };
   const shown = waiting(c) ? await toPortal(c, Date.parse(r.at)) : null;
   if (!shown || (await contractRef(r.portalId, shown)) !== r.contract.ref) return { problem: 'The contract has been changed or taken back since they answered, so this isn’t an answer to it.' };
-  if (londonDay(Date.parse(r.at)) > c.ask!.by) return { problem: 'They answered after the day it had to be signed by. Ask them again.' };
+  if (dayHere(Date.parse(r.at)) > c.ask!.by) return { problem: 'They answered after the day it had to be signed by. Ask them again.' };
   if (r.kind === 'changes') return { contract: c, warn: [] };
   if (!r.name || !r.access || !r.email) return { problem: 'Part of this signature is missing. Ask them to sign again.' };
   if (c.ask!.code && r.code !== c.ask!.code) return { problem: 'The code they typed is wrong. Don’t rely on this. Ring them on a number you already have, then let them try again.' };
@@ -120,7 +122,7 @@ export async function confirmSigned(replyId: string, by: string): Promise<Contra
   const signed = await change(c.id, by, ['locked'], 'It isn’t waiting to be signed.', (fresh) => {
     if (fresh.updatedAt !== c.updatedAt) throw new Error('It’s just been changed. Look at it again first.');
     const next: Contract = { ...fresh, theirs, ask: undefined };
-    if (next.ours) Object.assign(next, { status: 'signed', signedOn: londonDay(Math.max(Date.parse(next.ours.at), Date.parse(r.at))) });
+    if (next.ours) Object.assign(next, { status: 'signed', signedOn: dayHere(Math.max(Date.parse(next.ours.at), Date.parse(r.at))) });
     return { next, what: `${r.name} signed for ${fresh.partyName} in the customer portal${next.ours ? '. Both sides have signed' : ''}` };
   });
   await settle(replyId, 'done', by);

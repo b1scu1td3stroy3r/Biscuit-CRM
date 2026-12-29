@@ -8,7 +8,7 @@
 
 import { newRecordId } from '../contract/ids';
 import { db } from '../db';
-import { BankRule, BankVote, needsTwo, personOf, storedBook, teamBankState, VoteBook, VOTES_KEY } from '../bankVotes';
+import { BankRule, BankVote, needsTwo, personOf, readBook, storedBook, teamBankState, VoteBook, VOTES_KEY } from '../bankVotes';
 import { localDocs } from '../localDocs';
 import { BANK_KEY, BankDetails, HowChecked, sameBank, storedBanksAndChecks, supplierKey, tidyBank } from '../paymentGuard';
 import { loadStructure } from '../approvals';
@@ -68,6 +68,17 @@ export function setBankRule(engine: SyncEngine, spaceId: string, r: Pick<BankRul
 export async function acceptBankRule(): Promise<void> {
   const book = await storedBook();
   if (book.claim) await saveBook({ ...book, rule: book.claim, claim: undefined });
+}
+
+/** Takes what came from the team off this computer: its votes, its rule, and the bank details they were about. */
+export async function forgetBankVotes(): Promise<void> {
+  const book = await storedBook();
+  if (!book.votes.length && !book.rule && !Object.keys(book.taken).length) return;
+  const { banks } = await storedBanksAndChecks(), theirs = new Set([...book.votes.map((v) => v.supplier), ...Object.keys(book.taken)]);
+  const left = JSON.stringify(Object.fromEntries(Object.entries(banks).filter(([supplier]) => !theirs.has(supplier))));
+  await db.localDocs.put({ key: BANK_KEY, value: left, updatedAt: new Date().toISOString() });
+  localDocs.setItem(BANK_KEY, left);
+  await saveBook(readBook(null));
 }
 
 /** Brings this device's copy up to date, and fills in the newest details the team has. */

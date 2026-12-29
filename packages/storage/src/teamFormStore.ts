@@ -9,7 +9,10 @@ import { newRecordId } from './contract/ids';
 import { db, EmployeeProfile } from './db';
 import { agreersFor, cleanTeamForm, askedBefore, formProblem, inTheWay, inWords, readAnswers, sayWho, stepApplies, stepOf, sumOf, TeamForm, titleFor } from './teamForms';
 import { canApprove, canDesign, canOpen, findRef, refTo } from './workBoardStore';
-import { cleanBoard, cleanItem, MAX_ITEMS, Ref, WorkBoard, WorkItem } from './workBoards';
+import { isLinkType } from './boardLinks';
+import { linkRows } from './boardLinkStore';
+import { wrongWith } from './boardSums';
+import { cleanBoard, cleanItem, MAX_ITEMS, Ref, showValue, WorkBoard, WorkItem } from './workBoards';
 
 const now = () => new Date().toISOString();
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -86,6 +89,11 @@ export async function sendForm(me: EmployeeProfile, s: Sending): Promise<WorkIte
     const { values, problems } = readAnswers(form, b, s.answers);
     if (form.title && !s.title?.trim()) throw new Error(`${form.title}: this one’s needed.`);
     if (problems.length) { const p = problems[0], q = form.questions.find((x) => x.field === p.field); throw new Error(`${q?.ask || b.fields.find((f) => f.id === p.field)!.name}: ${p.why}`); }
+    if (b.checks && Object.values(b.checks).some((c) => c.once)) {
+      const twin = wrongWith(b, { id: s.id, values }, (await db.workItems.where('boardId').equals(b.id).toArray()).map((i) => cleanItem(i, b.fields)).filter((i): i is WorkItem => !!i), showValue).find((w) => !w.empty);
+      // Not which item: whoever fills this in may not be able to open the board.
+      if (twin) throw new Error(`${form.questions.find((q) => q.field === twin.field)?.ask || b.fields.find((f) => f.id === twin.field)!.name}: that’s been used already.`);
+    }
     if (await db.workItems.where('boardId').equals(b.id).count() >= MAX_ITEMS) throw new Error('The board this goes on is full. Tell whoever looks after it.');
     const first = b.fields.find((f) => f.type === 'status'), start = first?.options?.find((o) => !o.manager && o.id !== form.outcome?.yes && o.id !== form.outcome?.no), at = now();
     const item = cleanItem({ id: s.id, boardId: b.id, name: titleFor(form, s.title, me.name, today()), values: { ...(first && start && !form.questions.some((q) => q.field === first.id) ? { [first.id]: start.id } : {}), ...values }, form: { id: form.id, name: form.name }, sentBy, createdBy: me.name, createdAt: at, updatedAt: at }, b.fields)!;
@@ -155,6 +163,7 @@ export interface FormsData { forms: FormHere[]; waiting: ApprovalRequest[]; sent
 export async function loadForms(me: EmployeeProfile): Promise<FormsData> {
   const [forms, boards, items, people, approvals] = await Promise.all([db.teamForms.toArray(), db.workBoards.toArray(), db.workItems.toArray(), db.employees.toArray(), db.approvals.where('kind').equals('form').toArray()]);
   const mine = people.find((p) => p.id === me.id) ?? me;
+  const asked = new Set(forms.map((f) => f.boardId)), rows = await linkRows(boards.filter((b) => asked.has(b.id)).flatMap((b) => cleanBoard(b) ?? []));
   return {
     people: people.filter((p) => p.status !== 'Dormant'),
     forms: forms.flatMap((x) => {
@@ -162,7 +171,7 @@ export async function loadForms(me: EmployeeProfile): Promise<FormsData> {
       if (!form || !board || !canOpen(form.scope, me, people)) return [];
       const lists: FormHere['lists'] = {};
       // Only the names, and only from boards the form was made to ask about.
-      for (const q of form.questions) { const f = board.fields.find((y) => y.id === q.field); if (f?.type === 'item' && f.boardId) lists[f.id] = items.filter((i) => i.boardId === f.boardId && !i.personal && typeof i.name === 'string').map((i) => ({ id: i.id, name: i.name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); }
+      for (const q of form.questions) { const f = board.fields.find((y) => y.id === q.field); if (f?.type === 'item' && f.boardId) lists[f.id] = items.filter((i) => i.boardId === f.boardId && !i.personal && typeof i.name === 'string').map((i) => ({ id: i.id, name: i.name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); else if (f && isLinkType(f.type)) lists[f.id] = rows[f.type].filter((r) => !r.old).map((r) => ({ id: r.key, name: r.label })); }
       return [{ form, board, problem: formProblem(form, board), lists }];
     }).sort((a, b) => a.form.name.localeCompare(b.form.name)),
     waiting: approvals.filter((r) => canDecideApproval(me, r) && !inTheWay(r, approvals, me)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),

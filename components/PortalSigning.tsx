@@ -6,13 +6,12 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Eye, Mail, Phone } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { country, dayHere, locale, zone } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import type { Contract } from '../packages/storage/src/contracts';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 import { mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { keepPortal } from '../packages/storage/src/portalClient';
-import { londonDay } from '../packages/storage/src/portalPage';
 import { PortalReply, setAside } from '../packages/storage/src/portalReplies';
 import { askEmail, AskInput, askProblem, askToSign, confirmSigned, contractFor, DAYS_TO_SIGN, previewSigning, withdrawAsk } from '../packages/storage/src/portalSigning';
 
@@ -22,11 +21,11 @@ const main = `${btn} bg-amber-500 text-slate-950 hover:bg-amber-400`;
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const when = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/London' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short', timeZone: zone() });
 const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3, 5)} ${code.slice(5)}`;
 
 export function AskToSign({ c, by, onDone }: { c: Contract; by: string; onDone: () => void }) {
-  const today = londonDay(Date.now());
+  const today = dayHere();
   const [f, setF] = useState<AskInput>({ who: '', by: addDays(today, DAYS_TO_SIGN), code: true, witness: false });
   const [html, setHtml] = useState('');
   const [error, setError] = useState('');
@@ -36,7 +35,7 @@ export function AskToSign({ c, by, onDone }: { c: Contract; by: string; onDone: 
   const run = async (job: () => Promise<unknown>) => { setBusy(true); setError(''); try { await job(); } catch (e) { setError(why(e)); } finally { setBusy(false); } };
   return (
     <div className="space-y-3 border-t border-slate-800 pt-3">
-      <p className="text-xs text-amber-200">Experimental. Nobody outside the project has tried to break into it yet. For something large, sign in person.</p>
+      <p className="text-xs text-amber-200">Experimental. Nobody outside the project has tried to break into it yet. For something large, sign in person.{country() !== 'GB' && ' It was built with the law of England and Wales in mind. Check that signing online counts where you and your customer are.'}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}><span>Who should sign it</span><input maxLength={80} value={f.who} onChange={(e) => set({ who: e.target.value })} placeholder="Their full name" className={input} /></label>
         <label className={label}><span>Sign by</span><input type="date" min={today} value={f.by} onChange={(e) => set({ by: e.target.value })} className={input} /></label>

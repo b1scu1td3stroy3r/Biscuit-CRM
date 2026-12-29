@@ -207,6 +207,7 @@ export interface BankStatementLine {
 }
 import { watchSaves } from './saveTrouble';
 import { addressNote } from './addressNote';
+import { inMoney, MONEY_TABLES, needBooks } from './inMoney';
 import { loadedDatabaseName } from './workspace';
 import Dexie, { Table } from 'dexie';
 
@@ -723,6 +724,8 @@ export class BiscuitDB extends Dexie {
   deals!: Table<import('./deals').Deal, string>;
   portalOrders!: Table<import('./portalShop').OrderRequest, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
+  boardPics!: Table<import('./boardPicStore').BoardPic, string>;
+  workApps!: Table<import('./ownApps').WorkApp, string>;
   customerGroups!: Table<import('./customerGroups').CustomerGroup, string>;
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
   helpSite!: Table<import('./helpArticles').HelpSite, string>;
@@ -1081,6 +1084,14 @@ export class BiscuitDB extends Dexie {
     this.version(60).stores({
       customerMail: 'id, contactId'
     });
+    // Apps people make out of their boards (ownApps.ts).
+    this.version(61).stores({
+      workApps: 'id'
+    });
+    // Photos on board items (boardPicStore.ts).
+    this.version(62).stores({
+      boardPics: 'id, state'
+    });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
   }
@@ -1088,3 +1099,17 @@ export class BiscuitDB extends Dexie {
 
 export const db = new BiscuitDB();
 watchSaves(db);
+
+let guarded = false;
+/**
+ * The last line of defence: with the books in Money, nothing can add to them
+ * here, whichever part of Biscuit tries. What anyone can do goes through
+ * addToBooks.ts, which knows to write nothing. Only set where it's needed, as it
+ * makes Dexie look up every row it adds.
+ */
+export function guardBooks() {
+  if (guarded) return;
+  guarded = true;
+  for (const t of MONEY_TABLES) db.table(t).hook('creating', () => { if (!inMoney()?.arriving) needBooks('This goes in the books'); }) /* arriving: it's sync putting them here */;
+}
+if (inMoney()) guardBooks();

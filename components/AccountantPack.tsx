@@ -2,6 +2,7 @@
 
 // The figures an accountant asks for at the year end, to check and download.
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download } from 'lucide-react';
@@ -20,7 +21,7 @@ const money = (n: number) => (n ? n.toLocaleString(locale(), { minimumFractionDi
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50';
 
-export default function AccountantPack() {
+function AccountantPack() {
   const [ledger, setLedger] = useState<JournalEntry[] | null>(null);
   useEffect(() => { const s = liveQuery(() => db.journalEntries.toArray()).subscribe({ next: setLedger, error: () => setLedger([]) }); return () => s.unsubscribe(); }, []);
   return <div className="space-y-8"><MonthEndCheck /><ShareBooks /><TrialView ledger={ledger} title="Or download the figures" /><details><summary className="cursor-pointer text-sm font-semibold text-slate-200">Part of a group, or run more than one company?</summary><div className="mt-3"><HeadOffice /></div></details></div>;
@@ -62,3 +63,5 @@ export function TrialView({ ledger, title = 'Trial balance' }: { ledger: Journal
     </section>
   );
 }
+
+export default needsBooks(AccountantPack, 'These files are made from the books.');

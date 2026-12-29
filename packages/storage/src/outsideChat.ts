@@ -10,6 +10,7 @@
 // accident: automations, bots, calls and documents aren't allowed, and a linked
 // record is only named to them if it's already on their page.
 
+import { dayHere } from './country';
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { cleanChannel, cleanSaid, cleanStored, ChatChannel, isOutsider, OUTSIDER } from './messages';
@@ -81,7 +82,7 @@ export async function purchasesFor(p: Party): Promise<PortalPurchase[]> {
   return (await db.table('purchaseOrders').toArray()).filter((o: any) => !o.isDeleted && String(o.vendorName).trim().toLowerCase() === p.name.trim().toLowerCase() && Object.hasOwn(STATUS, o.status))
     .sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))
     // The same words as the order that's emailed: what Biscuit noted for itself is left out.
-    .map((o: any) => ({ number: o.poNumber, placed: String(o.createdAt || '').slice(0, 10), what: o.item, notes: o.description && !String(o.description).startsWith('Fulfilled from Quote') && o.description !== `${o.quantity}x ${o.item}` ? o.description : '', qty: Number(o.quantity) || 0, each: Number(o.unitPrice) || 0, total: Number(o.amount) || 0, status: STATUS[o.status as keyof typeof STATUS] }));
+    .map((o: any) => ({ number: o.poNumber, placed: Number.isFinite(Date.parse(o.createdAt)) ? dayHere(o.createdAt) : '', what: o.item, notes: o.description && !String(o.description).startsWith('Fulfilled from Quote') && o.description !== `${o.quantity}x ${o.item}` ? o.description : '', qty: Number(o.quantity) || 0, each: Number(o.unitPrice) || 0, total: Number(o.amount) || 0, status: STATUS[o.status as keyof typeof STATUS] }));
 }
 
 /** Conversations where they had the last word, for the inbox. */

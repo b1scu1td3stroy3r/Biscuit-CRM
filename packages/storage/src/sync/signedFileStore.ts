@@ -179,6 +179,13 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
     } catch (e) { return this.fs.fail(e, 'Reading a change file'); }
   }
 
+  readonly rewritesAll = true;
+  async dropBatch(spaceId: string, { deviceId, seq }: BatchRef): Promise<Result<void>> {
+    if (!safeSpaceName(spaceId) || !safeDevice(deviceId) || !Number.isInteger(seq) || seq < 1) return fail('invalid', 'Unsafe space, device ID or number.');
+    try { await this.fs.removeFile(`${this.dir(spaceId)}/${deviceId}.${seq}.json`); return ok(undefined); }
+    catch (e) { const r = this.fs.fail(e, 'Deleting an old file'); return !r.ok && r.error.kind === 'not_found' ? ok(undefined) : r; }
+  }
+
   private fileAt(spaceId: string, id: string) { return `${this.dir(spaceId)}/files/${id}.bin`; }
   async putFile(spaceId: string, id: string, body: string): Promise<Result<void>> {
     if (!safeSpaceName(spaceId) || !FILE_ID.test(id)) return fail('invalid', 'Unsafe space or file ID.');

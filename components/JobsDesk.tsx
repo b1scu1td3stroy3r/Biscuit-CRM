@@ -12,6 +12,7 @@ import RecordTalk from './RecordTalk';
 import { useOpenRecord } from './openRecord';
 import { OwnFieldsCard } from './OwnFields';
 import { LockedDetails } from './LockedDetails';
+import { BoardItems } from './BoardItems';
 import { AlertTriangle, Camera, ChevronLeft, MapPin, Phone, Plus, Trash2, X } from 'lucide-react';
 import { Contact, db, EmployeeProfile, InventoryItem, LeaveRequest } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -241,6 +242,7 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit, onOpen }: { onOpen: (i
       <OwnFieldsCard on="job" id={job.id} values={job.customFields} />
       <LockedDetails on="job" id={job.id} />
       <Photos job={job} onError={(text) => setMsg({ ok: false, text })} />
+      <BoardItems key={job.id} kind="job" id={job.id} />
       <RecordTalk kind="job" id={job.id} />
       {live && !finishing && (
         <div className="flex flex-wrap gap-2">

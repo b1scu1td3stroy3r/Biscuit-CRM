@@ -145,6 +145,8 @@ export function folderSyncStore(actor?: string) {
     appendBatch: (id: string, b: ChangeBatch) => wrap<BatchRef>(s => s.appendBatch(id, b)),
     listBatches: (id: string) => wrap<BatchRef[]>(s => s.listBatches(id)),
     readBatch: (id: string, r: BatchRef) => wrap<unknown>(s => s.readBatch(id, r)),
+    rewritesAll: true,
+    dropBatch: (id: string, r: BatchRef) => wrap<void>(s => s.dropBatch(id, r)),
     putFile: (id: string, file: string, body: string) => wrap<void>(s => s.putFile(id, file, body)),
     getFile: (id: string, file: string) => wrap<string>(s => s.getFile(id, file)),
     dropFile: (id: string, file: string) => wrap<void>(s => s.dropFile(id, file)),

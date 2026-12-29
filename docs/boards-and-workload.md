@@ -2,23 +2,63 @@
 
 ## Boards
 
-A board is a list of anything you need to keep track of: vehicles, vacancies, building sites, bugs. You choose the columns. **Boards** is under Tools & Analytics, or **More** in the simple view, and everyone can open it.
+A board is a list of anything you need to keep track of: vehicles, vacancies, building sites, bugs. You choose the columns. **Apps and boards** is under Tools & Analytics, or **More** in the simple view, and everyone can open it.
 
 1. **New board:** start with a template (projects, building sites, vehicles, recruitment, new customers, content plan, cases, software sprints, bug tracker) or a blank one.
-2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
+2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, jobs, suppliers, stock, photos, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
 3. **Work on it:** as a table, as cards you drag between choices, by date, or as a roadmap. Search, sort, show one person's items, and download a spreadsheet.
 
 A column's type can't be changed once it's saved. Add a new column instead.
 
+### Columns that work something out
+
+Open a board, press **Columns**, then **Add one that works something out**. You choose from lists, so there's no formula to type.
+
+| Kind | Example |
+|---|---|
+| Two columns put together | How many times price each |
+| Something from another board | What a van's repairs have cost, or how many it's had. Also the average, lowest and highest |
+| A date some time after another | Next service, 12 months after the last. It can be the deadline |
+| Days until or since a date | Days until the warranty ends |
+
+- **From another board** needs a column on that board that points at this one. **Leave out finished** counts only what's still to do.
+- **Totals can be used again on the same board,** such as budget less what's been spent. A total can't be added up a second time, so nothing goes round in circles.
+- **Blank means not known.** If a number is missing, the answer is blank, not nought. A van with no repairs has cost £0.00. A total leaves out linked items with nothing filled in. If none of them has a figure, it's blank.
+- **Answers aren't saved.** They're worked out each time, and nobody can type over them. If you can't open the other board, you don't see the total.
+- **They work in** sorting, dashboards, front pages, reminders by date, and downloads. Workload and time estimates only use hours somebody typed. **All projects** counts a cost that's worked out instead of the columns it comes from.
+
+### What a column insists on
+
+Under each column when you're changing a board:
+
+- **Has to be filled in,** always or only when another column has a certain choice, such as notes when a check failed.
+- **No less than** and **no more than,** for numbers.
+- **No two the same,** for text such as serial numbers. Capitals and spaces at the ends don't count.
+
+If something's missing when you add or change an item, Biscuit asks for it and saves it all together. Items that already break a new rule aren't changed: the board says how many there are, and **Show them** lists each with why. You can still work on them.
+
+- **Forms** follow the same rules, for the questions they ask. Anything they don't ask is listed on the board afterwards.
+- **Automations** aren't stopped by a rule, because nobody's there to ask. What they add is listed instead.
+- **Two people apart** can both use the same serial number. Once they've synced, the board points it out.
+- **Colleagues on an older version** don't see worked-out columns or follow the rules. They can still change the board without losing them.
+
 ### Apps: several boards that work together
 
-Press **New board** and describe what you need, or choose from the list. Each app is a few boards linked to each other, and a dashboard if you have the Dashboards screen.
+An app is a few boards with a page of their own: a front page, and a tab for each board. It's in your menu under **Your apps**.
+
+**Making one:** press **New app**, then describe what you need, choose from the list, or start with an empty one.
 
 | App | Boards |
 |---|---|
 | Vehicle maintenance | Vehicles, repairs and services, checks |
+| Equipment maintenance | Machines, services and mending, faults |
 | Property lettings | Properties, tenancies, repairs |
 | Building projects | Sites, materials, inspections, snags |
+| Quality control | What you check, checks, problems to put right |
+| Compliance inspections | Rules and licences, inspections and audits, findings |
+| Supplier assessments | Suppliers, scores, problems |
+| Customer onboarding | Customers being set up, steps, settling-in calls |
+| Things the business owns | Things you own, handovers |
 | Hiring | Vacancies, applicants |
 | Events | Events, jobs, costs |
 | Software development | Releases, features, bugs |
@@ -27,13 +67,62 @@ Press **New board** and describe what you need, or choose from the list. Each ap
 
 The description is matched against words for each app, on your computer. There's no AI, and nothing is sent anywhere. If nothing's close, it says so.
 
-Afterwards they're ordinary boards: change the columns, rename them, or delete the ones you don't need. **Approved** in Vehicle maintenance can only be chosen by a manager. If you made that app before this was added, tick **Managers only** on it yourself.
+Before you make a ready-made one, you can rename it and its boards, and untick any you don't need. Everything on it can be changed afterwards. **Approved**, in Vehicle maintenance and Supplier assessments, can only be chosen by a manager. If you made Vehicle maintenance before this was added, tick **Managers only** on it yourself.
+
+**Changing one:** open it and press **Change app** to rename it, or to add boards, take them out or put them in order. **Change front page** holds up to six figures and charts, such as how many repairs are late, or what each van has cost. Forms on its boards are on the front page too, ready to fill in.
+
+- **Who can make one:** anyone, for themselves. For other people, someone who manages people, or the MD. The same people can change or remove it.
+- **Who sees it:** the people it's for, if they can open at least one of its boards. They only see the boards they can open. Anyone can press **Hide from my menu**, which only affects the computer they're on.
+- **Your own boards** can go in an app for other people, but that shares them and what's on them. Biscuit asks first, and it can't be taken back.
+- **One app each:** a board can be in one app for the team, and in one of your own as well.
+- **Removing an app** leaves its boards, and everything on them. Deleting a board takes it out of its app.
+- **Limits:** 30 apps, with up to 10 boards in each.
+- **It isn't a lock.** With team sync on, everyone in your shared space receives the records, whoever the app is for. Apps that are **Just me** never leave your computer.
+
+Apps made before this are listed by name on the same screen. Press **Make this an app** to give one its own page. Colleagues who haven't updated see the boards but not the app.
 
 Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
+
+What's planned next is in [building your own apps](app-builder.md).
+
+### Saving an app as a file
+
+Open an app and press **Save as a file**. Someone in another business can open that file in their Biscuit, and get the same app with nothing on its boards.
+
+- **What's in it:** the boards, their columns and rules, forms, automations and the front page.
+- **What isn't:** anything on the boards, and the names of customers and colleagues it uses. If a form or automation names a person, that's changed to their manager, or to a column of people. Biscuit lists what it changed or left out.
+- **Read it through first.** The names of boards, columns, choices and forms, and the words in questions and automations, go as they're written.
+- **Opening one:** press **New app**, then **Open an app from a file**. You see what's in it, and choose who it's for, before anything's made. Automations start switched off, so check each one first. An app for just you can't have forms, so those are left out.
+- **Files from people you don't know:** a file can't run anything, or change what you have already. It's only a design. Still read its automations before you switch them on.
+- **Who can:** saving one takes someone who could change the app. Opening one for other people takes someone who manages people.
+- A file from a newer version of Biscuit won't open until you reload.
 
 ### Links between boards
 
 An **Item on another board** column works from both ends. Open a van and you see its repairs, what they've cost, and a box to add another. Open a repair and you can go to its van. This works on boards you make yourself too. If someone can't open the other board, they don't see its items.
+
+### Links to customers, jobs, suppliers and stock
+
+Add a column of that kind to a board, such as a **Supplier** column on a list of complaints. For jobs, suppliers and stock, start typing and choose from the list. It offers jobs that are open, or finished in the last year, and leaves out suppliers marked Dormant.
+
+- **From the board:** open an item and press **Open** beside the customer, job, supplier or stock item. You only see it if you have that screen.
+- **From the other end:** customers, jobs, suppliers and stock items have a part called **On your boards**. It lists what your boards have about them, what's left to do first, with a box to add another. It only appears once a board has a column for that kind of record, and only shows boards you can open.
+- **Names stay up to date** on boards if the record's name changes. Charts, searches and downloads use the name it had when it was chosen.
+- **On forms,** people choose from the names, even if they don't have that screen.
+- **Anyone who can open the board** sees the names of the jobs, suppliers or stock it can point at. It doesn't show prices.
+- **Colleagues on an older version** don't see these columns. They can still change the board without losing them.
+
+### Photos
+
+Add a **Photos** column for pictures of the van, the damage or the finished job. Open an item and press **Add photos**. On a phone, that can use the camera. Up to 6 fit in a column.
+
+- **They're made smaller first,** to 1,600 pixels on the longest side. That also takes off the location a phone adds.
+- **Forms can ask for them,** and whoever agrees the form sees the photos. If one's swapped after it was sent, Biscuit says the answers have changed.
+- **With team sync on,** each photo is encrypted and sent on its own, so a slow one doesn't hold up everything else. Colleagues get it when they open the item. The key is on the item, so anyone who can open your shared folder and read your team's records can see the photos too.
+- **Just me boards** keep theirs on your computer. If you share the board, they're sent then.
+- **Deleting** a photo, its item, its column or its board deletes the shared copy too. If a colleague on an older version deletes the item, the encrypted copy stays in the shared folder.
+- **Backups** hold every photo that's only on your computer, up to about 75 MB of them. Once one's in the shared folder, a backup holds only what's needed to fetch it, so keep the shared folder as well as your backups.
+- **Colleagues on an older version** don't see the column. They can still change the board and its items without losing the photos.
 
 ### Roadmap
 

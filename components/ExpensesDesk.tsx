@@ -4,9 +4,10 @@
 // claim, send it, and see when it's approved and repaid. Whoever approves it
 // can do that here too, with the receipts in front of them.
 
+import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { Car, FileText, Paperclip, Plus, Receipt as ReceiptIcon, Trash2, X } from 'lucide-react';
+import { Car, FileText, Paperclip, Plus, ReceiptText as ReceiptIcon, Trash2, X } from 'lucide-react';
 import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
@@ -162,7 +163,7 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
 export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onRepay?: () => void }) {
   const [claims, setClaims] = useState<ExpenseClaim[]>([]);
   const [paid, setPaid] = useState<Map<string, string>>(new Map());
-  const [waiting, setWaiting] = useState<ApprovalRequest[]>([]);
+  const [waiting, setWaiting] = useState<ApprovalRequest[]>([]), inMoney = useInMoney();
   const [draft, showDraft] = useState<ExpenseClaim | null>(null);
   // The newest version, for changes that finish later, such as a photo being made smaller while someone types.
   const latest = useRef<ExpenseClaim | null>(null);
@@ -212,7 +213,7 @@ export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onR
   });
 
   const status = (c: ExpenseClaim): [string, string] =>
-    c.status === 'draft' ? ['Not sent yet', 'text-slate-300'] : c.status === 'submitted' ? ['Waiting for approval', 'text-amber-300'] : c.status === 'declined' ? ['Sent back', 'text-rose-300'] : isPaid(c) ? ['Repaid', 'text-emerald-300'] : ['Approved, to be repaid', 'text-sky-300'];
+    c.status === 'draft' ? ['Not sent yet', 'text-slate-300'] : c.status === 'submitted' ? ['Waiting for approval', 'text-amber-300'] : c.status === 'declined' ? ['Sent back', 'text-rose-300'] : inMoney ? ['Approved', 'text-sky-300'] : isPaid(c) ? ['Repaid', 'text-emerald-300'] : ['Approved, to be repaid', 'text-sky-300'];
 
   return (
     <section aria-label="Expenses" className="space-y-5 text-slate-100">
@@ -252,7 +253,7 @@ export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onR
         </div>
       )}
 
-      {onRepay && owed.length > 0 && (
+      {onRepay && !inMoney && owed.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-100">
           <span>{owed.length} approved {owed.length === 1 ? 'claim' : 'claims'} to repay, {gbp(owed.reduce((t, c) => t + claimTotal(c), 0))} in all. Pay from your bank, then record it, or let the bank statement match it.</span>
           <button onClick={onRepay} className="font-bold underline">Open bills to pay</button>

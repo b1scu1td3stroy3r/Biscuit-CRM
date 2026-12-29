@@ -18,6 +18,7 @@ import { findSelf } from '../packages/storage/src/selfProfile';
 import { stepsLeft } from '../packages/storage/src/salesStepStore';
 import { OwnFieldsCard } from './OwnFields';
 import { LockedDetails } from './LockedDetails';
+import { BoardItems } from './BoardItems';
 import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
 import { CustomerRivals } from './Competitors';
@@ -311,6 +312,7 @@ export default function DealDetailDrawer({
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />
                       {onTalk && contact.id != null && <button type="button" onClick={() => onTalk(contact)} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700"><Handshake className="h-3.5 w-3.5" /> Message them on their page</button>}
+                      {contact.id != null && <BoardItems key={`boards${contact.id}`} kind="customer" id={contact.id} />}
                       {contact.id != null && <RecordTalk key={contact.id} kind="customer" id={contact.id} />}
 
                       <div>

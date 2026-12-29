@@ -13,9 +13,11 @@
 - **Still using another system?** Type its figures beside Biscuit's and see each difference. Save the whole check as a spreadsheet for your accountant.
 - See [month-end.md](docs/month-end.md).
 
-**Orders paid for by card were missing from the books** (28 December 2026)
+**Orders paid for by card were missing from the books** (29 December 2026)
 - Choosing **Procurement Card Upfront** on a purchase order recorded the payment, but its cost and VAT never reached the ledger, so reports and VAT returns left them out. They go in now. Finance and Money offer to put earlier ones in: **check the dates against any VAT return you've already sent.**
 - When the invoice for an order like that was approved, Biscuit added the whole bill to pay again. **If you've approved one, check in Finance that you haven't paid it twice.** Now only what's over is left to pay.
+- If that bill is still waiting, Bills to pay says it's been paid by card, and it can't go in a payment file for your bank. Marking it as paid puts the cost in your books once.
+- If an order says it was paid by card and the payment hasn't reached your computer yet, Biscuit asks you to sync before it adds a bill.
 
 **Quick with thousands of customers** (28 December 2026)
 - Customers, invoices, quotes and the pipeline draw the first part of a long list, with buttons for more or all of it. Searching still looks through everything.
@@ -29,6 +31,136 @@
 - Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
 - Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
 
+**Photos on boards, and apps you can pass on** (29 December 2026)
+- Add a **Photos** column to a board, and up to 6 photos to each item. They're made smaller first, which also takes off the location a phone adds. ([guide](docs/boards-and-workload.md#photos))
+- Forms can ask for photos, and whoever agrees the form sees them.
+- With team sync on, each photo is encrypted and sent separately from your other records.
+- Save an app as a file for someone else to open. It holds the design only, never what's on your boards. ([guide](docs/boards-and-workload.md#saving-an-app-as-a-file))
+- An app from a file is shown to you before anything's made, and its automations start switched off.
+- Colleagues on an older version don't see photo columns, but don't lose them.
+
+**Tax rates and department tools are checked too** (29 December 2026)
+- The same check as for bank details: a change by anyone except the person who first set them waits until somebody whose job it is has said yes. For tax rates that's a director or Finance, and for department tools it's the MD or IT.
+- Before, anybody who could change files in the shared folder could change the tax a company outside the UK adds to its invoices. Biscuit shows each tax in a rate and whether it can be claimed back, so one that only looks the same stands out.
+- If two people change the list of rates while apart, both changes still count once they've been accepted.
+- Companies in the UK don't have a list of rates, so they're never asked.
+- Everyone needs to reload Biscuit. A computer on an older version still takes any change.
+
+**Boards that point at jobs, suppliers and stock** (29 December 2026)
+- New kinds of column: a job, a supplier, or something in stock. Start typing and choose from the list, then open the record from the item. ([guide](docs/boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock))
+- Customers, jobs, suppliers and stock items now show what your boards have about them, with a box to add more. You only see boards you can open.
+- Forms can ask for them too.
+- Colleagues on an older version don't see these columns, but don't lose them.
+
+**Boards: columns that work things out, and rules** (28 December 2026)
+- Add a column that multiplies two others, totals another board, or works out a date, such as what a van's repairs have cost or how much of a budget is left. You choose from lists: there's no formula to type. ([guide](docs/boards-and-workload.md#columns-that-work-something-out))
+- Say a column has to be filled in, always or only for a certain choice. Set the lowest and highest number, or allow no two the same. ([guide](docs/boards-and-workload.md#what-a-column-insists-on))
+- Items that already break a new rule are listed, not changed.
+- Seven of the boards in the ready-made apps come with some. Apps you've already made aren't changed.
+- Colleagues on an older version don't see these, but don't lose them either.
+
+**VAT could switch to cash accounting by itself: fixed** (28 December 2026)
+- **This only affects a business that has never chosen its VAT scheme in Biscuit.** Recording a bank receipt that didn't match an invoice switched it to cash accounting, with nothing said. New invoices then stayed out of the books, and out of VAT, until they were paid.
+- Now it stays on invoice accounting until someone chooses. If invoices were left out, Money lists them under **isn't in the books yet**. Check the dates against any VAT return you've sent, and ask your accountant if one falls inside it.
+- If you're on HMRC's Cash Accounting Scheme, choose it under Finance, so Biscuit doesn't have to guess.
+
+**Bank money that was paying an invoice** (28 December 2026)
+- If money from your bank statement was recorded as a sale, and it was really paying an invoice that isn't in the books, you can now move it onto the invoice. You see every entry first. Nothing is deleted.
+- The list of things that aren't in the books now updates as soon as you add one. If you'd chosen a VAT scheme, it stayed the same until you reloaded.
+- **Income Tax** shows vans and other vehicles apart from other equipment, and says to keep to one way of treating VAT.
+- Biscuit says where exchange differences go, and tells businesses outside the UK to check their own rules on records and e-invoicing.
+
+**Bank details, approval rules and the VAT number are checked before they change: a serious fault fixed** (28 December 2026)
+- **Anybody who could change files in a team's shared folder could change the bank details on everyone's invoices, the approval rules or the VAT number, in somebody else's name.** Nobody was told. Biscuit only checked their role on their own screen.
+- Now a change by anyone except the person who first set them waits, and what you had is used until then. Every screen says so, with the account your storage says it came from. A director or Finance can accept it for everyone, or keep what you had.
+- **Real changes wait too.** If the MD set the bank details and Finance changes them, the MD has to say yes. The address, phone number and other settings still go straight to everyone.
+- If whoever set them has left, each person can accept a change for their own computer.
+- **Check once, by hand:** Biscuit can't tell if they were changed before this version. Look at the account number on a recent invoice, your approval rules and your VAT number.
+- Everyone needs to reload Biscuit. A computer on an older version still takes any change.
+
+**Your books aren't shared until you say so** (28 December 2026)
+- When somebody switches on **Share the accounts**, each director and Finance person is now asked on their own computer before its books go anywhere. Before, anyone who could change files in the team's shared folder could switch it on, and those computers sent their ledger and bank lines without a word.
+- The question shows on every screen, says who the storage says switched it on, and can switch it off for everyone.
+- **Until they answer, the team's figures are without what's on that computer,** so check before a VAT return.
+- Teams already sharing their accounts aren't asked. Everyone should load Biscuit again to get this.
+
+**A sale that could be counted twice** (28 December 2026)
+- When something isn't in the books, Biscuit already warned that its payment might be there. If the bank money was recorded as a sale, it now warns about the invoice's sale too, and leaves both unticked.
+- Another customer's payment for the same amount no longer sets off the warning.
+
+**Make your own apps** (28 December 2026)
+- **More → Apps and boards → New app**: put a few boards together under one name, with a front page, a tab for each board, and a place in the menu. Start from a list, from boards you have, or from nothing. ([guide](docs/boards-and-workload.md#apps-several-boards-that-work-together))
+- Six more ready-made ones: equipment maintenance, quality control, compliance inspections, supplier assessments, customer onboarding, and things the business owns.
+- Removing an app leaves its boards and everything on them.
+- **Changed:** making a ready-made app for other people now takes someone who manages people, or the MD. Anyone can still make one for themselves, or make a board for others.
+- An app isn't a lock: with team sync on, everyone in the shared space still receives the records.
+
+**After an accountant's look at the books** (28 December 2026)
+- **Income Tax:** if you count money when it's paid, equipment you've listed under Assets is now a cost on the day you pay for it. It was left out before. Cars still are, so Biscuit asks whether a vehicle is a car. **If you've already sent an update this year, look at it again:** the screen shows what's changed.
+- **Things that aren't in the books:** see the accounts, the tax and the return each one falls in before you add it. Biscuit warns you if the same amount has already gone into the bank, and says what to do if you've sent that return.
+- **Payroll:** employer's National Insurance and pension have accounts of their own, and Employment Allowance comes off the National Insurance. Paydays you've already recorded stay as they were.
+- **The accountant's page** offers every account Biscuit uses, marks invoices as overdue, and says whether VAT goes by invoices or payments. Save a new file for your accountant to see that.
+- It's plainer about why VAT is left out of Income Tax figures, where exchange rates come from, and what stays UK-shaped in another currency.
+
+**A simpler logo** (29 December 2026)
+- The logo is now just the square biscuit, on every page, in browser tabs, on phone home screens and in shared links. Your own records, invoices and logo aren't affected.
+
+**Agreeing to the terms, and what they say** (28 December 2026)
+- Biscuit asks everyone to tick that they agree to the [terms of use](https://biscuitcrm.app/terms) before their business opens: once, and again if the terms change in a way that matters. **You'll see this the next time you open it.** Your records are as you left them, and you can save a copy without agreeing. The sample business doesn't ask.
+- The terms have a £100 limit if the wider one doesn't hold, and say more on calls and staff records, using Biscuit outside the UK, and data that passes through its server.
+- A business can give an address to be emailed about a data breach or a change of processor.
+- Reminders to check the figures next to **Submit VAT return to HMRC**, and the details next to supplier payment files. Biscuit Intelligence says what to do before using marks on staff.
+
+**Small things from a first real business** (28 December 2026)
+- On a phone, buttons such as **Choose folder** in Backups no longer come out narrower than their own words. **Making** and **Warehouse** in the full view, and the **Customers** tab on a narrow phone, did the same.
+- Sort codes on invoices and in payment messages have their dashes, as in 12-34-56, however they were typed.
+- The Invoices tab no longer has a dollar sign on it.
+- Invoices says that drafts under **Open** aren't owed yet.
+
+**Somebody in the team could make everyone's books disappear: fixed** (28 December 2026)
+- **This affected any team that shares its accounts, from #284 until this version.** Anyone who can change files in the shared folder could write a note saying the books had moved. Every computer then dropped its copy, the MD's too, with no way back on the screen. The records were still in the shared folder's files.
+- Now nothing's dropped while the books are still there, and an MD's or Finance's copy is only hidden until they agree. Biscuit says who wrote the note, and a director can press one button to put it right.
+- A director can also stop a move that didn't finish, even if whoever started it has changed their settings.
+- The Money folder can't be chosen as the one everyone uses. Before, what that person did never reached their team.
+- While the books are moving, the screen no longer says they've arrived. On your own server or a shared drive, it reminds you that the backup you've just made has all of the books in it.
+- **If your books vanished with this fault, reload Biscuit on every computer.** If they don't come back, restore your last backup.
+
+**Someone new keeps their own books to themselves** (28 December 2026)
+- Somebody who brought books of their own and joined a team while its books were being moved, or lost their connection while joining one that had moved them, had those books sent to the team. Now they stay on that person's computer.
+
+**Taking someone out of the Money folder** (28 December 2026)
+- Stop sharing the folder with someone, and the books are hidden on their computer when it next syncs, then removed about a day later. Let them back in and it all returns.
+- Nothing's removed if the folder was deleted by mistake, or if they've only lost their connection. Anything they'd done that never reached the team is listed for them, and kept for eight days.
+- **A computer that never goes online again keeps what it had, and so do backups.** Biscuit can't reach those.
+- Someone joining the Money folder could see £0 or part of the figures while the books were still arriving. Now it says they're on their way.
+- Biscuit warns when only one person has opened the folder in the last 30 days, because nobody else's backups have the books in.
+- Team sync no longer says "Switch sync on to start" once it's on.
+
+**Update your website with one button** (28 December 2026)
+- Marketing → Website → **Check and publish** → **Update my website**. It runs on your own free Cloudflare account, sends only what's changed, and swaps the whole site at once. Setting it up takes about 20 minutes, once. ([guide](docs/website.md#update-it-with-one-button))
+- Biscuit never has your Cloudflare key. It won't connect if the key can do more than change your website.
+- If the website isn't what Biscuit last put there, it says so before replacing it.
+- Downloading it to upload yourself works as before.
+- It hasn't been run on a real Cloudflare account yet.
+
+**Keep the books in a folder only some people can open: experimental** (28 December 2026)
+- A director can move the ledger, bank lines, bills, Gift Aid claims and suppliers' bank checks into a second folder, in **Team sync**. Everyone else keeps customers, quotes, jobs and invoices, and sees "In Money. Ask Jo" where the figures were.
+- Google, Microsoft or your server decides who can open it. **On SharePoint, a network drive or your own server, a new folder can be opened by the whole team until you change that,** and Biscuit reminds you before it moves anything.
+- Everyone needs to have opened this version, the accounts have to be shared, and you need a backup from the last hour. If it's stopped part way, press the button again.
+- Each computer cleans the books out of its own old files. Google and Microsoft keep deleted files for a while, and a computer that's never opened again keeps its old ones there. Biscuit lists whose are left.
+- **Try it with a made-up team first.** It hasn't been used on real Google Drive or SharePoint. See [the plan](docs/folders-plan.md).
+- Turning team sync off and on could undo a change made to its settings since you opened the window. It can't now.
+
+**Ready for people who can't open the books** (28 December 2026)
+- Groundwork for the same separate Money folder. When a team has one, anyone who can't open it will see "In Money. Ask Jo" in place of the figures, never £0. They can still send invoices, take payments and see who owes what, and somebody with the books puts those in.
+- Nothing switches this on yet, so nothing looks or works differently.
+
+**Two people's tax rates, and dates in bank files** (28 December 2026)
+- **If two people each added a tax rate while one was offline, one of the rates was lost.** Team sync asked which list to keep, without saying what it was, and either answer lost somebody's. Now both are kept, and nobody's asked.
+- **A bank statement is read the same way round all through.** In the US and Canada, a file written day first had 03/04 read as 4 March and 25/12 as 25 December. Now one day after the 12th settles it for the whole file, and a file with dates both ways is refused. The same goes for invoices from Xero and QuickBooks, in any country.
+- Your companies says why a company with amounts in it can't change country, and no longer says a new one abroad can't take card payments.
+- On a phone, the days in Leave settings are wide enough to read.
+
 **Team sync can work with two folders** (28 December 2026)
 - Groundwork for keeping the books in a folder only some people can open. A team still has one folder, and nothing looks or works differently.
 - If two people changed a kind of record that only a newer version of Biscuit has, sync could stop on computers still using the older one. It doesn't now.
@@ -41,6 +173,26 @@
 - The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
 - **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
+
+**The customer portal outside the UK** (28 December 2026)
+- **A business that isn't in the UK, or doesn't keep its books in pounds, can use the customer portal.** Its customers see its own currency, dates, clock and word for tax, and can order at its own tax rates. **Deploy your portal again first:** an older one would show dollars as pounds, so Biscuit sends nothing to it.
+- Quotes and contracts there run out at the end of the day where the business is.
+- A customer who's always on another tax rate is shown, and charged, that rate when they order in the portal.
+- An order isn't lost if a tax rate is taken off your list while the customer is ordering.
+- Outside the UK, asking for a signature says to check that signing online counts there.
+- UK pages are as they were, and there's nothing to deploy.
+
+**Search results and shared links** (28 December 2026)
+- Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
+- The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.
+
+**Sell event tickets in your own currency** (28 December 2026)
+- [Paid events](docs/events.md#in-another-currency) now work in the currency your company keeps its books in, not only pounds. Dollars say whose they are, such as "$20 CAD".
+- **Outside the UK, deploy your relay again first.** An older one would show a $20 ticket as £20, so Biscuit won't publish to it.
+- The tax in a ticket is one of your own rates, and goes in the books under its own name.
+- Whether it's a leisure event is only asked where that rule applies. Elsewhere, Biscuit says it doesn't know your refund rules.
+- A sale goes in the books on the business's own day. A ticket bought in Auckland in the morning used to count the day before.
+- It hasn't been tried with a real Stripe account.
 
 **The right tax year, and fewer British words, outside the UK** (28 December 2026)
 - **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.

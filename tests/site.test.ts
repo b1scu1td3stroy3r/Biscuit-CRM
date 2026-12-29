@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
-import About from '../app/about/page';
-import Accessibility from '../app/accessibility/page';
-import Faq from '../app/faq/page';
+import About, { metadata as aboutTags } from '../app/about/page';
+import Accessibility, { metadata as accessibilityTags } from '../app/accessibility/page';
+import Faq, { metadata as faqTags } from '../app/faq/page';
 import { ON_FRONT_PAGE, TOPICS } from '../components/Questions';
-import Privacy from '../app/privacy/page';
-import Terms from '../app/terms/page';
+import Privacy, { metadata as privacyTags } from '../app/privacy/page';
+import Terms, { metadata as termsTags } from '../app/terms/page';
 import { GOOGLE_SCOPE } from '../lib/googleAuth';
 import { EXTRA_SCOPES } from '../lib/extraScopes';
 import { MS_SCOPE } from '../lib/microsoftAuth';
@@ -16,6 +16,7 @@ import { guideData, GUIDES } from '../lib/guides';
 import { RETURNING_SCRIPT, SITE_DESCRIPTION, SITE_TITLE, STRUCTURED_DATA, WEBSITE_DATA } from '../lib/site';
 import { GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { localIdentity, saveIdentity } from '../packages/storage/src/identity';
+import { agreeToTerms, LIABILITY_CAP, TERMS_VERSION, termsFor } from '../lib/terms';
 import robots from '../app/robots';
 import sitemap from '../app/sitemap';
 
@@ -71,6 +72,20 @@ describe('what search engines are told', () => {
       expect(existsSync(`app${g.path}/page.tsx`)).toBe(true);
     }
   });
+  it('gives every other page its own title, description and shared link', () => {
+    const pages = [aboutTags, faqTags, accessibilityTags, privacyTags, termsTags];
+    for (const m of pages) {
+      expect(m.title.length, m.title).toBeLessThanOrEqual(60);
+      expect(m.description.length, m.description).toBeLessThanOrEqual(160);
+      expect(m.title).toContain('Biscuit CRM');
+      expect(m.openGraph).toMatchObject({ title: m.title, description: m.description, url: m.alternates.canonical });
+      expect(existsSync(`app${m.alternates.canonical}/page.tsx`)).toBe(true);
+    }
+    expect(new Set([...pages, ...Object.values(GUIDES)].flatMap((m) => [m.title, m.description])).size).toBe(2 * (pages.length + Object.keys(GUIDES).length));
+  });
+  it('names the maker, as the front page does', () => {
+    expect(renderToStaticMarkup(createElement(FrontPage))).toContain(STRUCTURED_DATA.author.name);
+  });
   it('every guide is linked from the front page, and dated', () => {
     const front = renderToStaticMarkup(createElement(FrontPage));
     for (const g of Object.values(GUIDES)) {
@@ -100,6 +115,24 @@ describe('about, privacy and terms', () => {
     expect(privacy).toContain('Limited Use');
     expect(privacy).toContain('href="/terms#processing"');
     expect(terms).toContain('id="processing"');
+  });
+  it('ask for agreement once, again when the terms change, and separately for each person', () => {
+    const bo = { provider: 'google' as const, id: '1', label: 'bo@example.com' }, al = { provider: 'google' as const, id: '2', label: 'al@example.com' };
+    expect(termsFor(bo)).toBe('never');
+    agreeToTerms(bo);
+    expect([termsFor(bo), termsFor({ provider: 'google', label: 'Bo@example.com' }), termsFor(al), termsFor({ ...bo, provider: 'microsoft' })]).toEqual(['agreed', 'agreed', 'never', 'never']);
+    agreeToTerms(al);
+    expect([termsFor(bo), termsFor(al)]).toEqual(['agreed', 'agreed']);
+    localStorage.setItem('biscuit_terms_agreed', localStorage.getItem('biscuit_terms_agreed')!.replaceAll(TERMS_VERSION, '2026-01-01'));
+    expect(termsFor(bo)).toBe('changed');
+    localStorage.setItem('biscuit_terms_agreed', '{broken');
+    expect(termsFor(bo)).toBe('never');
+  });
+  it('the limit is a term of its own, and the same wherever it is shown', () => {
+    const terms = page(Terms);
+    expect(terms).toContain(LIABILITY_CAP);
+    expect(terms).toMatch(/separate term/);
+    expect(terms).toContain('cannot be limited by law');
   });
   it('never show a personal email address', () => {
     for (const p of [Privacy, Terms, About, Accessibility]) for (const [, domain] of page(p).matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');

@@ -5,6 +5,7 @@ import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/count
 import CompanyDetails from './CompanyDetails';
 import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import { changeHold } from '../packages/storage/src/companyCheck';
+import { InMoneyNote, useInMoney } from './InMoney';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
@@ -43,7 +44,7 @@ import { ChevronLeft,
   Truck,
   Ban,
   FileText,
-  Receipt,
+  ReceiptText,
   X,
 } from 'lucide-react';
 import { VAT_SCHEME_EVENT } from '../packages/storage/src/sync/ledgerSync';
@@ -90,11 +91,13 @@ import { invoiceForContact, issueInvoice, leaveCashAccounting, mirrorToContact, 
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import BooksWaiting from './BooksWaiting';
+import PaidByCard from './PaidByCard';
+import { billedAgain } from '../packages/storage/src/cardOrders';
 import { CreditNote, isRefundTo, KnownRefund, Refund, REFUND_CATEGORY, refundsKnown } from '../packages/storage/src/creditNotes';
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { fetchHomeRate, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { NO_TAX, home, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, RATE_FROM, home, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
 
 /** What a supplier's bill was for, and what's held back from it. */
 /** Finance's screens that are only about the UK. */
@@ -188,6 +191,8 @@ export default function FinanceDesk({
   const [reportType, setReportType] = useState<'pnl' | 'balanceSheet'>('pnl');
 
     const [liveLedger, setLiveLedger] = useState<any[]>([]);
+  // The books are in a folder this computer can't open (inMoney.ts). The tabs that are nothing without them say who to ask.
+  const inMoney = useInMoney();
 
   // Live, because the Invoices tab and other screens post to the ledger too. The
   // VAT return and the HMRC submission are worked out from this.
@@ -470,7 +475,7 @@ export default function FinanceDesk({
 
   // Courier costs from Operations become settled ledger outgoings, once each.
   useEffect(() => {
-    if (!transactionsLoaded || !shippingDeductions.length) return;
+    if (inMoney || !transactionsLoaded || !shippingDeductions.length) return;
     const existingRefs = new Set(transactions.map((t) => t.reference));
     const newEntries: FinancialTransaction[] = [];
     for (const item of shippingDeductions) {
@@ -493,12 +498,13 @@ export default function FinanceDesk({
     }
     if (newEntries.length) setTransactions((prev) => [...prev, ...newEntries]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transactionsLoaded, shippingDeductions]);
+  }, [transactionsLoaded, shippingDeductions, inMoney]);
 
 
 
   // Helper to record a transaction in ledger
   const recordTransaction = (tx: Omit<FinancialTransaction, 'id'>) => {
+    if (inMoney) return; // the invoice says it was paid, and that's what the books go by
     const newTx: FinancialTransaction = {
       ...tx,
       id: randomRef('TX', 10)
@@ -718,7 +724,7 @@ export default function FinanceDesk({
     try {
       const r = await fetchHomeRate(newInvoiceForm.currency, newInvoiceForm.invoiceDate);
       setNewInvoiceForm((f) => ({ ...f, fxRate: String(r) }));
-      setRateMsg(`The reference rate for the bill’s date: 1 ${newInvoiceForm.currency} = ${homeSign()}${r}. You can change it.`);
+      setRateMsg(`The reference rate for the bill’s date: 1 ${newInvoiceForm.currency} = ${homeSign()}${r}. You can change it. ${RATE_FROM}`);
     } catch (e) { setRateMsg(e instanceof Error ? e.message : 'The rate couldn’t be found. Type it in.'); }
   };
   /** In the bill's own currency, and in pounds if that's different. */
@@ -963,7 +969,7 @@ export default function FinanceDesk({
     ] },
     { label: 'Money out', tabs: [
       { id: 'payables', label: 'Bills to pay', icon: ArrowUpRight },
-      { id: 'expenses', label: 'Expenses', icon: Receipt },
+      { id: 'expenses', label: 'Expenses', icon: ReceiptText },
       { id: 'payroll', label: 'Payroll', icon: Users },
       { id: 'cis', label: 'CIS', icon: Users },
     ] },
@@ -1131,7 +1137,7 @@ export default function FinanceDesk({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+        {!inMoney && <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             onClick={() => setShowStatutoryModal(true)}
             className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shadow-sm transition"
@@ -1144,7 +1150,7 @@ export default function FinanceDesk({
           >
             <Download className="w-3.5 h-3.5 text-indigo-400" /> Export audit report
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Navigation Sub-Tabs & Timeframe Switcher */}
@@ -1184,7 +1190,7 @@ export default function FinanceDesk({
         </nav>
 
         {/* Multi-Timeframe Filter Pill */}
-        {(activeTab === 'dashboard' || activeTab === 'ledger') && <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] bg-slate-950 p-1 rounded-xl border border-slate-800">
+        {!inMoney && (activeTab === 'dashboard' || activeTab === 'ledger') && <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] bg-slate-950 p-1 rounded-xl border border-slate-800">
           <Calendar className="w-3.5 h-3.5 text-slate-500 ml-2" />
           {[
             { id: 'day', label: 'Day (Today)' },
@@ -1210,7 +1216,7 @@ export default function FinanceDesk({
       </div>
 
       {/* KPI Cards: Dynamic across Day / Week / Month / Quarter / Year / Last Year */}
-      {(activeTab === 'dashboard' || activeTab === 'ledger') && <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {!inMoney && (activeTab === 'dashboard' || activeTab === 'ledger') && <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Gross Intake */}
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
@@ -1273,6 +1279,7 @@ export default function FinanceDesk({
       {activeTab !== 'reconciliation' && <StatementFolder onOpen={() => setActiveTab('reconciliation')} onPicked={onContactUpdated} />}
       {activeTab === 'dashboard' && <PayrollDue onOpen={() => setActiveTab('payroll')} />}
       {(['dashboard', 'ledger', 'reports', 'tax_hmrc', 'accountant', 'income_tax'] as string[]).includes(activeTab) && <BooksWaiting canAdd={canEditTax} />}
+      {activeTab === 'dashboard' && inMoney && <InMoneyNote who={inMoney}>Money in and out, profit, bills and the bank are there. You can still send invoices, take payments and see who owes what.</InMoneyNote>}
       {activeTab === 'dashboard' && <AskBiscuit onOpen={setActiveTab} />}
       {activeTab === 'dashboard' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1303,19 +1310,19 @@ export default function FinanceDesk({
                 </div>
               </div>
 
-              <div className="pt-2">
+              {!inMoney && <div className="pt-2">
                 <button
                   onClick={() => setIsOutgoingModalOpen(true)}
                   className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition"
                 >
                   <Plus className="w-4 h-4" /> Record money out
                 </button>
-              </div>
+              </div>}
             </div>
           </div>
 
           {/* Recent Financial Stream */}
-          <div className="lg:col-span-2 p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4">
+          {!inMoney && <div className="lg:col-span-2 p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold text-white flex items-center gap-2">
                 <Clock className="w-4 h-4 text-indigo-400" /> Recent Treasury Movements ({timeframe})
@@ -1358,7 +1365,7 @@ export default function FinanceDesk({
                 </div>
               )}
             </div>
-          </div>
+          </div>}
         </div>
       )}
 
@@ -1559,9 +1566,11 @@ export default function FinanceDesk({
       )}
 
             {/* VIEW: RECEIVED SUPPLIER INVOICES & PAYABLES */}
-      {activeTab === 'payables' && (() => {
+      {activeTab === 'payables' && inMoney && <InMoneyNote who={inMoney}>What’s owed to suppliers, and paying it, is there.</InMoneyNote>}
+      {activeTab === 'payables' && !inMoney && (() => {
         const supplierPayables = transactions.filter(t => t.category === 'Supplier Payable' || t.category === 'Shipping Courier' || t.category === EXPENSE_CATEGORY);
         const pendingPayables = supplierPayables.filter(t => t.status === 'Pending');
+        const twice = billedAgain(transactions);
         const settledPayables = supplierPayables.filter(t => t.status === 'Settled');
 
         return (
@@ -1638,7 +1647,7 @@ export default function FinanceDesk({
                     {pendingPayables.map(tx => (
                       <tr key={tx.id} className="hover:bg-slate-800/40 transition">
                         <th scope="row" className="py-3 px-4 font-bold text-purple-300">{tx.reference}</th>
-                        <td className="py-3 px-4 font-sans font-bold text-white">{tx.counterparty}</td>
+                        <td className="py-3 px-4 font-sans font-bold text-white">{tx.counterparty}{twice.has(tx.id) && <PaidByCard card={twice.get(tx.id)!} />}</td>
                         <td className="py-3 px-4 text-right text-slate-200">{homeSign()}{tx.netAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{tx.vatAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-right font-black text-rose-400">{isForeign(tx) ? <>{formatMoney(tx.foreignAmount ?? 0, tx.currency!)}<span className="block font-normal text-slate-400">about {homeSign()}{tx.grossAmount.toFixed(2)}</span></> : `${homeSign()}${tx.grossAmount.toFixed(2)}`}</td>
@@ -1677,7 +1686,7 @@ export default function FinanceDesk({
               </div>
             </div>
 
-            {ukTax() && <SupplierPayments bills={pendingPayables.filter((t) => t.category !== EXPENSE_CATEGORY)} currentUser={currentUser} />}
+            {ukTax() && <SupplierPayments bills={pendingPayables.filter((t) => t.category !== EXPENSE_CATEGORY && !twice.has(t.id))} currentUser={currentUser} />}
 
             {/* Settled Supplier Invoices History */}
             <div className="space-y-3 pt-4">
@@ -1735,7 +1744,8 @@ export default function FinanceDesk({
 
       {activeTab === 'reconciliation' && <BankMatchDesk vatBasis={vatBasis} onMatched={onContactUpdated} />}
 
-      {activeTab === 'ledger' && (
+      {activeTab === 'ledger' && inMoney && <InMoneyNote who={inMoney}>Every entry in the books is there.</InMoneyNote>}
+      {activeTab === 'ledger' && !inMoney && (
         <div className="space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-2">
@@ -1811,7 +1821,8 @@ export default function FinanceDesk({
       )}
 
       {/* VIEW 6: TAX, VAT & HMRC COMPLIANCE SUITE */}
-      {activeTab === 'tax_hmrc' && (() => {
+      {activeTab === 'tax_hmrc' && inMoney && <InMoneyNote who={inMoney}>VAT returns and Corporation Tax are worked out from the books.</InMoneyNote>}
+      {activeTab === 'tax_hmrc' && !inMoney && (() => {
         // 9-box return from the ledger for the chosen quarter (cash basis: reconciled bank lines).
         const vatYear = new Date().getFullYear();
         const quarterDates = { Q1: ['01-01', '03-31'], Q2: ['04-01', '06-30'], Q3: ['07-01', '09-30'], Q4: ['10-01', '12-31'] }[taxQuarter];
@@ -2013,7 +2024,8 @@ export default function FinanceDesk({
       })()}
 
       {/* VIEW 7: CHARITY & NON-PROFIT GIFT AID 25% TAX RECLAIM DESK */}
-      {activeTab === 'gift_aid' && isGiftAidEnabled && (() => {
+      {activeTab === 'gift_aid' && inMoney && <InMoneyNote who={inMoney}>Gift Aid claims are there.</InMoneyNote>}
+      {activeTab === 'gift_aid' && isGiftAidEnabled && !inMoney && (() => {
         // Without a declaration there's nothing to claim, so those gifts are listed but never counted or exported.
         const eligible = giftAidClaims.filter(c => c.declarationConfirmed);
         const totalDonations = eligible.reduce((acc, c) => acc + (Number(c.donationAmount) || 0), 0);

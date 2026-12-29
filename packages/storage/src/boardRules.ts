@@ -11,6 +11,7 @@ import { BoardTask, db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { automationDevice } from './automationRunner';
 import { workspaceIsCurrent } from './workspace';
+import { workOut } from './boardSums';
 import { cleanBoard, cleanItem, Field, isDone, Ref, showValue, WorkBoard, WorkItem } from './workBoards';
 import { addItem, canOpen, findRef, refTo } from './workBoardStore';
 
@@ -135,7 +136,7 @@ export function ruleProblem(r: Pick<BoardRule, 'when' | 'then'>, b: WorkBoard, b
     if (t.kind === 'choose' && !of(b, t.field, 'status')?.options!.some((o) => o.id === t.option)) return 'Choose the column and what to set it to.';
     if (t.kind === 'choose' && of(b, t.field, 'status')!.options!.find((o) => o.id === t.option)!.manager) return 'That choice needs a manager to make it each time, so an automation can’t.';
     if (t.kind === 'choose' && w.kind === 'becomes' && t.field === w.field && t.option === w.option) return 'It’s already that, so there’s nothing to set.';
-    if (t.kind === 'date' && (!of(b, t.field, 'date') || !days(t.days))) return 'Choose the date to set, 0 to 365 days ahead.';
+    if (t.kind === 'date' && (!of(b, t.field, 'date') || of(b, t.field, 'date')!.calc || !days(t.days))) return 'Choose the date to set, 0 to 365 days ahead.';
     if (t.kind === 'date' && w.kind === 'date' && t.field === w.field && t.days <= Math.max(0, w.days)) return 'That would set it off again straight away.';
     if (t.kind === 'add' && !boards.some((x) => x.board.id === t.boardId)) return 'Choose the board to add to.';
     if (t.kind === 'add' && (w.kind === 'added' || w.kind === 'every') && t.boardId === b.id) return 'Adding to the same board would never stop.';
@@ -170,9 +171,9 @@ const already = (w: When, b: WorkBoard, items: WorkItem[], today: string) =>
   matching(w, b, items, today).filter(({ item }) => w.kind !== 'date' || w.days < 0 || String(item.values[w.field]) < today).map((m) => m.key);
 
 const TABLES = () => [db.settings, db.workBoards, db.workItems, db.workComments, db.tasks, db.employees];
-const loadAll = async (me: EmployeeProfile, people: EmployeeProfile[]): Promise<Loaded[]> => {
+const loadAll = async (me: EmployeeProfile, people: EmployeeProfile[], today: string): Promise<Loaded[]> => {
   const items = await db.workItems.toArray();
-  return (await db.workBoards.toArray()).map(cleanBoard).filter((b): b is WorkBoard => !!b && canOpen(b.scope, me, people)).map((board) => ({ board, items: items.filter((i) => i.boardId === board.id).map((i) => cleanItem(i, board.fields)).filter((i): i is WorkItem => !!i) }));
+  return workOut((await db.workBoards.toArray()).map(cleanBoard).filter((b): b is WorkBoard => !!b && canOpen(b.scope, me, people)).map((board) => ({ board, items: items.filter((i) => i.boardId === board.id).map((i) => cleanItem(i, board.fields)).filter((i): i is WorkItem => !!i) })), today);
 };
 const read = async () => cleanRules((await db.settings.get(RULES_KEY))?.value);
 const write = (rules: BoardRule[]) => db.settings.put({ key: RULES_KEY, value: rules, updatedAt: new Date().toISOString() });
@@ -191,7 +192,7 @@ export async function switchRule(me: EmployeeProfile, id: string, on: boolean, n
     const all = await read(), r = all.find((x) => x.id === id);
     if (!r) throw new Error('That automation no longer exists.');
     if (!on) return void (await write(all.map((x) => (x.id === id ? { ...x, enabled: false, held: [] } : x))));
-    const boards = await loadAll(me, await db.employees.toArray()), here = boards.find((b) => b.board.id === r.boardId);
+    const boards = await loadAll(me, await db.employees.toArray(), day(now)), here = boards.find((b) => b.board.id === r.boardId);
     if (!here) throw new Error('That board no longer exists, or you can’t open it.');
     const problem = ruleProblem(r, here.board, boards);
     if (problem) throw new Error(problem);
@@ -230,7 +231,7 @@ async function act(r: BoardRule, me: EmployeeProfile, here: Loaded, boards: Load
         const same = f.boardId === board.id ? { id: item.id, name: item.name } : board.fields.filter((x) => x.type === 'item' && x.boardId === f.boardId).map((x) => item.values[x.id] as Ref | undefined).find(Boolean);
         if (same) values[f.id] = same;
       }
-      const made = await addItem(people.find((p) => p.id === me.id) ?? me, to.id, fill(t.name, board, item).slice(0, 200) || item.name, values);
+      const made = await addItem(people.find((p) => p.id === me.id) ?? me, to.id, fill(t.name, board, item).slice(0, 200) || item.name, values, { unchecked: true });
       await db.workItems.update(made.id, { auto: true });
       said.push(`added “${made.name}” to ${to.name}`);
     }
@@ -246,7 +247,7 @@ async function runRule(me: EmployeeProfile, id: string, now: Date, only?: string
     const rules = await read(); let r = rules.find((x) => x.id === id);
     if (!r || !ruleRunsHere(r)) return 0;
     const save = (next: BoardRule) => write(rules.map((x) => (x.id === id ? next : x)));
-    const people = await db.employees.toArray(), boards = await loadAll(me, people), here = boards.find((b) => b.board.id === r!.boardId), at = now.toISOString(), today = day(now);
+    const people = await db.employees.toArray(), boards = await loadAll(me, people, day(now)), here = boards.find((b) => b.board.id === r!.boardId), at = now.toISOString(), today = day(now);
     // The board went, a colleague changed its columns, or somebody else signed in. Stop, and say why.
     const problem = here ? ruleProblem(r, here.board, boards) : 'The board has gone, or you can’t open it.';
     if (problem) { await save(log({ ...r, enabled: false, held: [] }, at, `Switched off: ${problem}`, true)); return 0; }
@@ -254,8 +255,8 @@ async function runRule(me: EmployeeProfile, id: string, now: Date, only?: string
       // Closed for a month? One catch-up, not one for every week that was missed.
       const w = r.when, due = lastDue(w, today);
       if (r.seen.some((d) => d >= due)) return 0;
-      const dead = here!.board.fields.find((f) => f.deadline), who = people.find((p) => p.id === me.id) ?? me;
-      const made = await addItem(who, r.boardId, datedName(w.name, due), dead && w.dueIn !== undefined ? { [dead.id]: inDays(due, w.dueIn) } : {});
+      const dead = here!.board.fields.find((f) => f.deadline && !f.calc), who = people.find((p) => p.id === me.id) ?? me;
+      const made = await addItem(who, r.boardId, datedName(w.name, due), dead && w.dueIn !== undefined ? { [dead.id]: inDays(due, w.dueIn) } : {}, { unchecked: true });
       await db.workItems.update(made.id, { auto: true });
       const did = r.then.length ? `, ${await act(r, me, here!, boards, people, made, now)}` : '';
       await save(log({ ...r, seen: [due] }, at, `Added “${made.name}”${did}`));

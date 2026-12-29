@@ -16,6 +16,7 @@
 //   - If the person has turned encryption on (backupLock.ts), a readable backup is
 //     never written: with no usable key, backing up fails instead.
 
+import { forBackup } from './boardPicStore';
 import { API_DONE, API_SETTING } from './apiDesk';
 import { WEBHOOK_KEYS } from './webhooks';
 import { isSample, loadedCompany, workspaceIsCurrent } from './workspace';
@@ -23,6 +24,7 @@ import { backupPrefix, isOurBackup, readBackupName } from './backupNames';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
 import { reloadLocalDocs } from './localDocs';
 import { db } from './db';
+import { inMoney, MONEY_TABLES } from './inMoney';
 import { LOCK_BEHIND, LOCK_GROUPS } from './locks';
 import { BackupError, isSealed, LOCK_SETTING, openSealed, savedBackupLock, sealBackup } from './backupLock';
 
@@ -121,6 +123,7 @@ export async function buildSnapshot(): Promise<BackupSnapshot> {
     if (table.name === 'settings') {
       rows = rows.filter((r: any) => !SECRET_SETTING.test(String(r?.key ?? '')) && !DEVICE_SETTINGS.has(r?.key));
     }
+    if (table.name === 'boardPics') rows = forBackup(rows);
     tables[table.name] = rows;
   }
 
@@ -234,10 +237,12 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
 /**
  * Replace local data with a snapshot. All IndexedDB tables are swapped in one
  * transaction, so a failure part-way leaves the original data untouched.
- * Tables missing from the snapshot are left as they are.
+ * Tables missing from the snapshot are left as they are. So are the books, if
+ * the team keeps them where this computer can't open them: a backup from before
+ * that would bring them back.
  */
 export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number }> {
-  const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined);
+  const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined && !(inMoney() && MONEY_TABLES.includes(t.name)));
   let rows = 0;
   await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns, db.webhooks, db.webhookSends, db.settings])], async () => {
     for (const table of targets) {

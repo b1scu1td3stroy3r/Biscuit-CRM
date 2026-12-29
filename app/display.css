@@ -261,6 +261,8 @@ html body :is(.as-dark,
 
 /* Big enough to press: 24 pixels each way, as WCAG 2.2 asks. */
 html body :is(button, [role='button'], summary, select) { min-height: 1.5rem; min-width: 1.5rem; }
+/* In a row that's short of room, that lets a button get narrower than its own words. One whose words can't wrap mustn't. */
+html body :is(button, [role='button']).whitespace-nowrap:not(.truncate) { min-width: min-content; }
 html body input:is([type='checkbox'], [type='radio']):not(.sr-only) { min-height: 1rem; min-width: 1rem; }
 
 /* Edges of boxes to type in, clear enough to find. */

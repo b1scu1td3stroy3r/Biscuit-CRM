@@ -16,13 +16,15 @@ UK tax is for a company [in the UK](countries.md) that keeps its books in pounds
 
 **If you have to charge VAT or sales tax, add your rates before you send an invoice.** Biscuit can't tell you what they are. Each country's rules need someone qualified there to check them, and getting them wrong would be worse than leaving them to you.
 
+**The books are UK-shaped whatever the currency:** the list of accounts, the layout of invoices, and the files for an accountant. It's enough to keep track of invoices and money. It isn't a full set of books for another country's tax office. If you sell to customers in other countries, ask someone qualified whether you have to charge or report tax there. Check your own country's rules on keeping records and e-invoicing too.
+
 Someone in the UK who keeps books in dollars would lose the UK parts too.
 
 ## What only works in pounds for now
 
-Paid tickets for events, online subscriptions, and the customer portal. Biscuit refuses each, and says why.
+Online subscriptions. Biscuit refuses, and says why.
 
-[Card payments](card-payments.md#other-currencies) work in the currency you keep your books in, except the Chinese yuan.
+[Card payments](card-payments.md#other-currencies) and [tickets for events](events.md#in-another-currency) work in the currency you keep your books in, except the Chinese yuan. So does the [customer portal](customer-portal.md#outside-the-uk), in all 18.
 
 A company that hasn't said where it is gives its IBAN and BIC to be paid, in Invoice settings. In a country Biscuit knows, it can give its local account too.
 

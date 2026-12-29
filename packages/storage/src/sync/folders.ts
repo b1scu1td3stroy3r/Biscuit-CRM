@@ -13,12 +13,12 @@ const MONEY = [
   'journalEntry', 'bankLine', 'ledgerSharing',
   'transaction', 'giftAidClaim',
   // Suppliers' bank details, and who confirmed them.
-  'bankRule', 'bankVote',
+  'bankRule', 'bankVote', 'booksOnly',
 ];
 
 const EVERYONE = [
   // The business, and the team
-  'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'employee', 'template', 'approval', 'leaveRequest', 'shift',
+  'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'moneyFolder', 'employee', 'template', 'approval', 'leaveRequest', 'shift',
   'trainingModule', 'trainingPic', 'trainingAssignment', 'staffSkill', 'oneToOne', 'goal', 'target', 'xpEvent', 'handbookPage', 'handbookRead',
   // Locked details, which are sealed before they're sent
   'deviceCan', 'lockRule', 'lockedValue', 'lockGrant',
@@ -35,7 +35,7 @@ const EVERYONE = [
   'project', 'job', 'jobPhoto', 'timeEntry', 'equipment', 'equipmentLog', 'qualityCheck', 'hireItem', 'hire', 'vendor', 'purchaseOrder', 'vendorQuote', 'dispatchOrder',
   'shippingCost', 'stockItem', 'stockPlace', 'stockMovement', 'recipe', 'make', 'station', 'itTicket',
   // Boards and messages
-  'board', 'workBoard', 'workItem', 'workComment', 'teamForm', 'task', 'quickAction', 'quickList', 'quickUse',
+  'board', 'workBoard', 'workApp', 'workItem', 'workComment', 'teamForm', 'task', 'quickAction', 'quickList', 'quickUse',
   'chatChannel', 'chatMessage', 'chatReaction', 'chatDoc', 'chatPart', 'chatSignal', 'chatShared', 'chatKey', 'chatGrant',
 ];
 
