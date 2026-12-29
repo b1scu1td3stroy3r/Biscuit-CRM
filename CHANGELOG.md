@@ -31,6 +31,9 @@
 - Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
 - Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
 
+**Who can put things in the books** (29 December 2026)
+- The list of things that aren't in the books told everyone in Finance that someone in Finance could add them. It takes a Finance manager or a managing director, and it now says so.
+
 **Photos on boards, and apps you can pass on** (29 December 2026)
 - Add a **Photos** column to a board, and up to 6 photos to each item. They're made smaller first, which also takes off the location a phone adds. ([guide](docs/boards-and-workload.md#photos))
 - Forms can ask for photos, and whoever agrees the form sees them.
