@@ -46,7 +46,7 @@ export function ShareAccountsBanner({ onReview }: { onReview: () => void }) {
     <div role="status" className="mb-3 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-3">
       <span className="flex items-center gap-2">
         <AlertTriangle className="w-4 h-4 shrink-0" />
-        <span><b>Your team wants to share the accounts.</b> Nothing’s left this computer. Say whether it can.</span>
+        <span><b>Your team wants to share the accounts.</b> The books on this computer haven’t been sent. Say whether they can be.</span>
       </span>
       <button onClick={onReview} className="shrink-0 px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold">Answer</button>
     </div>

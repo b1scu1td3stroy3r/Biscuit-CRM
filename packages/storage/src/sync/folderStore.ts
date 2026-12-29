@@ -18,7 +18,7 @@
 import { isOurBackup, readBackupName } from '../backupNames';
 import { loadedCompany } from '../workspace';
 import { fail, Result } from '../contract/types';
-import { FileBackend, SignedFileStore } from './signedFileStore';
+import { CheckedFiles, FileBackend, SignedFileStore } from './signedFileStore';
 import type { Signer } from './signing';
 import type { BackupTarget, DriveBackupFile } from '../driveBackup';
 
@@ -115,7 +115,7 @@ export function folderBackend(root: DirHandle): FileBackend {
       const out: { name: string; folder: boolean; version?: string }[] = [];
       for await (const e of d.values()) {
         if (e.kind === 'directory') out.push({ name: e.name, folder: true });
-        else out.push({ name: e.name, folder: false, version: String((await e.getFile()).lastModified) });
+        else { const f = await e.getFile(); out.push({ name: e.name, folder: false, version: `${f.lastModified}-${f.size}` }); }
       }
       return out;
     },
@@ -144,7 +144,7 @@ export function folderBackend(root: DirHandle): FileBackend {
 
 /** Team sync through a folder: spaces are subfolders of Biscuit/Team, every change file signed by its device. */
 export class FolderStore extends SignedFileStore {
-  constructor(root: DirHandle, opts: { signer?: Signer; actor?: string } = {}) {
+  constructor(root: DirHandle, opts: { signer?: Signer; actor?: string; checked?: CheckedFiles } = {}) {
     super(folderBackend(root), opts);
   }
 }

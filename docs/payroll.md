@@ -54,6 +54,8 @@ Only totals are kept: no names, and nobody's own pay. But they're in the ledger,
 
 Wages recorded one person at a time in older versions stay on the computer they were recorded on. They were never in the ledger, and Biscuit no longer adds new ones.
 
+Wages can also be recorded as they're paid, with Finance → Record money out. Those are in the ledger as Wages paid. Who was paid stays on that computer, but if your team shares the accounts, they can see the amount.
+
 ## What's checked, and what isn't
 
 An accountant has looked at the entries for one made-up payday. No real payroll has been through it. The code is in `packages/storage/src/payroll.ts`.
