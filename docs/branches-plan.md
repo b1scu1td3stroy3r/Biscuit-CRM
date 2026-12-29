@@ -1,6 +1,6 @@
 # Branches: how thousands of people could use one Biscuit
 
-**Status, 28 December 2026: a proposal. Nothing here is built.** It's step 8 of [the folder plan](folders-plan.md), and it changes what that plan suggested. Don't start it until the Money folder has worked for a real team on real storage.
+**Status, 29 December 2026: decided apart from VAT, and nothing here is built.** It's step 8 of [the folder plan](folders-plan.md), and it changes what that plan suggested. Don't start it until the Money folder has worked for a real team on real storage.
 
 A branch is a shop, site, region or country office of **one** legal company. Separate legal companies already have [their own answer](several-companies.md).
 
@@ -12,19 +12,34 @@ A branch is a shop, site, region or country office of **one** legal company. Sep
 - **All of them share one Company folder** that everybody can read and only a few can change. It holds what has to be the same everywhere: the business details, the rules, the handbook, training and templates.
 - **Head office sees totals from every branch**, not every record.
 
-## To decide
+## Decided, 29 December 2026
 
-| # | Question | Suggested |
+| # | Question | Answer |
 | :--- | :--- | :--- |
-| 1 | Is a branch a label on each record, or a workspace? | **A workspace.** [Why](#why-not-a-label-on-every-record) |
-| 2 | Who can change what's in Company? | **A few named people**, set in Google, Microsoft or your server. Everyone else can only read it |
-| 3 | Does each branch keep its own books? | **Yes**, in a Money folder of its own if it wants one. Head office adds up the totals |
-| 4 | Can someone at head office search every branch's customers? | **No.** They can open a branch they've been let into, one at a time |
-| 5 | Where's the staff list? | **In each branch.** 5,000 people don't need each other's details |
-| 6 | Can a customer move to another branch? | **Yes, as a copy**, and the old branch keeps what it had until it's cleared |
-| 7 | One VAT return for the company? | **Yes, made at head office** from each branch's figures. An accountant has to agree how first |
+| 1 | Is a branch a label on each record, or a workspace? | **A workspace, for the first version.** Not a promise that it's always enough: see [Not closing the door](#not-closing-the-door). [Why](#why-not-a-label-on-every-record) |
+| 2 | Who can change what's in Company? | **A few named people**, set in Google, Microsoft or your server. Everyone else can only read it. Changes are logged |
+| 3 | Does each branch keep its own books? | **Yes**, with the same account codes everywhere, and transfers that have to match |
+| 4 | Can someone at head office search every branch's customers? | **Not in the first version.** They see totals, and can open a branch they've been let into |
+| 5 | Where's the staff list? | **In each branch**, with one home branch for pay and leave |
+| 6 | Can a customer move to another branch? | **Yes, as a copy.** The old one is cleared only after the steps in [Moving a customer](#moving-a-customer) |
+| 7 | One VAT return for the company? | **Not decided.** An accountant has to answer [three questions](#the-books-and-vat) first |
 
-Questions 1, 4 and 7 are the ones most worth disagreeing with. If a manager needs live records from ten branches on one screen, this plan is the wrong one.
+If a manager needs live records from ten branches on one screen, this plan is the wrong one.
+
+## Not closing the door
+
+Separate branches are the safe way to start. What could go wrong if they stayed that way for ever, and what's done about it from the first version:
+
+| Risk | From the start |
+| :--- | :--- |
+| The same customer in two branches, with nobody knowing | Every customer gets an ID that says which branch made it and never changes, and a moved one remembers its old ID. So lists can be matched later |
+| Records that don't match, such as different account codes | The codes, tax rates and rules come from Company, so a branch can't invent its own |
+| Head office needing to search everywhere | **A finder could be added without starting again**, in the same way as totals: each branch sends a small locked list with only a customer's name, postcode and branch. Whether head office may hold that is a privacy question, so it isn't in the first version. A search of full records would still need a different design |
+
+**There's no Biscuit server to enforce rules on.** That's on purpose: the business's data never reaches one. So a rule is only as strong as one of these, and never relies on what a screen hides:
+
+1. **Google, Microsoft or your server refuses it.** This decides who can open or change a folder.
+2. **Every computer that receives a change checks who made it**, and holds it if they shouldn't have ([already built](sync-and-access.md) for bank details, rules, VAT and tax rates).
 
 ## Who can open what
 
@@ -84,6 +99,12 @@ In December 2026, a note saying "the books have moved" was believed because it w
 | Moving a customer to a branch where nobody would look | Both branches keep a note of the move and who made it |
 | Someone who can change Company turning bad | It can't be prevented, so it's made visible: a change to bank details or approval rules is shown to every director, with who the storage says made it, and needs a second person if the business has asked for that |
 
+## Keeping a log
+
+- **Changes to Company:** what changed, when, and who the storage says made it. Everyone who can read Company can read the log.
+- **Who opened a branch:** Biscuit writes a line in that branch when somebody from another branch or head office opens it, and the branch can see it. **Somebody using something other than Biscuit wouldn't leave one**, because they'd be opening the files directly. The real record is the one your storage keeps. What Google and Microsoft log, and on which plans, has to be checked before anyone's told to rely on it.
+- **A log is a file in the same folder**, so somebody who can write there could write a false line. They can't remove a line another computer already has without it showing.
+
 **On a shared drive or your own server, the permissions are yours to set.** To begin with, anyone who can open the team folder can write to Company too. Biscuit has to test this, by trying to write, and say so before anyone relies on it.
 
 ## The books and VAT
@@ -91,19 +112,30 @@ In December 2026, a note saying "the books have moved" was believed because it w
 Each branch's own books are complete, because everything it sells and buys is in that branch. Head office's costs go in a branch called Head office.
 
 - **Totals:** each branch saves a locked file, as [companies in a group do now](head-office.md). Head office opens them side by side.
-- **Goods or money sent between branches** isn't a sale, because it's one company. Both sides record it with the same reference, and head office shows any that don't match.
+- **The same account codes everywhere.** They come from Company, and a branch can't add its own, so the totals add up like for like.
+- **Goods or money sent between branches** isn't a sale, because it's one company. Both sides record it with the same reference and amount. Until the other side has, it's shown as on its way, and head office sees any that don't match.
 - **One VAT return.** Each branch sends what goes in each box, in pence, and it's rounded only once they're added. Branches can't send a return themselves. Every branch has to use the same VAT scheme.
 - **A branch that hasn't sent its figures is named**, and the return can't be sent without it.
 
-**An accountant has to agree all of this before any of it is built**, including whether passing the figures by file meets HMRC's rules on keeping digital records.
+**An accountant has to agree all of this before any of it is built.** The questions:
+
+1. **Is it one legal entity, and how is it registered?** This plan is for one company with one VAT number. HMRC also has [two other ways](https://www.gov.uk/guidance/group-and-divisional-registration-vat-notice-7002), and they can't be combined. Separate companies can form a VAT group and send one return. One company can register its divisions separately, each with a return of its own, and then adding them up would be wrong. Should Biscuit ask which it is, and refuse to add up branches that are registered separately?
+2. **Do all the branches use the same scheme and the same dates?** Biscuit would refuse to add up any that don't. Is that enough to stop something being counted twice or missed? What about a branch on a special scheme, such as a margin scheme?
+3. **How should stock moving between branches be recorded?** HMRC says supplies between divisions of one company are [outside the scope of VAT](https://www.gov.uk/hmrc-internal-manuals/vat-groups/vgroups09350), and that VAT invoices mustn't be issued for them. Does the same go for ordinary branches, and what about a branch outside the UK? How should partial exemption, imports, and goods taken for private use be handled?
+
+Also: does passing the figures by file meet HMRC's rules on keeping digital records?
 
 **Invoice numbers have to be different across the whole company.** Each computer now picks a three-character code for its own run, out of 33,696. That's fine for a small team. With 5,000 computers, a few hundred pairs would pick the same one. So each branch gets a short code from Company, such as LDS, that goes in front.
 
 ## Moving a customer
 
-1. Somebody in Leeds saves a locked file with the customer, their quotes, jobs and unpaid invoices.
-2. Somebody in Bristol opens it. The copies get new IDs and say where they came from.
-3. In Leeds the customer is marked as moved, and can be cleared once Bristol says it has arrived.
+**Nothing's cleared until every step before it is done**, and a dropped connection at any point leaves the customer whole in Leeds.
+
+1. **Sent.** Somebody in Leeds saves a locked file with the customer, their quotes and jobs. Leeds shows them as moving, and keeps everything. It can be called off.
+2. **Arrived.** Somebody in Bristol opens it. Biscuit checks that all of it is there before saving any of it. The copies get new IDs, and say where they came from. Opening the same file twice doesn't make two.
+3. **Confirmed.** Bristol saves a reply that lists what arrived. Leeds opens it, and it has to match what was sent. If it doesn't, Leeds shows what's missing.
+4. **Moved.** In Leeds the customer can be read but not changed, so the two copies can't drift apart.
+5. **Cleared**, by a person, not by itself. Biscuit asks for a backup first. **A short history stays in both branches:** who moved them, when, where to, and what was sent. It doesn't keep the customer's details.
 
 **Unpaid invoices stay with the branch that issued them at first.** Moving money owed from one set of books to another is a question for the accountant. Leeds' old files and backups still have the customer's details, and Biscuit says so.
 
@@ -116,6 +148,8 @@ They're let into each one, and switch between them. Today only the workspace tha
 1. Branches of one company keep the same sign-in when switching.
 2. Totals for each branch they can open, on one screen, without opening them all.
 
+**Each person has one home branch, which does their pay, leave and training.** Other branches have them as a visitor: they can be given work there, but their pay and leave aren't kept twice. Hours worked elsewhere go back to the home branch as a total for somebody to accept.
+
 ## Order of work
 
 Each is a pull request of its own. Nothing changes for a team without branches.
@@ -125,10 +159,11 @@ Each is a pull request of its own. Nothing changes for a team without branches.
 | 0 | The Money folder proved on real SharePoint, with three accounts | Needed first |
 | 1 | **The Company folder, for one team.** Company settings taken only from there, and read-only screens for people who can't change it | **Yes, for any team.** It decides who can change the business's details and rules |
 | 2 | Warn directors when important settings change, with who the storage says did it | **Yes** |
-| 3 | Branches as workspaces that share a Company folder. Add, name and switch, with a code for invoice numbers | This is where branches start, marked experimental |
+| 3 | Branches as workspaces that share a Company folder. Add, name and switch, with a code for invoice numbers, home branches and the log | This is where branches start, marked experimental |
 | 4 | Totals from each branch, each with its own code, and the ones that are missing | Yes |
 | 5 | Moving a customer | Yes |
 | 6 | Goods and money between branches, and one VAT return | Only once an accountant has agreed |
+| 7 | A finder for head office: name, postcode and branch only | Later, if real customers ask for it |
 
 **Step 1 comes first because it helps every team**, not only big ones, and everything after it depends on it.
 
@@ -136,6 +171,7 @@ Each is a pull request of its own. Nothing changes for a team without branches.
 
 - Random histories with three branches and people who are in one, two or all of them. No computer ever holds a word from a branch its person can't open.
 - **Every row of the table above, tried for real**, with a forged file and not just on the screen.
+- **Moving a customer, with the connection cut at every step.** Either they're whole in Leeds or whole in both, and never in neither.
 - Each branch's totals add up to the same as if one person had kept all the books, to the penny.
 - 5,000 made-up people in 100 branches, on pretend storage that limits requests as Microsoft does.
 - Then real SharePoint with two branches and five accounts, before anyone's told it works.
