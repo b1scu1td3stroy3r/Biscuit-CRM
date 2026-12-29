@@ -146,6 +146,8 @@ export interface SyncReport {
   spaces: SpaceInfo[];
   /** Spaces where at least the first file from everyone has been read. */
   begun?: string[];
+  /** Colleagues' computers with signed files from before files named their space, which only those computers can replace (BatchRef.old). */
+  old?: { spaceId: string; deviceId: string; by: string; files: number; expired: boolean }[];
 }
 
 export class SyncEngine {
@@ -497,14 +499,20 @@ export class SyncEngine {
       spaces = spacesRes.value;
     }
 
+    const old: NonNullable<SyncReport['old']> = [];
     for (const space of spaces) {
-      const listed = await this.store.listBatches(space.id);
+      const listed = await this.store.listBatches(space.id, { old: true });
       if (!listed.ok) {
         errors[space.id] = listed.error;
         this.state.spaceErrors[space.id] = listed.error.kind;
         continue;
       }
       this.seen.set(space.id, { files: listed.value, written: (this.state.nextSeq[space.id] ?? 1) - 1 });
+      for (const f of listed.value) if (f.old && f.deviceId !== this.state.deviceId) {
+        const seen = old.find((o) => o.spaceId === space.id && o.deviceId === f.deviceId);
+        if (seen) seen.files++;
+        else old.push({ spaceId: space.id, deviceId: f.deviceId, by: f.old.by ?? '', files: 1, expired: f.old.expired });
+      }
       const cursor = (this.state.cursors[space.id] ??= {});
       const knownAuthors = (this.state.deviceAuthors[space.id] ??= {});
       // Some providers (Google Drive) allow two files with the same name. If a
@@ -539,7 +547,7 @@ export class SyncEngine {
       // Files passed over before, now that the right account's is there. Merging doesn't mind the order.
       for (const [deviceId, seqs] of Object.entries(this.state.passed?.[space.id] ?? {})) for (const seq of [...seqs]) {
         const ref = byKey.get(`${deviceId}/${seq}`);
-        if (!ref || ref.author !== authors[deviceId]) continue;
+        if (!ref || ref.old?.expired || ref.author !== authors[deviceId]) continue;
         const raw = await this.store.readBatch(space.id, ref);
         if (!raw.ok) { errors[space.id] = raw.error; break; }
         const batch = validateBatch(raw.value, ref);
@@ -557,7 +565,7 @@ export class SyncEngine {
           const next = todo[ahead++];
           if (stopped.has(next.deviceId) || next.seq !== (upTo[next.deviceId] ?? cursor[next.deviceId] ?? 0) + 1) continue;
           upTo[next.deviceId] = next.seq;
-          if (authors[next.deviceId] && authors[next.deviceId] !== next.author) continue;
+          if (next.old?.expired || (authors[next.deviceId] && authors[next.deviceId] !== next.author)) continue;
           const read = this.store.readBatch(space.id, next);
           read.catch(() => {}); // thrown when its turn comes, or not needed after all
           reads.set(next, read);
@@ -574,6 +582,12 @@ export class SyncEngine {
         // the file is not visible yet, so wait rather than skip it for ever.
         if (ref.seq !== (cursor[ref.deviceId] ?? 0) + 1) {
           stopped.add(ref.deviceId);
+          continue;
+        }
+        // Too old to be read. Waiting would hold up everything after it, for ever if that computer has gone.
+        // Nothing's lost by going past: when its writer puts it right, what it said comes under a new number.
+        if (ref.old?.expired) {
+          cursor[ref.deviceId] = ref.seq;
           continue;
         }
         if (authors[ref.deviceId] && authors[ref.deviceId] !== ref.author) {
@@ -605,7 +619,7 @@ export class SyncEngine {
       }
       if ([...byKey.values()].every((b) => b.deviceId === this.state.deviceId || !!cursor[b.deviceId])) begun.push(space.id);
     }
-    return { pulled, errors, rejectedBatches, spaces, begun };
+    return { pulled, errors, rejectedBatches, spaces, begun, ...(old.length ? { old } : {}) };
   }
 
   /**
@@ -651,6 +665,10 @@ export class SyncEngine {
    * and get nothing this device wrote after it. Only this device can: the storage
    * says who wrote a file, so nobody would trust it from anyone else.
    *
+   * Its files from before files named their space are replaced the same way, and at
+   * once, as there's nothing to wait for. What they said comes from this device's own
+   * records and never from the file, which could have been copied in from another space.
+   *
    * Call after a sync that worked, by someone who can write. Returns how many.
    */
   async mend(spaceId: string): Promise<number> {
@@ -659,17 +677,19 @@ export class SyncEngine {
     if (!seen?.files.length || !author || this.state.outbox[spaceId]?.length) return 0;
     const was = this.state.gone?.[spaceId] ?? {}, now = this.now();
     const check = (files: BatchRef[]) => {
-      const good = new Map<number, BatchRef>(), taken = new Set<number>(), gone: Record<string, number> = {};
-      for (const f of files) if (f.deviceId === me) { if (f.author === author) good.set(f.seq, f); else taken.add(f.seq); }
+      const good = new Map<number, BatchRef>(), old = new Map<number, BatchRef>(), taken = new Set<number>(), gone: Record<string, number> = {};
+      for (const f of files) if (f.deviceId === me) { if (f.author === author && f.old) old.set(f.seq, f); else if (f.author === author) good.set(f.seq, f); else taken.add(f.seq); }
       for (let n = 1; n <= seen.written; n++) if (!good.has(n)) gone[n] = was[n] === 0 && !taken.has(n) ? now : was[n] ?? now;
       (this.state.gone ??= {})[spaceId] = gone;
-      return { good, taken, gone, due: Object.keys(gone).map(Number).filter((n) => gone[n] > 0 && now - gone[n] >= MEND_AFTER_MS).sort((a, b) => a - b).slice(0, MOST_MENDED) };
+      const due = Object.keys(gone).map(Number).filter((n) => gone[n] > 0 && (old.has(n) || now - gone[n] >= MEND_AFTER_MS)).sort((a, b) => a - b);
+      // Newest first if any are old: once one names the space, old ones after it look copied in (signedFileStore.ts, tooLate).
+      return { good, old, taken, gone, due: old.size ? due.slice(-MOST_MENDED) : due.slice(0, MOST_MENDED) };
     };
     if (!check(seen.files).due.length) return 0;
     // The list may have been put together from what's new, so look properly before writing anything again.
-    const whole = await this.store.listBatches(spaceId, { whole: true });
+    const whole = await this.store.listBatches(spaceId, { whole: true, old: true });
     if (!whole.ok || !whole.value.length) return 0;
-    const { good, taken, gone, due } = check(whole.value);
+    const { good, old, taken, gone, due } = check(whole.value);
     let mended = 0;
     for (let i = 0; i < due.length;) {
       const run = [due[i++]], again = this.state.again?.[spaceId] ?? {}, stood = again[run[0]];
@@ -682,15 +702,28 @@ export class SyncEngine {
       const changes = this.saidBetween(spaceId, lo, hi);
       for (let at = 0; at < changes.length; at += CHANGES_PER_FILE) if (!(await this.writeNext(spaceId, changes.slice(at, at + CHANGES_PER_FILE), [lo, hi]))) return mended;
       // Then an empty one under each old number, so nobody waits for it.
-      for (const n of run) {
+      for (const n of old.size ? run.reverse() : run) {
+        // Deleted if everything in it is known here, and so has just been said again. If not, the store sets it aside.
+        const was = old.get(n);
+        const known = !!was && await this.knows(spaceId, was);
+        if (known && this.store.dropBatch) await this.store.dropBatch(spaceId, was);
         const res = await this.store.appendBatch(spaceId, this.mending(n, []));
         if (!res.ok && res.error.kind !== 'conflict') return mended;
         // Somebody else's file is in the way. Colleagues pass over that one.
         if (!res.ok && taken.has(n)) gone[n] = 0; else delete gone[n];
-        mended++;
+        if (!known) mended++; // one that only needed its space named isn't worth telling anyone about
       }
     }
     return mended;
+  }
+
+  /** Whether everything in one of this device's files is in its own records for that space. */
+  private async knows(spaceId: string, ref: BatchRef): Promise<boolean> {
+    const raw = await this.store.readBatch(spaceId, ref), b = raw.ok ? validateBatch(raw.value, ref) : null;
+    return !!b && b.changes.every((c) => {
+      const r = this.state.records[c.id];
+      return r?.spaceId === spaceId && ([r, ...r.conflicts].some((v) => v.version === c.version) || !!this.state.superseded[c.id]?.[c.version]);
+    });
   }
 
   private mending(seq: number, changes: RecordChange[]): ChangeBatch {
@@ -821,7 +854,7 @@ export class SyncEngine {
     let cleaned = 0;
     for (let looked = 0; all[spaceId] > 0 && looked < most; looked++) {
       const seq = all[spaceId], ref = own.get(seq);
-      if (!ref) return { done: false, cleaned }; // mend is about to put it back
+      if (!ref || ref.old) return { done: false, cleaned }; // mend is about to put it back, or right
       const raw = await store.readBatch(spaceId, ref), batch = raw.ok ? validateBatch(raw.value, ref) : null;
       if (!batch) return { done: false, cleaned };
       // Somebody with both folders hasn't moved this across yet. Wait for them.
@@ -852,6 +885,6 @@ export class SyncEngine {
   async sync(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<SyncReport> {
     const p = await this.push();
     const q = await this.pull(onlySpaceId, onProgress);
-    return { pushed: p.pushed, pulled: q.pulled, rejectedBatches: q.rejectedBatches, errors: { ...p.errors, ...q.errors }, spaces: q.spaces, begun: q.begun };
+    return { pushed: p.pushed, pulled: q.pulled, rejectedBatches: q.rejectedBatches, errors: { ...p.errors, ...q.errors }, spaces: q.spaces, begun: q.begun, ...(q.old ? { old: q.old } : {}) };
   }
 }

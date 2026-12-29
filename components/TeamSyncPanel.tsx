@@ -28,6 +28,7 @@ import {
   ENTITY_LABELS,
   several,
   SYNCED_TABLES,
+  oldFilesText,
   syncSummary,
   loadTeamSyncDraft,
   saveTeamSyncDraft,
@@ -437,6 +438,9 @@ export default function TeamSyncPanel() {
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>
+          )}
+          {settings.enabled && !!status.oldFiles?.length && (
+            <p className="flex items-start gap-2 text-amber-300"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {oldFilesText(status.oldFiles)}</p>
           )}
         </div>
       )}

@@ -56,6 +56,7 @@ import { isLocked } from '../privateApps';
 import { followPrivateApps } from '../privateAppStore';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
 import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
+import { LEGACY_SPACELESS_UNTIL } from './signedFileStore';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
@@ -437,7 +438,7 @@ async function pushMore({ engine, report }: Side) {
 /** How the whole team's sync went. With one folder, it's that folder's report. */
 const together = (sides: Side[]): SyncReport => sides.length === 1 ? sides[0].report : {
   pushed: Object.assign({}, ...sides.map((x) => x.report.pushed)), pulled: Object.assign({}, ...sides.map((x) => x.report.pulled)), errors: Object.assign({}, ...sides.map((x) => x.report.errors)),
-  rejectedBatches: sides.flatMap((x) => x.report.rejectedBatches), spaces: sides.flatMap((x) => x.report.spaces), begun: sides.flatMap((x) => x.report.begun ?? []),
+  rejectedBatches: sides.flatMap((x) => x.report.rejectedBatches), spaces: sides.flatMap((x) => x.report.spaces), begun: sides.flatMap((x) => x.report.begun ?? []), old: sides.flatMap((x) => x.report.old ?? []),
 };
 
 /** What's shared through Money, for taking it off a computer that doesn't use it. */
@@ -522,6 +523,8 @@ export interface TeamSyncStatus {
   lastReceived: { count: number; at: string } | null;
   /** This computer's own change files that had been deleted or altered in the shared folder, and were put back. */
   lastMended?: { count: number; at: string } | null;
+  /** Colleagues' computers whose oldest files in a shared folder only they can replace, and whether it's too late to read them. */
+  oldFiles?: { by: string; expired: boolean }[];
   error: string | null;
   /** Why nothing is being shared, for the notice on every screen. Unlike `error`, it stays while the next try runs. */
   stopped: string | null;
@@ -550,6 +553,17 @@ const emit = (patch: Partial<TeamSyncStatus>) => {
 };
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale());
 const changeCount = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
+
+/** What to do about colleagues' oldest files, in words. Empty if there are none. */
+export function oldFilesText(files: TeamSyncStatus['oldFiles']): string {
+  if (!files?.length) return '';
+  const names = [...new Set(files.map((f) => f.by).filter(Boolean))].join(', ');
+  const whose = `${files.length === 1 ? 'One colleague’s computer' : `${files.length} colleagues’ computers`}${names ? ` (${names})` : ''}`;
+  const open = `Open the latest Biscuit there and let it sync`;
+  return files.some((f) => f.expired)
+    ? `${whose} left change files too old for Biscuit to read, so a computer that joins now won’t get what was in them. ${open}, and they’ll be put right.`
+    : `${whose} has files here from before 27 December 2026. ${open} before ${new Date(LEGACY_SPACELESS_UNTIL).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}, or a computer that joins after that won’t get what’s in them.`.replace(/computers( \(.*?\))? has/, 'computers$1 have');
+}
 
 /** "Last synced 18:20:30. Sent 1 change at 18:20:14; received 2 changes at 18:19:02." */
 export function syncSummary(s: Pick<TeamSyncStatus, 'lastRunAt' | 'lastSent' | 'lastReceived'>): string {
@@ -956,6 +970,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
         ...(mended ? { lastMended: { count: mended, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
+        oldFiles: [...new Map((whole.old ?? []).map((o) => [o.deviceId, { by: o.by, expired: o.expired }])).values()],
         error: errors.length ? [...new Set(errors.map((e) => syncErrorText(e, nameOf(e))))].join(' ') : null,
         stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || Object.values(whole.pulled).some((n) => n > 0)))).map((e) => ({ text: syncErrorText(e, nameOf(e)), sure: e.kind === 'not_found' }))),
         conflicts,

@@ -3,7 +3,10 @@
 ## Unreleased
 
 **Team sync: retire the oldest change files** (29 December 2026)
-- The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
+- This is only for teams sharing through a folder or their own server. Change files from before 27 December 2026 don't say which space they were written for, and stop being read on 27 March 2027.
+- Each computer now replaces its own oldest files by itself the next time it syncs. **Open Biscuit once before then on every computer that shared through a folder or server before 27 December.**
+- Team sync says if a colleague's computer still has some. If that computer is never opened again, one that joins after the date misses what was in those files but still gets everything written since. Colleagues who have them already keep them.
+- An old file copied in from another space over a computer's own is noticed, and what it really said is put back.
 
 **Private apps** (29 December 2026, experimental)
 - Make a new app that only a group can read. Everything in it is encrypted before it leaves your computer, so nobody else in your team receives it, directors included. ([guide](docs/private-apps.md))
