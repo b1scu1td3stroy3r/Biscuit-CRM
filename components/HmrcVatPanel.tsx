@@ -302,6 +302,7 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
                 <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-0.5" disabled={!canSubmit} />
                 <span>When you submit this VAT information you are making a legal declaration that the information is true and complete. A false declaration can result in prosecution.</span>
               </label>
+              <p className="text-xs text-amber-200">Biscuit worked these out from what’s been entered, so check them against your records and <a href="https://www.gov.uk/vat-returns" target="_blank" rel="noopener noreferrer" className="underline">HMRC’s guidance</a> before you send them. It isn’t tax advice.</p>
               <button
                 onClick={submit}
                 disabled={!canSubmit || !declared || problems.length > 0 || busy !== null}

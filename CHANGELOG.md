@@ -46,6 +46,12 @@
 - **The accountant's page** offers every account Biscuit uses, marks invoices as overdue, and says whether VAT goes by invoices or payments. Save a new file for your accountant to see that.
 - It's plainer about why VAT is left out of Income Tax figures, where exchange rates come from, and what stays UK-shaped in another currency.
 
+**Agreeing to the terms, and what they say** (28 December 2026)
+- Biscuit asks everyone to tick that they agree to the [terms of use](https://biscuitcrm.app/terms) before their business opens: once, and again if the terms change in a way that matters. **You'll see this the next time you open it.** Your records are as you left them, and you can save a copy without agreeing. The sample business doesn't ask.
+- The terms have a £100 limit if the wider one doesn't hold, and say more on calls and staff records, using Biscuit outside the UK, and data that passes through its server.
+- A business can give an address to be emailed about a data breach or a change of processor.
+- Reminders to check the figures next to **Submit VAT return to HMRC**, and the details next to supplier payment files. Biscuit Intelligence says what to do before using marks on staff.
+
 **Small things from a first real business** (28 December 2026)
 - On a phone, buttons such as **Choose folder** in Backups no longer come out narrower than their own words. **Making** and **Warehouse** in the full view, and the **Customers** tab on a narrow phone, did the same.
 - Sort codes on invoices and in payment messages have their dashes, as in 12-34-56, however they were typed.
