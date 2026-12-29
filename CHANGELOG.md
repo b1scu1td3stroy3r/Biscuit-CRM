@@ -23,6 +23,10 @@
 - **Until they answer, the team's figures are without what's on that computer,** so check before a VAT return.
 - Teams already sharing their accounts aren't asked. Everyone should load Biscuit again to get this.
 
+**A sale that could be counted twice** (28 December 2026)
+- When something isn't in the books, Biscuit already warned that its payment might be there. If the bank money was recorded as a sale, it now warns about the invoice's sale too, and leaves both unticked.
+- Another customer's payment for the same amount no longer sets off the warning.
+
 **Make your own apps** (28 December 2026)
 - **More → Apps and boards → New app**: put a few boards together under one name, with a front page, a tab for each board, and a place in the menu. Start from a list, from boards you have, or from nothing. ([guide](docs/boards-and-workload.md#apps-several-boards-that-work-together))
 - Six more ready-made ones: equipment maintenance, quality control, compliance inspections, supplier assessments, customer onboarding, and things the business owns.
