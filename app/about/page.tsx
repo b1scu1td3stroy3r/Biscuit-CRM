@@ -8,7 +8,7 @@ export const metadata = pageMetadata('/about', 'About Biscuit CRM: Who Makes It 
 // Only say what the README's capability register backs up.
 export default function About() {
   return (
-    <LegalPage title="About Biscuit">
+    <LegalPage title="About Biscuit CRM">
       <p className="text-lg text-slate-300">
         Biscuit CRM is a free, open-source app for running a business: customers, quotes, invoices, accounts, stock, jobs and your team, in one place.
         It runs on the storage you already have.
@@ -20,7 +20,7 @@ export default function About() {
         Computer Society (MBCS) and an ethical hacker specialising in penetration testing. You can see my work on <a href="https://github.com/b1scu1td3stroy3r">GitHub</a>.
       </p>
 
-      <h2>Why I built Biscuit</h2>
+      <h2>Why I built Biscuit CRM</h2>
       <p>I had the idea in 2024 and began building it in the summer of 2026.</p>
       <p>
         In different jobs I&rsquo;ve used SAP, Odoo, HubSpot, Dynamics, Salesforce and several in-house systems. Many are excellent, but moving between them was
@@ -33,22 +33,22 @@ export default function About() {
 
       <h2>Built with security in mind</h2>
       <p>
-        My degree gave me the skills to build Biscuit, and penetration testing shapes how I protect it: I look for weaknesses the way an attacker would. Biscuit is also
+        My degree gave me the skills to build Biscuit CRM, and penetration testing shapes how I protect it: I look for weaknesses the way an attacker would. Biscuit CRM is also
         private by design. I don&rsquo;t know who uses it unless they tell me.
       </p>
       <p>
-        Microsoft&rsquo;s outages in 2026 showed how quickly work can stop when one provider does. Biscuit keeps your records on your own computer, so if it&rsquo;s already open
+        Microsoft&rsquo;s outages in 2026 showed how quickly work can stop when one provider does. Biscuit CRM keeps your records on your own computer, so if it&rsquo;s already open
         you can carry on working, and your changes are shared once the service is back.
       </p>
 
       <h2>Where the name comes from</h2>
       <p>
-        Biscuit is named for my son, a devoted biscuit fan. When he was learning to walk, he would only set off if there was a bourbon waiting at the other end.
+        Biscuit CRM is named for my son, a devoted biscuit fan. When he was learning to walk, he would only set off if there was a bourbon waiting at the other end.
       </p>
 
       <h2>Help shape it</h2>
       <p>
-        Biscuit draws on my own experience and on feedback from focus groups, company directors, cybersecurity researchers and employees across different roles and industries.
+        Biscuit CRM draws on my own experience and on feedback from focus groups, company directors, cybersecurity researchers and employees across different roles and industries.
         I&rsquo;m extremely proud of it, and I want it to keep getting better.
       </p>
       <p>
@@ -57,7 +57,7 @@ export default function About() {
 
       <h2>What it stands by</h2>
       <ul>
-        <li><strong>Your records are yours.</strong> They live in your browser and your own Google, Microsoft, folder or server. Biscuit has no database of them, and you can leave whenever you like.</li>
+        <li><strong>Your records are yours.</strong> They live in your browser and your own Google, Microsoft, folder or server. Biscuit CRM has no database of them, and you can leave whenever you like.</li>
         <li><strong>Everything is free.</strong> No paid plan, no add-ons, and no features held back.</li>
         <li><strong>No trackers.</strong> No analytics, no adverts, and no list of who uses it, apart from anyone who asks to be sent important notices.</li>
         <li><strong>Security you can check.</strong> The code is public, and so is the <a href={`${REPO}/blob/main/docs/threat-model.md`}>threat model</a>, including the gaps that are still open.</li>
@@ -66,7 +66,7 @@ export default function About() {
 
       <h2>How it stays free</h2>
       <p>
-        Because your records sit in your own storage, Biscuit costs little to run: mostly hosting, the web address and general upkeep. There&rsquo;s no company or investors behind it, just me. If it&rsquo;s useful to you, you
+        Because your records sit in your own storage, Biscuit CRM costs little to run: mostly hosting, the web address and general upkeep. There&rsquo;s no company or investors behind it, just me. If it&rsquo;s useful to you, you
         can <a href={DONATE_URL}>chip in towards that</a>. It&rsquo;s optional and unlocks nothing.
       </p>
 

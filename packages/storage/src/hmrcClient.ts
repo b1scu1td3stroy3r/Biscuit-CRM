@@ -134,6 +134,10 @@ export function hmrcMessage(data: any): string {
   return parts.length ? parts.join(' ') : String(data.code || 'HMRC returned an error.');
 }
 
+/** What's asked for goes in the body, so a VAT number never reaches the host's logs of addresses. */
+const ask = <T,>(path: string, userId: string, what: Record<string, string>) =>
+  call<T>(path, userId, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(what).toString() });
+
 export const hmrc = {
   status: () => call<HmrcStatus>('/api/auth/hmrc/status', ''),
   connect: () => {
@@ -144,19 +148,19 @@ export const hmrc = {
     call<{ userId: string; password: string; vrn: string; organisationName?: string }>('/api/auth/hmrc/test-user', userId, { method: 'POST' }),
   validateHeaders: (userId: string) => call<any>('/api/auth/hmrc/validate-headers', userId),
   obligations: async (userId: string, vrn: string) => {
-    const data = await call<{ obligations?: HmrcObligation[] }>(`/api/auth/hmrc/vat/obligations?vrn=${encodeURIComponent(vrn)}`, userId);
+    const data = await ask<{ obligations?: HmrcObligation[] }>('/api/auth/hmrc/vat/obligations', userId, { vrn });
     return data.obligations || [];
   },
   obligationsBetween: async (userId: string, vrn: string, from: string, to: string) => {
-    const data = await call<{ obligations?: HmrcObligation[] }>(`/api/auth/hmrc/vat/obligations?vrn=${encodeURIComponent(vrn)}&from=${from}&to=${to}`, userId);
+    const data = await ask<{ obligations?: HmrcObligation[] }>('/api/auth/hmrc/vat/obligations', userId, { vrn, from, to });
     return data.obligations || [];
   },
   viewReturn: (userId: string, vrn: string, periodKey: string) =>
-    call<HmrcSubmittedReturn>(`/api/auth/hmrc/vat/returns/${encodeURIComponent(periodKey)}?vrn=${encodeURIComponent(vrn)}`, userId),
+    ask<HmrcSubmittedReturn>(`/api/auth/hmrc/vat/returns/${encodeURIComponent(periodKey)}`, userId, { vrn }),
   liabilities: async (userId: string, vrn: string, from: string, to: string) =>
-    (await call<{ liabilities?: HmrcLiability[] }>(`/api/auth/hmrc/vat/liabilities?vrn=${encodeURIComponent(vrn)}&from=${from}&to=${to}`, userId)).liabilities || [],
+    (await ask<{ liabilities?: HmrcLiability[] }>('/api/auth/hmrc/vat/liabilities', userId, { vrn, from, to })).liabilities || [],
   payments: async (userId: string, vrn: string, from: string, to: string) =>
-    (await call<{ payments?: HmrcPayment[] }>(`/api/auth/hmrc/vat/payments?vrn=${encodeURIComponent(vrn)}&from=${from}&to=${to}`, userId)).payments || [],
+    (await ask<{ payments?: HmrcPayment[] }>('/api/auth/hmrc/vat/payments', userId, { vrn, from, to })).payments || [],
   submitReturn: (userId: string, vrn: string, body: HmrcVatReturnBody) =>
     call<HmrcReceipt>('/api/auth/hmrc/vat/returns', userId, { method: 'POST', body: JSON.stringify({ vrn, return: body }) }),
 };

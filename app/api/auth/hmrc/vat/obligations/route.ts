@@ -1,13 +1,14 @@
 import { NextRequest } from 'next/server';
 import { checkDateRange, HMRC_AT_COOKIE, normaliseVrn } from '../../../../../../lib/hmrcAuth';
+import { askedFor } from '../../../../../../lib/askedFor';
 import { hmrcFetch, reply, userAccessToken } from '../../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
 
 // VAT periods for a business. Open ones by default; pass from and to (up to a
 // year apart) to include fulfilled periods.
-export async function GET(req: NextRequest) {
-  const q = req.nextUrl.searchParams;
+export async function POST(req: NextRequest) {
+  const q = await askedFor(req);
   const vrn = normaliseVrn(q.get('vrn') || '');
   if (!vrn) return reply({ code: 'VRN_INVALID', message: 'A VAT registration number is nine digits.' }, 400);
   const { token, updates, expired } = await userAccessToken(req);

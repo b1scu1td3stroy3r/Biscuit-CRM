@@ -2,6 +2,8 @@
 
 **More → Your companies**, when you add one, or in **Getting started → Your business details** before there's an amount in it. Choosing a country chooses its currency too, and you can change that after.
 
+**Ireland, the rest of the European Economic Area and the US aren't offered for now.** The [terms](https://biscuitcrm.app/terms) say so. Ireland and the US can't be chosen for a new company, but one already set to either carries on as it was, and they still work in a copy you run yourself if you take them out of `NOT_OFFERED` in `country.ts`.
+
 | | UK | Ireland | US | Canada | Australia | New Zealand |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 03/04/2026 is | 3 April | 3 April | 4 March | 4 March | 3 April | 3 April |

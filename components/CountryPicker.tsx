@@ -34,13 +34,14 @@ export function CountryFields({ where, currency, clock, onChange, disabled }: { 
     <div className="grid gap-2 sm:grid-cols-2">
       <label className={label}>Where it is
         <select value={where} disabled={disabled} onChange={(e) => { const w = e.target.value as Where; onChange(w, w === 'XX' ? currency : countryInfo(w).currency, likelyZone(w)); }} className={box}>
-          {COUNTRY_CHOICES.map((c) => <option key={c} value={c}>{countryInfo(c).name}</option>)}
+          {[...COUNTRY_CHOICES, ...(COUNTRY_CHOICES.includes(where) ? [] : [where])].map((c) => <option key={c} value={c}>{countryInfo(c).name}</option>)}
         </select>
       </label>
       <label className={label}>Keeps its books in
         <select value={currency} disabled={disabled} onChange={(e) => onChange(where, e.target.value, clock)} className={box}>{HOME_CURRENCIES.map((c) => <option key={c} value={c}>{currencyName(c)}</option>)}</select>
       </label>
       <ClockField where={where} clock={clock} disabled={disabled} onChange={(z) => onChange(where, currency, z)} />
+      <p className="text-xs text-slate-400 sm:col-span-2">For now, Biscuit CRM isn’t offered in the European Economic Area, which includes Ireland, or in the United States.</p>
     </div>
   );
 }

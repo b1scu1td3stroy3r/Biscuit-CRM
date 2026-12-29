@@ -1,6 +1,6 @@
 // lib/site.ts
 //
-// What search engines and shared links say about Biscuit, in one place.
+// What search engines and shared links say about Biscuit CRM, in one place.
 
 import { MAINTAINER, REPO, SOURCEFORGE_URL } from './supportLinks';
 
@@ -20,8 +20,8 @@ export const pageMetadata = (path: string, title: string, description: string, t
 });
 
 /**
- * Runs before the page is drawn. Someone who has used Biscuit in this browser
- * sees "Opening Biscuit" instead of a flash of the front page. Search engines
+ * Runs before the page is drawn. Someone who has used Biscuit CRM in this browser
+ * sees "Opening Biscuit CRM" instead of a flash of the front page. Search engines
  * and new visitors get the front page. The keys match identity.ts,
  * googleSession.ts and WorkspaceGate.tsx.
  */
@@ -46,7 +46,7 @@ export const STRUCTURED_DATA = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
 };
 
-/** The name to show above Biscuit's search results. Other products are called Biscuit too. */
+/** The name to show above Biscuit CRM's search results. Other products are called Biscuit CRM too. */
 export const WEBSITE_DATA = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',

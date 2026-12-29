@@ -1,12 +1,13 @@
 import { NextRequest } from 'next/server';
 import { checkDateRange, HMRC_AT_COOKIE, normaliseVrn } from '../../../../../../lib/hmrcAuth';
+import { askedFor } from '../../../../../../lib/askedFor';
 import { hmrcFetch, reply, userAccessToken } from '../../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
 
 // VAT liabilities HMRC holds for the business, over a date range of up to a year.
-export async function GET(req: NextRequest) {
-  const q = req.nextUrl.searchParams;
+export async function POST(req: NextRequest) {
+  const q = await askedFor(req);
   const vrn = normaliseVrn(q.get('vrn') || '');
   if (!vrn) return reply({ code: 'VRN_INVALID', message: 'A VAT registration number is nine digits.' }, 400);
   const from = q.get('from');

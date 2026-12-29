@@ -17,7 +17,7 @@ export default function CisDeductions() {
     <GuidePage
       guide={GUIDES.cis}
       heading="CIS deductions and statements, worked out for you"
-      intro="How much to hold back from a subcontractor, what to give them and when to tell HMRC. Biscuit does the sums and the statements for free. You send the return."
+      intro="How much to hold back from a subcontractor, what to give them and when to tell HMRC. Biscuit CRM does the sums and the statements for free. You send the return."
       sources={[
         ['GOV.UK: what the Construction Industry Scheme is', 'https://www.gov.uk/what-is-the-construction-industry-scheme'],
         ['GOV.UK: verify subcontractors', 'https://www.gov.uk/what-you-must-do-as-a-cis-contractor/verify-subcontractors'],
@@ -56,7 +56,7 @@ export default function CisDeductions() {
       </ul>
       <p>If you paid nobody that month, send a return that says so, or tell HMRC you’ve stopped using subcontractors for now.</p>
 
-      <h2>What Biscuit does</h2>
+      <h2>What Biscuit CRM does</h2>
       <ol>
         <li><strong>Remembers each subcontractor’s rate,</strong> starting at 30% until you say otherwise.</li>
         <li><strong>Works out the deduction</strong> when you log their bill and what was for materials.</li>
@@ -69,7 +69,7 @@ export default function CisDeductions() {
       <h2>What it doesn’t do</h2>
       <ul>
         <li><strong>Verify subcontractors or send your return.</strong> You do both on HMRC’s own free service.</li>
-        <li><strong>Pay quarterly.</strong> Biscuit’s dates are monthly only.</li>
+        <li><strong>Pay quarterly.</strong> Biscuit CRM’s dates are monthly only.</li>
         <li><strong>Replace an accountant.</strong> One hasn’t checked how it handles CIS yet, and it has only been tested with made-up bills.</li>
       </ul>
       <p>It’s under Money, then Subcontractors and CIS. <a href={`${REPO}/blob/main/docs/cis-and-reports.md`} target="_blank" rel="noopener noreferrer">The full guide</a> shows where each amount goes in the books. You may also want <a href={GUIDES.invoicing.path}>what an invoice must include</a>.</p>
