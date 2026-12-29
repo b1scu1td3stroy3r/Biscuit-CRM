@@ -130,6 +130,7 @@ Stopping at any point leaves everything in Everyone, or in both, and never in ne
 - **A director can stop a move** that isn't finished, or that somebody only said had happened, and everyone's books come back. After a real move, the computers with Money say so again if somebody takes the note away.
 - **Money can't be picked as the folder everyone uses.**
 - **Someone who was away** can still send a bill to Everyone. A computer with both folders moves it into Money, then takes it out. If the same bill was changed in both, a person chooses.
+- **Someone who joins at a bad moment** is remembered as new until the move is settled, however many syncs that takes. Their own books were never the team's, so they stay on their computer.
 - **Files are cleaned newest first.** In a signed folder, a file that names its space makes later ones that don't look forged, so there every file is written again.
 
 The summaries that newcomers start from are deleted and made again too. `tests/moneyFolder.test.ts` stops the move at every write and carries on, and checks over random histories that nobody without Money can find a word from it in Everyone.

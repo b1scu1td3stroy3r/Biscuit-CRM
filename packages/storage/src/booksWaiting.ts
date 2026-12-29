@@ -17,7 +17,7 @@ import { CreditNote, creditNotePostings, Refund, REFUND_CATEGORY, refundFor } fr
 import { paymentForClaim, paymentIdFor } from './expenseStore';
 import { CREDIT_METHOD, Invoice, postingsForIssue, postingsForPayment } from './invoicing';
 import { currentVatBasis, issueEntriesIn, voidPostings } from './invoiceStore';
-import { liveEntries, posting, SOURCE } from './postings';
+import { bankLineKey, liveEntries, posting, SOURCE, timesUndone, undoPosting } from './postings';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { closingPostings } from './till';
 import { inMoney } from './inMoney';
@@ -34,8 +34,19 @@ export interface Waiting {
   /** The day it will count from. */
   date: string;
   amount: number;
+  /** What would go in the ledger. Empty for a bill to pay, which goes in once it's paid. */
+  lines: { debit: string; credit: string; amount: number; vat?: string }[];
+  /** VAT in it: more to pay, or less if it's below nothing. */
+  vat: number;
+  /** Money already in the books that could be the same payment, or the money for this sale. */
+  like?: string;
+  /** That money was recorded as income, so adding the sale would count it twice. */
+  asSale?: boolean;
+  /** What moving that money onto the invoice would do first: take these out. `key`: the payment it becomes. `sale`: its sale, if that has to go in too. */
+  move?: { key: string; sale?: string; out: Waiting['lines']; vat: number };
 }
-type Found = Waiting & { /** The sale this goes with, if that isn't in the books either. */ needs?: string; entries?: Omit<JournalEntry, 'id'>[]; bill?: Record<string, unknown> };
+type Found0 = Omit<Waiting, 'lines' | 'vat' | 'like' | 'asSale' | 'move'>; // before it's written out for a person
+type Found = Found0 & { /** The sale this goes with, if that isn't in the books either. */ needs?: string; entries?: Omit<JournalEntry, 'id'>[]; bill?: Record<string, unknown> };
 
 /** A colleague's invoice can arrive a moment before its entries. */
 export const SETTLE_MS = 10 * 60_000;
@@ -55,9 +66,10 @@ export function seesAllTheBooks(): boolean {
 }
 
 async function find(now: number): Promise<Found[]> {
-  const basis = await currentVatBasis(), team = !!loadTeamSyncSettings()?.enabled;
-  const [invoices, all, money, notes, claims, contacts, shifts] = await Promise.all([
-    db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray() as Promise<any[]>, db.table('creditNotes').toArray() as Promise<CreditNote[]>,
+  const team = !!loadTeamSyncSettings()?.enabled;
+  // The scheme is read alongside the rest, not before it. Waiting for something that never touches the database makes liveQuery lose track, and the list on the screen stops keeping up.
+  const [basis, invoices, all, money, notes, claims, contacts, shifts] = await Promise.all([
+    currentVatBasis(), db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray() as Promise<any[]>, db.table('creditNotes').toArray() as Promise<CreditNote[]>,
     db.expenseClaims.toArray(), db.contacts.toArray(), db.tillShifts.toArray(),
   ]);
   const unsettled = new Set(team ? teamSyncStatus().conflicts.map((c) => c.id) : []);
@@ -123,13 +135,38 @@ async function find(now: number): Promise<Found[]> {
 /** What a sale comes to, whichever way round its entries go. */
 const total = (es: { amount: number }[]) => Math.round(es.reduce((a, e) => a + e.amount * 100, 0)) / 100;
 
+const pence = (es: Omit<JournalEntry, 'id'>[], test: RegExp, k: 'debitAccount' | 'creditAccount') => es.reduce((t, e) => t + (test.test(accountCode(e[k])) ? Math.round(e.amount * 100) : 0), 0);
+const vatIn = (es: Omit<JournalEntry, 'id'>[]) => (pence(es, /^220[01]$/, 'creditAccount') - pence(es, /^220[01]$/, 'debitAccount')) / 100 || 0;
+const written = (es: Omit<JournalEntry, 'id'>[]): Waiting['lines'] => es.map((e) => ({ debit: e.debitAccount, credit: e.creditAccount, amount: e.amount, ...(e.vatCode ? { vat: String(e.vatCode) } : {}) }));
+
+/** Something for the same amount that went in the bank within a week of a payment. Not another invoice's payment, which is known to be that. */
+function alike(f: Found, ledger: JournalEntry[]): (Pick<Waiting, 'like' | 'asSale' | 'move'> & { from?: JournalEntry[] }) | undefined {
+  if (f.kind !== 'payment') return undefined;
+  const money = (e: { debitAccount: string }) => /^12/.test(accountCode(e.debitAccount));
+  const p = Math.round((f.entries ?? []).filter((e) => money(e)).reduce((t, e) => t + e.amount * 100, 0)), day = Date.parse(f.date);
+  const by = new Map<string, JournalEntry[]>();
+  for (const e of liveEntries(ledger)) if (money(e) && !e.source?.startsWith('pay:') && Math.abs(Date.parse(e.entryDate) - day) <= 7 * 86_400_000) { const k = e.posting || String(e.id); by.set(k, [...(by.get(k) ?? []), e]); }
+  const hits = [...by.values()].filter((es) => Math.round(es.reduce((t, e) => t + e.amount * 100, 0)) === p), sale = hits.find((es) => es.some(isSale)), hit = (sale ?? hits[0])?.[0];
+  if (!hit) return undefined;
+  // Only money recorded from a bank line can be moved. Anything else, such as a till, has its own record.
+  const from = sale?.every((e) => e.posting && e.source?.startsWith('bank:')) ? sale : undefined;
+  return { like: [hit.reference, hit.memo].filter(Boolean).join(', ') + `|${hit.entryDate}`, ...(sale ? { asSale: true } : {}), ...(from ? { from, move: { key: f.key, ...(f.needs ? { sale: f.needs } : {}), out: written(from), vat: vatIn(from) } } : {}) };
+}
+const inWords = ({ entries, bill: _b, needs: _n, ...w }: Found, like?: ReturnType<typeof alike>): Waiting => {
+  const { from: _f, ...said } = like ?? {};
+  return { ...w, lines: written(entries ?? []), vat: vatIn(entries ?? []), ...said };
+};
+
 const leftOut = async (): Promise<string[]> => { const v = (await db.settings.get(LEFT_OUT))?.value; return Array.isArray(v) ? v : []; };
 
 /** What isn't in the books. Null if this computer can't tell. `left`: what somebody has said to leave out. */
-export async function booksWaiting(now = Date.now()): Promise<{ waiting: Waiting[]; left: Waiting[] } | null> {
+export async function booksWaiting(now = Date.now()): Promise<{ waiting: Waiting[]; left: Waiting[]; basis: 'invoice' | 'cash' } | null> {
   if (!seesAllTheBooks()) return null;
-  const out = new Set(await leftOut()), all = (await find(now)).map(({ entries: _e, bill: _b, needs: _n, ...w }): Waiting => w);
-  return { waiting: all.filter((w) => !out.has(w.key)), left: all.filter((w) => out.has(w.key)) };
+  const out = new Set(await leftOut()), found = await find(now), ledger = found.some((f) => f.kind === 'payment') ? await db.journalEntries.toArray() : [], likes = new Map(found.map((f) => [f.key, alike(f, ledger)]));
+  // If a payment's money went in as a sale, the sale it goes with is in already too.
+  for (const f of found) { const l = likes.get(f.key); if (l?.asSale && f.needs && !likes.get(f.needs)) likes.set(f.needs, l); }
+  const all = found.map((f) => inWords(f, likes.get(f.key)));
+  return { waiting: all.filter((w) => !out.has(w.key)), left: all.filter((w) => out.has(w.key)), basis: await currentVatBasis() };
 }
 
 /** Puts these in the books: all of them, or none. Looks again first, so doing it twice adds nothing. Returns how many. */
@@ -146,6 +183,31 @@ export async function putInBooks(keys: string[], now = Date.now()): Promise<numb
       if (f.bill) await addRecord('financialTransactions', f.bill);
     }
     return found.length;
+  });
+}
+
+/**
+ * For money that was recorded from a bank line as a sale, when it was paying an
+ * invoice: cancels what was recorded, on the same day, VAT included, and puts the
+ * payment in its place, with the invoice's sale if that's missing too. All or
+ * nothing. Returns how many things went in, or 0 if somebody has done it already.
+ */
+export async function moveOntoInvoice(key: string, now = Date.now()): Promise<number> {
+  if (!seesAllTheBooks()) throw new Error('This computer doesn’t have all of the books, so it can’t tell what’s missing.');
+  return db.transaction('rw', [db.invoices, db.journalEntries, db.bankLines, db.table('financialTransactions'), db.table('creditNotes'), db.expenseClaims, db.contacts, db.tillShifts, db.tillSales], async () => {
+    const found = await find(now), f = found.find((x) => x.key === key), ledger = await db.journalEntries.toArray();
+    if (!f) return 0;
+    const from = alike(f, ledger)?.from;
+    if (!from) throw new Error('That bank money has changed since this was shown. Look again.');
+    const posted = from[0].posting!, whole = ledger.filter((e) => e.posting === posted).sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
+    await db.journalEntries.bulkAdd(undoPosting(whole, timesUndone(ledger).get(posted) ?? 0) as JournalEntry[]);
+    const both = [found.find((x) => x.key === f.needs), f].filter((x): x is Found => !!x);
+    // The bank line has been ticked off already, so this mustn't be offered against another.
+    for (const x of both) await db.journalEntries.bulkAdd(posting(x === f ? x.entries!.map((e) => ({ ...e, reconciled: true })) : x.entries!, x.key) as JournalEntry[]);
+    // The bank line pays the invoice now. Otherwise team sync would put the old entries back.
+    const line = (await db.bankLines.toArray()).find((l) => `bank:${bankLineKey(l)}` === from[0].source);
+    if (line) await db.bankLines.update(line.id!, { matchedTo: { kind: 'invoice', id: key.split(':')[1], label: f.what } });
+    return both.length;
   });
 }
 

@@ -204,6 +204,7 @@ export default function SupplierPayments({ bills, currentUser }: { bills: Payabl
             <label>Your account <input value={payer.accountNumber} onChange={(e) => savePayer({ ...payer, accountNumber: e.target.value })} inputMode="numeric" className={`${field} ml-1 w-24`} /></label>
           </div>
           {problems.length > 0 && <ul className="space-y-0.5 text-[11px] text-amber-300">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+          <p className="text-xs text-amber-200">Before you give this file to your bank, check who’s being paid, their account numbers and the amounts. Once a payment’s made, it can be hard to get back.</p>
           <div className="flex flex-wrap items-center gap-2">
             {(['std18', 'csv'] as const).map((f) => (
               <button key={f} type="button" onClick={() => download(f)} disabled={!chosen.length || problems.length > 0} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50 ${f === 'std18' ? 'bg-emerald-600 text-white hover:bg-emerald-500' : 'border border-slate-700 text-slate-200 hover:bg-slate-800'}`}><Download className="h-3.5 w-3.5" /> {f === 'std18' ? 'Standard 18 file' : 'CSV file'}</button>

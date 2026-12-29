@@ -210,10 +210,12 @@ export function postingsForSettlement(
 /**
  * The basis to use when none has been chosen: invoice basis (HMRC's default)
  * for a new ledger, cash basis if the ledger already holds cash-basis entries.
+ * Money recorded from a bank line says nothing about the scheme: a business on
+ * either one does that when there's no invoice to match it to.
  */
 export function defaultVatBasis(entries: Partial<JournalEntry>[]): VatBasis {
   if (!ukTax()) return 'invoice'; // cash accounting is a UK scheme here
-  const cashBasis = entries.some((e) => e.reconciled && e.vatCode && accountCode(e.debitAccount) === '1200' && accountCode(e.creditAccount).startsWith('4'));
+  const cashBasis = entries.some((e) => !e.source?.startsWith('bank:') && !e.undoes && e.reconciled && e.vatCode && accountCode(e.debitAccount) === '1200' && accountCode(e.creditAccount).startsWith('4'));
   return cashBasis ? 'cash' : 'invoice';
 }
 

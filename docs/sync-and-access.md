@@ -30,6 +30,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - **Not being on a computer isn't being deleted.** A link to a customer or colleague is kept, and passed on as it was, unless the record it points at was deleted. `tests/missingLinks.test.ts` checks this over 150 random histories on three computers, with records leaving and coming back.
 - **A team can keep its books in a second folder (experimental).** Each folder has an engine, a position and a computer number of its own, and never sees what's in the other. If one can't be opened, the other carries on. The books are only checked against the invoices once both have arrived. `tests/twoFolders.test.ts` covers what goes wrong, and `tests/twoFoldersLedger.test.ts` runs every test of the shared books again with two. See [the plan](folders-plan.md).
 - **Someone who can't open the books is told who to ask.** `inMoney.ts` says who to ask. Anything new that reads the ledger, bank lines, bills or Gift Aid claims has to use `components/InMoney.tsx`, and anything that writes a sale, payment or refund goes through `addToBooks.ts`. `tests/inMoney.test.ts` fails if a screen reads them without.
+- **Not every change to the business's own settings is believed.** Bank details, the invoice footer, approval rules, the VAT number, tax rates and department tools are only used if they come from whoever set them first, or somebody whose job it is has accepted them. `sync/whoChanged.ts` decides, and anything new that every computer obeys should go through it: a role is only checked on the screen of the person making the change.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
 **Accountability.** Who made a change comes from the provider's own file metadata (Drive's `lastModifyingUser`, Graph's `lastModifiedBy`), not from what the file says about itself. A device is tied to the account that first wrote its files, so a colleague who can write to the folder can't slip edits in under someone else's name. Forged files are rejected and reported, and the real device's later files still apply. If the real one is put back later, it's read then.
@@ -70,7 +71,13 @@ Single details can be locked for a group of people, so nobody else who can open 
 
 ## Sharing the accounts
 
-Tools → Team sync → **Share the accounts** (Finance or the MD) shares ledger entries and bank lines with the whole space, so VAT returns and accounts are right on every device. The choice is for the space: everyone's Biscuit follows it at its next sync, and uses the same VAT scheme.
+Tools → Team sync → **Share the accounts** (Finance or the MD) shares ledger entries and bank lines with the whole space, so VAT returns and accounts are right on every device. The choice is for the space, and every computer in it uses the same VAT scheme.
+
+**A director's or Finance's computer asks before it follows.** The switch is a record in the shared folder, so anyone who can change files there can set it. Until a person says yes on that computer, its books don't leave it and the team's don't arrive, and the question shows on every screen with who the storage says switched it on. **Until they answer, the team's accounts are without what's on that computer.**
+
+- The same goes for any computer with a bank statement on it that hasn't been shared. Others follow without asking: what they have in the ledger comes from invoices and orders the team can already see.
+- Whoever switches it on has said yes. So has a team that was already sharing, and somebody new with no books of their own.
+- Yes lasts until sharing is switched off. If it's switched on again, it's asked again.
 
 **Everyone who can open the space can then read the accounts**, whatever their department, because access is decided by the shared folder and not by roles in Biscuit. If some people shouldn't see them, don't switch it on in a space they can open.
 

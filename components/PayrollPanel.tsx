@@ -19,8 +19,8 @@ const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-
 const label = 'block space-y-1 text-xs text-slate-300';
 type Field = Exclude<keyof PayRun, 'date'>;
 const FROM_PAY: [Field, string][] = [['tax', 'Income Tax'], ['ni', 'Employees’ National Insurance'], ['loan', 'Student and postgraduate loans'], ['pension', 'Employees’ pension'], ['other', 'Anything else taken out']];
-const ON_TOP: [Field, string][] = [['employerNi', 'Employer’s National Insurance'], ['employerPension', 'Employer’s pension'], ['relief', 'Employment Allowance and statutory pay you keep back']];
-const blank = (): Record<Field, string> & { date: string } => ({ date: today(), gross: '', tax: '', ni: '', loan: '', pension: '', other: '', net: '', employerNi: '', employerPension: '', relief: '' });
+const ON_TOP: [Field, string][] = [['employerNi', 'Employer’s National Insurance'], ['employerPension', 'Employer’s pension'], ['allowance', 'Employment Allowance used'], ['relief', 'Statutory pay you keep back']];
+const blank = (): Record<Field, string> & { date: string } => ({ date: today(), gross: '', tax: '', ni: '', loan: '', pension: '', other: '', net: '', employerNi: '', employerPension: '', allowance: '', relief: '' });
 
 function useLedger() {
   const [data, setData] = useState<{ ledger: JournalEntry[]; quarterly: boolean } | null>(null);

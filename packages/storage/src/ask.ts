@@ -185,7 +185,8 @@ export function answer(q: Question, r: Records): Answer {
     case 'costs': case 'biggest_costs': {
       const all = accounts(r.ledger, p, /^[5-8]/, 1);
       if (q.kind) {
-        const f = (x: Period) => (accounts(r.ledger, x, new RegExp(`^${q.kind}$`), 1).get(q.kind!)?.total ?? 0) / 100;
+        const f = (x: Period) => [...accounts(r.ledger, x, new RegExp(q.kind === '7050' ? '^705[012]$' : `^${q.kind}$`), 1).values()].reduce((t, a) => t + a.total, 0) / 100; // wages come with what the employer pays on top
+
         const name = COST_KINDS.find((k) => accountCode(k.account) === q.kind)?.label ?? all.get(q.kind)?.name ?? (q.kind === '7401' ? 'Mileage' : 'That');
         return { text: `${name} ${p.label}: ${gbp(f(p))}.${before(r.ledger, p, f)}`, rows: [], note: `Before ${taxWord()} you can reclaim, ${dates(p)}. It only counts costs marked as this kind.${q.kind === '7050' ? ` ${WAGES}` : ''}`, open: 'reports' };
       }

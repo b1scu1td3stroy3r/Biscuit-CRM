@@ -1,10 +1,12 @@
 # Building your own apps
 
-**Status, 28 December 2026: a proposal. Nothing here is built.** What exists today is in [boards and workload](boards-and-workload.md). The choices to make are [at the end](#to-decide).
+**Status, 29 December 2026: steps 1 to 4 are built.** You can make [apps of your own](boards-and-workload.md#apps-several-boards-that-work-together), with [columns that work something out](boards-and-workload.md#columns-that-work-something-out), [rules](boards-and-workload.md#what-a-column-insists-on), [links to customers, jobs, suppliers and stock](boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock) and [photos](boards-and-workload.md#photos), and [save one as a file](boards-and-workload.md#saving-an-app-as-a-file) for someone else. Step 5 isn't built. The choices [at the end](#to-decide) were agreed as suggested.
 
 An app is a set of lists that work together, made without writing code: equipment and its servicing, or suppliers and their yearly assessments.
 
-## Where things stand
+## Where things stood
+
+This is what there was before step 1.
 
 Boards already do much of this, so the suggestion is to build on them and not start a second system beside them.
 
@@ -21,9 +23,9 @@ Boards already do much of this, so the suggestion is to build on them and not st
 
 ## What it would be
 
-**Boards → New app.** Name it, choose an icon and who it's for, then add boards: new ones, or ones you already have. A ready-made app opens in the same place, so you can change it before you make it.
+**Apps and boards → New app.** Name it, choose a picture and who it's for, then add boards: new ones, or ones you already have. With a ready-made app you can change its name and its boards' names, and leave boards out, before you make it. Their columns can be changed afterwards.
 
-The app then has one page of its own, with its boards as tabs, its forms, and a front page of up to six figures or charts. It opens from the menu for anyone who can open at least one of its boards. A board can be in one app at a time. Removing an app leaves its boards and their items alone.
+The app then has one page of its own, with its boards as tabs, its forms, and a front page of up to six figures or charts. It's in the menu for the people it's for, if they can open at least one of its boards. A board can be in one app for the team at a time. It can be in an app of your own as well. Removing an app leaves its boards and their items alone.
 
 ### Columns that work something out
 
@@ -36,7 +38,7 @@ You choose from a list. There's nowhere to type a formula.
 | A date plus a number of days or months | Next service, 12 months after the last |
 | Days until or since a date | Days until the MOT |
 
-Nobody types in these columns. They're worked out when they're shown and never saved, so two computers can't disagree about them. They can use typed columns, but not each other, so they can't go round in circles. If a number is missing, the answer is blank, not nought.
+Nobody types in these columns. They're worked out when they're shown and never saved, so two computers can't disagree about them. They can use typed columns, and totals from other boards, such as a budget less what's been spent. A total can't be added up again, so they can't go round in circles. If a number is missing, the answer is blank, not nought.
 
 ### Rules
 
@@ -65,7 +67,7 @@ Six from the comparison that aren't covered yet: equipment maintenance, quality 
 
 Apps would be shared as boards are, and ones marked **Just me** stay on your computer.
 
-Someone on an older version is the main risk. In a trial with today's code, changing an item kept what a newer version had put on it, but changing the board's **columns** removed any kind the older version didn't know. So new kinds of column and rules would be kept beside the columns, in a place the trial showed is left alone. An older version wouldn't show them or follow the rules, but shouldn't lose them. The trial was on one computer, so it needs repeating through team sync before anything is built on it.
+Someone on an older version is the main risk. In a trial with today's code, changing an item kept what a newer version had put on it, but changing the board's **columns** removed any kind the older version didn't know. So new kinds of column and rules would be kept beside the columns, in a place the trial showed is left alone. An older version wouldn't show them or follow the rules, but shouldn't lose them. That was then tried for real, with the older version and the new one sharing a folder in two browsers. The older one renamed a board, added a column and changed an item. Every sum and rule came back unchanged.
 
 ## Speed
 
@@ -75,10 +77,10 @@ Adding up linked items one record at a time took about 150 ms for 2,000 records 
 
 Each is its own pull request, and useful without the next.
 
-1. **Apps of your own:** name, icon, boards as tabs, a place in the menu, a front page, and the six new ready-made ones.
-2. **Columns that work something out, and rules.**
-3. **Links to jobs, suppliers and stock,** and a customer's boards shown on their record.
-4. **Photos, and saving an app as a file.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
+1. **Apps of your own** (built): name, icon, boards as tabs, a place in the menu, a front page, and the six new ready-made ones.
+2. **Columns that work something out, and rules** (built)**.**
+3. **Links to jobs, suppliers and stock** (built)**,** and what's on boards shown on the record itself, customers included.
+4. **Photos, and saving an app as a file** (built)**.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
 5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). The proposal for [bigger companies](groups-and-bigger-companies.md) would keep departments in shared folders of their own. If that goes ahead, it may do this job for whole departments, so settle it first.
 
 **Left out:** drag-and-drop page layouts, typed formulas, scripts, a shop for other people's apps, and automations that run while Biscuit is closed. That last one needs a server, so it belongs with the plan for two-way email and texts.

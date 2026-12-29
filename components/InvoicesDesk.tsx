@@ -35,7 +35,7 @@ import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
 import { draftFromJob } from '../packages/storage/src/jobStore';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
-import { NO_TAX, home, homeUnit, isHome, booksInPounds, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, RATE_FROM, home, homeUnit, isHome, booksInPounds, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
 
 const today = () => dayHere();
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -385,6 +385,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         </div>
       )}
 
+      {filter === 'open' && shown.some(i => i.status === 'draft') && <p className="text-xs text-slate-400">Drafts are listed here too, but nobody owes them until you press Issue or Send.</p>}
+
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">
@@ -652,7 +654,7 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
     try {
       const r = await fetchHomeRate(inv.currency);
       set({ fxRate: r });
-      setRateMsg(`Today’s reference rate: 1 ${inv.currency} = ${r} ${home()}. You can change it.`);
+      setRateMsg(`Today’s reference rate: 1 ${inv.currency} = ${r} ${home()}. You can change it. ${RATE_FROM}`);
     } catch (e: any) {
       setRateMsg(e.message);
     }

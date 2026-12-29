@@ -17,6 +17,8 @@ import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields, useWorked, WorkedList } from './OwnFields';
 import { LockedDetails } from './LockedDetails';
+import { BoardItems } from './BoardItems';
+import { useOpenRecord } from './openRecord';
 import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
 import type { QualityCheck } from '../packages/storage/src/qualityChecks';
@@ -54,6 +56,8 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
       if (po) { setTab('goodsin'); setReceiving(po); }
     }
   }, [openReceivePoId, pos]);
+
+  useOpenRecord('stock', (id) => { setTab('stock'); void db.inventory.get(Number(id)).then((i) => i && setEditing(i)); });
 
   const costs = useCosts();
   const say = (kind: 'ok' | 'error', text: string) => setMsg({ kind, text });
@@ -254,6 +258,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
       {!!own?.length && <OwnInputs fields={own} drafts={drafts} onChange={setTyped} />}
       {!isNew && worked.length > 0 && <div className="space-y-1"><WorkedList list={worked} /><p className="text-[10px] text-slate-500">From what’s saved, so save your changes to see these move.</p></div>}
       {!isNew && <LockedDetails on="stock" id={item.id!} />}
+      {!isNew && <BoardItems kind="stock" id={item.id!} leaving="Go to it? Anything you’ve typed here and haven’t saved will be lost." />}
       {!isNew && <p className="text-[10px] text-slate-500">To change how many you have, use Count (it records the adjustment and why).</p>}
       {err && <p role="alert" className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2"><button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button><button onClick={save} className={`${btn} bg-indigo-600 text-white`}>Save</button></div>

@@ -10,7 +10,7 @@ import { Check, Download } from 'lucide-react';
 import { dayHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
-import { changedSince, HEADINGS, Heading, IncomeTaxSettings, INCOME_TAX_KEY, invoicedRecords, paidRecords, quarterlyUpdate, quartersOf, readSettings, saveIncomeTax, taxYearOf, updateSheets } from '../packages/storage/src/incomeTax';
+import { AssetKind, changedSince, HEADINGS, Heading, IncomeTaxSettings, INCOME_TAX_KEY, invoicedRecords, paidRecords, quarterlyUpdate, quartersOf, readSettings, saveIncomeTax, taxYearOf, updateSheets } from '../packages/storage/src/incomeTax';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { addDays, Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
@@ -26,17 +26,17 @@ const yearName = (y: number) => `${y} to ${y + 1}`;
 const plain = (account: string) => account.replace(/^\s*\d+\s*/, '');
 
 function IncomeTaxPanel() {
-  const [data, setData] = useState<{ ledger: JournalEntry[]; invoices: Invoice[]; s: IncomeTaxSettings; business: string; vat: 'invoice' | 'cash' } | null>(null);
+  const [data, setData] = useState<{ ledger: JournalEntry[]; invoices: Invoice[]; assets: AssetKind[]; s: IncomeTaxSettings; business: string; vat: 'invoice' | 'cash' } | null>(null);
   const [picked, setPicked] = useState<{ year?: number; quarter?: number }>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
-    const sub = liveQuery(() => Promise.all([db.journalEntries.toArray(), db.invoices.toArray(), db.settings.get(INCOME_TAX_KEY), loadInvoiceSettings(), currentVatBasis()])).subscribe({
-      next: ([ledger, invoices, s, inv, vat]) => setData({ ledger, invoices, s: readSettings(s?.value), business: inv.company.name || '', vat }),
+    const sub = liveQuery(() => Promise.all([db.journalEntries.toArray(), db.invoices.toArray(), db.settings.get(INCOME_TAX_KEY), loadInvoiceSettings(), currentVatBasis(), db.fixedAssets.toArray()])).subscribe({
+      next: ([ledger, invoices, s, inv, vat, assets]) => setData({ ledger, invoices, assets, s: readSettings(s?.value), business: inv.company.name || '', vat }),
       error: () => setMsg({ ok: false, text: 'These records couldn’t be loaded. Reload the page to try again.' }),
     });
     return () => sub.unsubscribe();
   }, []);
-  const records = useMemo(() => data && (data.s.basis === 'cash' ? paidRecords(data.ledger, data.invoices) : invoicedRecords(data.ledger)), [data]);
+  const records = useMemo(() => data && (data.s.basis === 'cash' ? paidRecords(data.ledger, data.invoices, data.assets) : invoicedRecords(data.ledger)), [data]);
   if (!data || !records) return msg ? <p role="alert" className="text-sm text-rose-300">{msg.text}</p> : <p className="text-sm text-slate-400">Adding it up…</p>;
 
   const { s } = data, today = dayHere(), thisYear = taxYearOf(today, s.period);
@@ -60,7 +60,7 @@ function IncomeTaxPanel() {
       <div className="max-w-3xl space-y-2">
         <h3 className="text-base font-bold">Income Tax for sole traders</h3>
         <p className="text-xs text-slate-400">Under Making Tax Digital, sole traders send HMRC their totals four times a year. It started in April 2026 for anyone with over £50,000 a year from self-employment and property before costs. That falls to £30,000 in April 2027 and £20,000 in April 2028. It isn’t for limited companies.</p>
-        <p className="text-xs text-slate-400"><b className="text-slate-200">Biscuit adds it up but doesn’t send it.</b> Download the file, then bring it into software from <a className="text-amber-300 underline" href="https://www.gov.uk/guidance/find-software-thats-compatible-with-making-tax-digital-for-income-tax" target="_blank" rel="noopener noreferrer">HMRC’s list</a> that takes a spreadsheet. Import the file rather than typing or pasting the figures: HMRC doesn’t allow those. An accountant hasn’t checked these headings yet.</p>
+        <p className="text-xs text-slate-400"><b className="text-slate-200">Biscuit adds it up but doesn’t send it.</b> Download the file, then bring it into software from <a className="text-amber-300 underline" href="https://www.gov.uk/guidance/find-software-thats-compatible-with-making-tax-digital-for-income-tax" target="_blank" rel="noopener noreferrer">HMRC’s list</a> that takes a spreadsheet. Import the file rather than typing or pasting the figures: HMRC doesn’t allow those. An accountant has looked at the headings with made-up figures. Ask yours about anything unusual.</p>
       </div>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`rounded-lg border p-3 text-xs ${msg.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>{msg.text}</p>}
 
@@ -88,7 +88,8 @@ function IncomeTaxPanel() {
           </tbody>
         </table>
       </div>
-      <p className="max-w-3xl text-xs text-slate-400">Without any VAT you can reclaim or owe. This isn’t your taxable profit: private use, equipment and allowances are dealt with in your tax return.</p>
+      <p className="max-w-3xl text-xs text-slate-400">This isn’t your taxable profit: private use and allowances are dealt with in your tax return. {s.basis === 'cash' ? 'Equipment is in here once it’s paid for, except cars.' : 'Equipment isn’t in here.'}</p>
+      <p className="max-w-3xl text-xs text-slate-400"><b className="text-slate-300">VAT:</b> if you’re registered, these figures leave out the VAT you charge and reclaim, so they won’t match what went through your bank. {s.basis === 'cash' && 'HMRC lets you count money with or without VAT, as long as income and costs are done the same way. Keep to one way from year to year, and ask an accountant before you change. '}The VAT itself goes on your VAT return. If you aren’t registered, the VAT you pay is part of each cost.</p>
       <div className="flex flex-wrap gap-2">
         <button className={`${btn} bg-purple-600 text-white`} onClick={() => run(async () => downloadText(toXlsx(updateSheets(u, s, data.business)), `${file}.xlsx`))}><Download className="h-3.5 w-3.5" /> Download for Excel</button>
         <button className={`${btn} border border-slate-700`} onClick={() => run(async () => downloadCsv(updateSheets(u, s, data.business)[0].rows, `${file}.csv`))}><Download className="h-3.5 w-3.5" /> Totals as CSV</button>

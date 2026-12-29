@@ -51,7 +51,7 @@ export default function Privacy() {
         <li><strong>Hosting logs.</strong> The hosting provider (Vercel) records basic request logs, such as IP address, time, browser and the address requested, for security and troubleshooting, and keeps them for a short period under its own policy. The address can include what you looked up at Companies House, or your VAT number when Biscuit asks HMRC about your VAT.</li>
         <li><strong>Limits.</strong> To stop anyone flooding a lookup, the server counts requests from each IP address. The count is held in memory and never saved.</li>
       </ul>
-      <p>There is no Biscuit database of customers, no analytics or advertising trackers, and no list of who uses Biscuit.</p>
+      <p>There is no Biscuit database of customers, no analytics or advertising trackers, and no list of who uses Biscuit, apart from any addresses businesses give me for important notices.</p>
 
       <h2 id="google">Your Google or Microsoft account</h2>
       <p>Biscuit asks for each permission only when it&apos;s needed, and your browser uses it directly.</p>
@@ -81,13 +81,17 @@ export default function Privacy() {
         <li><strong>Google or Microsoft sign-in,</strong> and which extra permissions you turned on: up to 180 days from when they were last renewed.</li>
         <li><strong>HMRC sign-in,</strong> and your own HMRC application if you add one: up to 18 months, as long as HMRC&apos;s own permission lasts.</li>
         <li><strong>Your Stripe key,</strong> if you connect one: 180 days. Stripe may set its own cookies to prevent fraud when you open a payment form.</li>
-        <li><strong>Browser storage:</strong> your records and settings, until you remove them.</li>
+        <li><strong>Browser storage:</strong> your records and settings, and which version of the terms you agreed to and when, until you remove them. I don&apos;t get a copy.</li>
       </ul>
 
       <h2>If you get in touch</h2>
       <p>
         Email to a biscuitcrm.app address is forwarded by ImprovMX to my Gmail inbox. I use it to answer you, and delete it when it&apos;s
         no longer needed for that or for a record of a complaint. Anything you post on GitHub is public, and GitHub and Patreon handle your details under their own privacy notices.
+      </p>
+
+      <p>
+        If you ask me to tell your business about data breaches or a change of processor, I keep the address you give me in the same inbox, and use it only for that. Tell me when you want it removed.
       </p>
 
       <h2>Optional webhook relay</h2>
@@ -121,6 +125,7 @@ export default function Privacy() {
         <li>HMRC fraud prevention information: a legal obligation under the Making Tax Digital regulations.</li>
         <li>Hosting logs and request limits: legitimate interests in keeping the service secure and working.</li>
         <li>Answering you when you get in touch: legitimate interests in replying and putting things right.</li>
+        <li>Keeping an address for notices: legitimate interests in telling your business what the data processing terms say I must.</li>
       </ul>
 
       <h2>Where data is processed</h2>
@@ -147,7 +152,7 @@ export default function Privacy() {
       <h2>Security</h2>
       <p>
         Security problems can be reported privately as described in the <a href={`${REPO}/blob/main/SECURITY.md`}>security policy</a>.
-        If a breach affects personal data, I will tell the ICO within 72 hours where the law requires it. Because there&apos;s no list of who uses Biscuit, I may not be able to contact you directly, so I&apos;ll also post a notice on this site and in the project&apos;s repository.
+        If a breach affects personal data, I will tell the ICO within 72 hours where the law requires it. I&apos;ll email any business that has given me an address for notices. I can&apos;t contact the others directly, so I&apos;ll also post a notice on this site and in the project&apos;s repository.
       </p>
 
       <h2>Changes</h2>

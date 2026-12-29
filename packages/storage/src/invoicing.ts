@@ -551,7 +551,9 @@ export function reminderEmail(inv: Invoice, stage: ReminderStage, company: Compa
 export function localAccount(c: Pick<CompanyDetails, 'sortCode' | 'accountNumber'>, gap = '   '): string {
   const { bankCode, ibanOnly } = here();
   if (!c.accountNumber || ibanOnly || (bankCode && !c.sortCode)) return '';
-  return `${bankCode ? `${bankCode} ${c.sortCode}${gap}` : ''}Account ${c.accountNumber}`;
+  const digits = String(c.sortCode ?? '').replace(/[\s-]/g, '');
+  const code = bankCode === 'Sort code' && /^\d{6}$/.test(digits) ? digits.replace(/(\d\d)(?=\d)/g, '$1-') : c.sortCode;
+  return `${bankCode ? `${bankCode} ${code}${gap}` : ''}Account ${c.accountNumber}`;
 }
 
 function payLine(inv: Invoice, c: CompanyDetails): string {

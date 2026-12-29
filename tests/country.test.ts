@@ -82,6 +82,12 @@ describe('phone numbers', () => {
 
 describe('an invoice', () => {
   const bank = { name: 'Co', sortCode: '12-34-56', accountNumber: '12345678', iban: 'IE00TEST' };
+  it('a UK sort code gets its dashes, however it was typed', async () => {
+    await fresh('GB');
+    const { localAccount } = await import('../packages/storage/src/invoicing');
+    for (const typed of ['123456', '12 34 56', '12-34-56']) expect(localAccount({ sortCode: typed, accountNumber: '12345678' })).toBe('Sort code 12-34-56   Account 12345678');
+    expect(localAccount({ sortCode: '12345', accountNumber: '12345678' })).toBe('Sort code 12345   Account 12345678');
+  });
   it.each([['GB', 'Sort code 12-34-56   Account 12345678', 595], ['US', 'Routing number 12-34-56   Account 12345678', 612], ['CA', 'Institution and transit numbers 12-34-56   Account 12345678', 612], ['AU', 'BSB 12-34-56   Account 12345678', 595], ['NZ', 'Account 12345678', 595], ['IE', '', 595]])('in %s has the right bank details and paper', async (where, words, width) => {
     await fresh(where);
     const { localAccount, newDraft } = await import('../packages/storage/src/invoicing'), { invoicePdf } = await import('../packages/storage/src/invoicePdf');

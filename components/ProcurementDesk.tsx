@@ -48,7 +48,8 @@ import { downloadCsv } from '../packages/storage/src/csv';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
 import { RecordTalkWindow } from './RecordTalk';
-import { useOpenRecord } from './openRecord';
+import { useOpenRecord, useWanted } from './openRecord';
+import { BoardItems, useBoardLinks } from './BoardItems';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 import { homeSign, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
@@ -156,9 +157,11 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   // Vendors, purchase orders and quotes live in their own tables (recordTables.ts),
   // shared live with every other screen.
   const [vendors, setVendors] = useRecords<Vendor>('procurementVendors');
-  const supplierFields = useHasOwn('supplier');
+  const ownSupplierFields = useHasOwn('supplier'), onBoards = useBoardLinks('supplier'), supplierFields = ownSupplierFields || onBoards;
   const [openVendor, setOpenVendor] = useState('');
   const [talk, setTalk] = useState<{ id: string; name: string } | null>(null);
+  useOpenRecord('supplier', (id) => { setActiveTab('vendors'); setOpenVendor(id); });
+  useWanted('stock', () => setActiveTab('stock'));
   useOpenRecord('purchase', (id) => { setActiveTab('pos'); void db.table('purchaseOrders').get(id).then((o: any) => o && setTalk({ id, name: o.poNumber })); });
   const [pos, setPos] = useRecords<PurchaseOrder>('purchaseOrders');
   const [quotes, setQuotes] = useRecords<VendorQuote>('vendorQuotes');
@@ -933,7 +936,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               {vendors.map(v => (
                 <React.Fragment key={v.id}>
                 <tr className="hover:bg-slate-800/40 transition">
-                  <th scope="row" className="py-3 px-4 font-bold text-white">{v.name}{supplierFields && <button aria-expanded={openVendor === v.id} aria-label={`More about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</th>
+                  <th scope="row" className="py-3 px-4 font-bold text-white">{v.name}{supplierFields && <button aria-expanded={openVendor === v.id} aria-label={`${openVendor === v.id ? 'Less' : 'More'} about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</th>
                   <td className="py-3 px-4 text-slate-300">{v.contact}</td>
                   <td className="py-3 px-4 text-slate-400">{v.email}</td>
                   <td className="py-3 px-4 font-mono text-purple-300">{v.vatNumber}</td>
@@ -948,7 +951,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     </span>
                   </td>
                 </tr>
-                {openVendor === v.id && <tr><td colSpan={6} className="space-y-2 px-4 pb-3"><OwnFieldsCard on="supplier" id={v.id} values={v.customFields} /><LockedDetails on="supplier" id={v.id} /></td></tr>}
+                {openVendor === v.id && <tr><td colSpan={6} className="space-y-2 px-4 pb-3"><OwnFieldsCard on="supplier" id={v.id} values={v.customFields} /><LockedDetails on="supplier" id={v.id} /><BoardItems kind="supplier" id={v.id} /></td></tr>}
                 </React.Fragment>
               ))}
             </tbody>

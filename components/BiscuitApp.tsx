@@ -7,6 +7,11 @@ import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
+import { AppPic } from '../components/OwnApps';
+import { BoardHost } from '../components/BoardItems';
+import type { About } from '../packages/storage/src/boardLinks';
+import { menuApps } from '../packages/storage/src/ownAppStore';
+import type { WorkApp } from '../packages/storage/src/ownApps';
 import Messages, { MessagesButton } from '../components/Messages';
 import CallBar from '../components/CallBar';
 import { startChatServices } from '../packages/storage/src/chatServices';
@@ -131,7 +136,7 @@ import LiveChat from './LiveChat';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import ScamCheck from '../components/ScamCheck';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
-import TeamSyncConflictBanner, { TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
+import TeamSyncConflictBanner, { SettingsAskedBanner, ShareAccountsBanner, TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
 import { CompanyFactsList } from '../components/CompanyDetails';
 import { saveCompany } from '../packages/storage/src/companyCheck';
 import { CompanyFacts, CompanyFound, companyNumber, findCompanies, inTrouble, lookUpCompany, sayStatus } from '../packages/storage/src/companyFacts';
@@ -904,6 +909,15 @@ function Dashboard() {
   /** A message to go straight to, from a search or a pop-up. */
   const [firstMessage, setFirstMessage] = useState<{ room: string; id?: string; doc?: string } | null>(null);
   const [firstDashboard, setFirstDashboard] = useState<string | null>(null);
+  /** Apps people have made (ownApps.ts): the ones in this person's menu, and the one that's open. */
+  const [ownApps, setOwnApps] = useState<WorkApp[]>([]);
+  const [ownApp, setOwnApp] = useState<string | null>(null);
+  useEffect(() => {
+    if (!currentProfile) return setOwnApps([]);
+    const s = liveQuery(() => menuApps(currentProfile)).subscribe({ next: setOwnApps, error: () => setOwnApps([]) });
+    return () => s.unsubscribe();
+  }, [currentProfile]);
+  useEffect(() => { if (viewMode !== 'boards') setOwnApp(null); }, [viewMode]);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
   const goTo = (view: ViewTabType) => {
@@ -1192,6 +1206,14 @@ function Dashboard() {
     setFinanceTab(undefined);
     goTo(kind === 'invoice' ? (simple ? 'invoices' : 'finance') : kind === 'quote' ? 'quotes' : kind === 'job' ? 'jobs' : kind === 'ticket' ? 'customer-services' : kind === 'order' ? 'operations' : kind === 'approval' ? 'management' : 'procurement');
   };
+  /** From a board to what one of its columns points at, for the kinds this person has a screen for. */
+  const openRow = (kind: About, id: string | number): (() => void) | undefined => {
+    if (kind === 'customer') { const c = contacts.find((x) => x.id === id); return c && (() => setSelectedDealForDrawer(c)); }
+    if (!(isMD || (kind === 'job' ? allowedTabs.includes('jobs') : allowedTabs.includes('procurement') || allowedTabs.includes('finance')))) return undefined;
+    return () => { openRecord(kind, String(id)); setFinanceTab(undefined); goTo(kind === 'job' ? 'jobs' : 'procurement'); };
+  };
+  /** And back again. */
+  const openBoardItem = (boardId: string, itemId: string) => { setSelectedDealForDrawer(null); openRecord('boardItem', `${boardId}:${itemId}`); goTo('boards'); };
   const openRoom = (room: string) => { setFirstMessage({ room }); goTo('messages'); };
   const openFound = (f: Found) => {
     if (f.type === 'record') return openLinked(f.kind, f.row);
@@ -1206,7 +1228,8 @@ function Dashboard() {
 
   const businessName = isSample() ? 'Sample business' : localStorage.getItem('biscuit_crm_company_name') || '';
   const more = (label: string, view: ViewTabType, text?: string): MoreItem => ({ label, text, view, onPick: () => { setFinanceTab(undefined); goTo(view); } });
-  const moreScreens: { title: string; items: MoreItem[] }[] = [
+  const moreScreens: { title: string; items: MoreItem[]; wide?: boolean }[] = [
+    ...(ownApps.length ? [{ title: 'Your apps', wide: true, items: ownApps.map((a): MoreItem => ({ label: a.name, text: a.about, view: `boards:${a.id}`, onPick: () => { setOwnApp(a.id); goTo('boards'); } })) }] : []),
     { title: 'Selling', items: [
       ...(hasTill ? [more('Till', 'till', 'Sell over the counter, for cash or card')] : []),
       more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
@@ -1229,7 +1252,7 @@ function Dashboard() {
     { title: 'Your business', items: [
       ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),
       more('Messages', 'messages', 'Talk to your team, about any customer, job or invoice'),
-      more('Boards', 'boards', 'Vehicles, vacancies, sites: track anything'),
+      { label: 'Apps and boards', text: 'Vehicles, vacancies, sites: track anything', view: 'boards', onPick: () => { setOwnApp(null); goTo('boards'); } },
       ...(seesContracts ? [more('Contracts', 'contracts', 'Write, sign, and know before one renews')] : []),
       more('Forms', 'forms', 'Checks, requests and reports your team fills in'),
       more('Documents', 'documents', 'Insurance, certificates and forms, before they run out'),
@@ -1272,17 +1295,18 @@ function Dashboard() {
     );
   }
 
-  const screenName = ({ kanban: 'Pipeline', table: 'All customers', quotes: 'Quotes', invoices: 'Invoices', customers: 'Customers', money: 'Money', tasks: 'Tasks', management: 'Management', hub: 'Employee Hub', roster: 'Your team', finance: 'Finance', procurement: 'Suppliers and purchase orders', 'customer-services': 'Customer service' } as Record<string, string>)[viewMode]
+  const screenName = (viewMode === 'boards' && ownApps.find((a) => a.id === ownApp)?.name) || ({ kanban: 'Pipeline', table: 'All customers', quotes: 'Quotes', invoices: 'Invoices', customers: 'Customers', money: 'Money', tasks: 'Tasks', management: 'Management', hub: 'Employee Hub', roster: 'Your team', finance: 'Finance', procurement: 'Suppliers and purchase orders', 'customer-services': 'Customer service' } as Record<string, string>)[viewMode]
     || moreScreens.flatMap((g) => g.items).find((i) => i.view === viewMode)?.label || 'Screen';
 
   return (
+    <BoardHost.Provider value={{ me: currentProfile, open: openBoardItem }}>
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
       <ScreenName name={screenName} />
       <SampleBanner onLeave={handleSignOut} />
       <Companies open={showCompanies} onClose={() => setShowCompanies(false)} />
       {simple ? (
         <>
-          <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
+          <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode === 'boards' && ownApp ? `boards:${ownApp}` : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
             {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
             <AutoSnapshotEngine />
             {messagesButton}
@@ -1549,7 +1573,7 @@ function Dashboard() {
 
             {toolsMenuOpen && (
               <div
-                className="absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-2 z-50 backdrop-blur-md"
+                className="absolute right-0 mt-2 w-56 max-h-[75vh] overflow-y-auto rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-2 z-50 backdrop-blur-md"
                 onMouseLeave={() => setToolsMenuOpen(false)}
               >
                 <button aria-current={viewMode === 'table' ? 'page' : undefined}
@@ -1581,14 +1605,19 @@ function Dashboard() {
                   </button>
                 )}
 
-                <button aria-current={viewMode === 'boards' ? 'page' : undefined}
-                  onClick={() => { setViewMode('boards'); setToolsMenuOpen(false); }}
+                <button aria-current={viewMode === 'boards' && !ownApp ? 'page' : undefined}
+                  onClick={() => { setOwnApp(null); setViewMode('boards'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
-                    viewMode === 'boards' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                    viewMode === 'boards' && !ownApp ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
                   }`}
                 >
-                  <List className="w-3.5 h-3.5 text-slate-400" /> Boards
+                  <List className="w-3.5 h-3.5 text-slate-400" /> Apps and boards
                 </button>
+                {ownApps.length > 0 && <div role="group" aria-label="Your apps" className="my-2 border-y border-slate-800 py-2">
+                  <p className="px-4 pb-1 text-[11px] font-semibold text-slate-400">Your apps</p>
+                  {ownApps.map((a) => <button key={a.id} aria-current={viewMode === 'boards' && ownApp === a.id ? 'page' : undefined} onClick={() => { setOwnApp(a.id); setViewMode('boards'); setToolsMenuOpen(false); }}
+                    className={`flex w-full items-center gap-2 px-4 py-2 text-left text-xs transition hover:bg-slate-800/80 ${viewMode === 'boards' && ownApp === a.id ? 'bg-slate-800/50 font-bold text-amber-400' : 'text-slate-300'}`}><span className="shrink-0 text-slate-400"><AppPic icon={a.icon} className="h-3.5 w-3.5" /></span> <span className="truncate">{a.name}</span></button>)}
+                </div>}
 
                 {seesContracts && (
                   <button aria-current={viewMode === 'contracts' ? 'page' : undefined}
@@ -1796,7 +1825,7 @@ function Dashboard() {
         {hasTill && (
           <button
             onClick={() => setViewMode('till')} aria-current={viewMode === 'till' ? 'page' : undefined}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <ShoppingBasket className="w-3.5 h-3.5 text-emerald-400" /> Till
           </button>
@@ -1805,7 +1834,7 @@ function Dashboard() {
         {(isMD || allowedTabs.includes('making')) && (
           <button
             onClick={() => setViewMode('making')} aria-current={viewMode === 'making' ? 'page' : undefined}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Hammer className="w-3.5 h-3.5 text-indigo-400" /> Making
           </button>
@@ -1814,7 +1843,7 @@ function Dashboard() {
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
             onClick={() => setViewMode('warehouse')} aria-current={viewMode === 'warehouse' ? 'page' : undefined}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'warehouse' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'warehouse' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Building2 className="w-3.5 h-3.5 text-indigo-400" /> Warehouse
           </button>
@@ -1931,6 +1960,8 @@ function Dashboard() {
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />
       <TeamSyncStoppedBanner onReview={() => setShowSyncModal(true)} />
+      <SettingsAskedBanner onReview={() => setShowSyncModal(true)} />
+      <ShareAccountsBanner onReview={() => setShowSyncModal(true)} />
       <TeamSyncConflictBanner onReview={() => setShowSyncModal(true)} />
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}
@@ -2061,7 +2092,7 @@ function Dashboard() {
       {viewMode === 'warehouse' && (isMD || allowedTabs.includes('warehouse')) && <WarehouseDesk by={currentProfile?.name || senderName || ''} />}
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
-      {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
+      {viewMode === 'boards' && <WorkBoards me={currentProfile} appId={ownApp} onApp={setOwnApp} openRow={openRow} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
 
       {/* Screen: Documents */}
       {viewMode === 'forms' && <TeamForms me={currentProfile} onBoards={() => setViewMode('boards')} />}
@@ -2651,5 +2682,6 @@ function Dashboard() {
 
 
     </main>
+    </BoardHost.Provider>
   );
 }

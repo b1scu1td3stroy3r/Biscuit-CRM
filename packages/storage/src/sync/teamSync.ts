@@ -34,16 +34,17 @@ import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, fingerprint, keyOf, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, syncableData, TableSpec, withdrawPrivate } from './tableBridge';
-import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, setLedgerSharing, settleLedger } from './ledgerSync';
-import { joinRates, mergeRates, sendRates, takeRates, TAX_RATES } from './taxRateSync';
+import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, SWITCH_ID as LEDGER_SWITCH_ID, setLedgerSharing, settleLedger } from './ledgerSync';
+import { joinRates, sendRates, takeRates } from './taxRateSync';
 import { checkCurrency, joinCurrency, sendZone, takeZone } from './homeCurrencySync';
-import { home } from '../homeCurrency';
+import { home, ukTax } from '../homeCurrency';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { BANK_RULE, BANK_VOTE, Cast, castBankVote, followBankVotes, forgetBankVotes, setBankRule } from './bankVoteSync';
-import { followSetup, sharedSetup } from './businessSetupSync';
+import { followSetup, mayChangeSetup, sharedSetup } from './businessSetupSync';
 import { mergeCustomer } from './customerMerge';
+import { ALL_GUARDED, alreadyUsed, answer, Asked, believe, Believed, GuardedKind, isGuarded, View } from './whoChanged';
 import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
-import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
+import { DETAIL_LABELS, followDetails, readDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import { followChat } from '../messageStore';
 import { followLocks, withoutLocked } from '../lockStore';
 import { sendLocked } from '../costStore';
@@ -163,6 +164,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'board', table: 'boards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' } } },
   // Personal boards stay on the computer they were made on.
   { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') },
+  { entityType: 'workApp', table: 'workApps', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (a) => String(a.scope).startsWith('personal:') },
   { entityType: 'teamForm', table: 'teamForms', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
   { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true },
   { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true },
@@ -210,7 +212,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
   employee: 'Staff member', callLog: 'Call log', phoneEvent: 'Incoming call', phoneSetup: 'Ring-back settings', callCampaign: 'Calling campaign', campaignPerson: 'Person to ring', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingPic: 'Training picture', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
-  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
+  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workApp: 'App', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {
@@ -361,14 +363,26 @@ interface Saved {
   currency?: string;
   /** This computer has already sent its last about the books here. Choosing the space again mustn't send more. */
   split?: boolean;
+  /** It joined while the books were moving, or had moved, and that isn't settled here yet. Its own books were never the team's. */
+  newHere?: boolean;
   /** Somebody's said the books have moved, and they're still here. Nothing about money is sent or dropped meanwhile. `sending`: they've gone, so what was done here since goes out before anything's dropped. */
   doubt?: 'waiting' | 'sending';
+  /**
+   * Whether this computer's books may go to the space while the accounts are shared.
+   * The switch is a shared record, so anyone who can write to the space can set it.
+   * Missing before there was a question: then it's yes if it was sharing already.
+   */
+  agreed?: boolean;
   /** The VAT scheme this device last agreed with the team (ledgerSync.ts). */
   scheme?: string;
   /** The VAT number this device last agreed with the team (vatNumberSync.ts). */
   vatNumber?: string;
   /** The business details this device last agreed with the team (businessDetailsSync.ts). */
   details?: SeenDetails;
+  /** Whose changes to the business's own settings count here (whoChanged.ts). */
+  believed?: Partial<Record<GuardedKind, Believed>>;
+  /** The kinds it's been asking about, so what was here before each isn't asked about. */
+  asked?: GuardedKind[];
 }
 
 const stateKey = (s: TeamSyncSettings) => `team:${s.provider}:${s.siteId || 'drive'}:${s.spaceId}`;
@@ -377,6 +391,19 @@ async function loadSaved(s: TeamSyncSettings): Promise<Saved> {
   const row = await db.syncState.get(stateKey(s));
   if (row?.value) return row.value as Saved;
   return { engine: newSyncState(newRecordId(), s.actor), meta: { known: {} } };
+}
+
+const hasAgreed = (saved: Saved) => saved.agreed ?? saved.scheme !== undefined;
+/**
+ * Whether to ask before following the switch. A computer that only sells has
+ * nothing the invoices don't say already. A director's or Finance's can have all
+ * of the books, and so can one with bank statements on it.
+ */
+async function askFirst(newHere: boolean): Promise<boolean> {
+  const lines = (await db.table('bankLines').toArray()).some((r) => !r.syncHash);
+  if (!['MD', 'Finance'].includes(loadIdentity()?.role || '')) return lines;
+  // Someone who's just joined a team that shares them already, and has none of their own.
+  return !newHere || lines || (await db.table('journalEntries').count()) > 0;
 }
 
 /** The only way one is made here, so every one knows what its folder holds. Each folder has an engine and notes of its own, and never sees the other's. */
@@ -497,10 +524,14 @@ export interface TeamSyncStatus {
   conflicts: SyncedRecord[];
   /** Whether this space shares the ledger and bank lines, and who switched it. Null until the first sync says. */
   ledger: LedgerSharing | null;
+  /** Somebody's switched on sharing the accounts, and nobody here has said yes, so this computer's haven't gone anywhere. `name` is what they typed, and `by` is who the storage says it was. */
+  ledgerAsk?: { name: string; by: string; entries: number; lines: number } | null;
   /** The team's VAT number, and this device's if it's a different one. Null until someone shares one. */
   vat: (SharedVatNumber & { differs?: string }) | null;
   /** Who last changed the team's business details, and which of this device's are different. Null until someone shares some. */
   details: { by: string; differs: string[] } | null;
+  /** Changes to bank details, approval rules or the VAT number that somebody here has to look at first. `mine`: it's this person's job to decide for everyone. */
+  asks?: (Asked & { mine: boolean })[];
   /** The books are on their way to a folder of their own, or there already. `left`: computers whose old files here still have some in. */
   move?: (MoneyMove & { /** Who the storage says said so. */ by: string; doubt: boolean; left: { who: string; mine: boolean }[]; /** Who has opened Money, and when. */ open: { who: string; at: string }[] }) | null;
 }
@@ -608,6 +639,25 @@ export function chooseDetails(choice: 'team' | 'mine') {
   return runTeamSyncNow();
 }
 
+/** Who can decide for everyone. The others can only decide for their own computer. */
+const mayDecide = async (kind: GuardedKind) => (kind === 'businessSetup' ? mayChangeSetup() : kind === 'departmentTools' ? ['MD', 'IT'].includes(loadIdentity()?.role || '') : ['MD', 'Finance'].includes(loadIdentity()?.role || ''));
+
+function viewsOf(engine: SyncEngine, spaceId: string, saved: Saved): Record<GuardedKind, View> {
+  // A company in the UK has no rates of its own, so there's nothing to ask about.
+  const see = (k: GuardedKind): View => (k === 'taxRates' && ukTax() ? { data: null, asks: [] } : believe(engine, spaceId, k, saved.believed?.[k]));
+  return Object.fromEntries(ALL_GUARDED.map((k) => [k, see(k)])) as Record<GuardedKind, View>;
+}
+
+/** A person's answer about a change that's waiting. `yes` uses it. Finance or a director decides for everyone; anyone else, for this computer. */
+export async function answerChange(kind: GuardedKind, version: string, yes: boolean): Promise<void> {
+  await serial(async () => {
+    const s = settingsNow(), { place, saved, engine } = await everyoneNow(s), view = viewsOf(engine, place.spaceId, saved)[kind];
+    const now = answer(engine, place.spaceId, kind, view, version, yes, await mayDecide(kind), loadIdentity()?.name || s.actor || 'Someone');
+    await save(place, { ...saved, believed: { ...saved.believed, ...(now ? { [kind]: now } : {}) }, engine: engine.exportState() });
+  });
+  inWords(await runTeamSyncNow());
+}
+
 export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
@@ -647,8 +697,13 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       tables = shared(tables);
       /** For the rest of this run, nothing about money is sent or taken: it's on its way to a folder of its own, or already there. */
       const leaveMoney = () => { if (money !== everyone) return; everyone.place.folders = ['everyone']; money = undefined; tables = shared(tables); };
-      const joiningNow = !everyone.saved.currency;
+      // Kept until there's nothing in doubt, however many syncs that takes: a move can finish after somebody's first.
+      const newHere = !everyone.saved.currency || !!everyone.saved.newHere;
+      everyone.saved.newHere = newHere;
       const { engine, saved } = everyone;
+      // Before anything new arrives: what a computer was using before it knew to ask stays, unasked.
+      saved.believed = alreadyUsed(engine, s.spaceId, saved.asked, saved.believed);
+      saved.asked = ALL_GUARDED;
       const progress = (done: number, total: number) => { if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } }); };
       let joining: SyncReport | null = null;
       if (!saved.currency) {
@@ -667,7 +722,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         saved.currency = home();
       }
       sendZone(engine, s.spaceId);
-      sendRates(engine, s.spaceId);
+      sendRates(engine, s.spaceId, loadIdentity()?.name || s.actor || '', viewsOf(engine, s.spaceId, saved).taxRates);
       const notSynced = (e: StorageError): SyncReport => ({ ...nothingYet(), errors: { [money.place.spaceId]: e } });
       /** The second folder, once the first has gone. If the storage has said to slow down, or can't be reached, it isn't asked. */
       const syncMoney = async (asked: SyncReport) => {
@@ -685,7 +740,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       // What's changed here since the last sync goes out first, if the move is over: a computer
       // with both folders carries it across. But a newcomer's own books were never the team's.
       const before = moneyMove(engine, s.spaceId), split = money !== everyone;
-      if (before && (before.state === 'moving' || joiningNow || saved.split || saved.doubt === 'waiting')) leaveMoney();
+      if (before && (before.state === 'moving' || newHere || saved.split || saved.doubt === 'waiting')) leaveMoney();
       const sentMoney = money === everyone;
       let recorded = 0;
       await prepareStock();
@@ -694,7 +749,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
       // The ledger goes first: a payment taken while this runs is then on the
       // invoice without its entries for a minute, never the other way round.
-      const shareLedger = !!money && ready(money) && (!!ledgerSharing(money.engine, money.place.spaceId)?.on
+      // Choosing the books' own folder was saying yes. In the one everyone uses, a person says it.
+      const follows = money !== everyone || hasAgreed(saved) || !(await askFirst(newHere));
+      const shareLedger = !!money && ready(money) && ((follows && !!ledgerSharing(money.engine, money.place.spaceId)?.on)
         // The switch goes with the books. What was shared from here until then still is, this once.
         || (saved.doubt === 'sending' && !ledgerSharing(engine, s.spaceId) && (await db.table('journalEntries').toArray()).some((r) => !!r.syncHash)));
       let scheme = money?.saved.scheme;
@@ -722,6 +779,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       checkCurrency(engine, s.spaceId);
       const move = moneyMove(engine, s.spaceId);
       if (move) leaveMoney();
+      else if (arrived(everyone)) saved.newHere = undefined;
       let lost = s.lost;
       await takeZone(engine, s.spaceId);
       // Money second, so the invoices and people its records point at are here first. If the
@@ -753,21 +811,22 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
-      await takeRates(engine, s.spaceId); // once two people's changes are in one list
+      await takeRates(viewsOf(engine, s.spaceId, saved).taxRates);
       let vatNumber = saved.vatNumber, vatDiffers: string | undefined, newSetup = false;
       let details = saved.details, detailsDiffer: string[] = [];
+      const views = viewsOf(engine, s.spaceId, saved);
       if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
         const writes = report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
         const who = loadIdentity();
         const before = sharedVatNumber(engine, s.spaceId), setupBefore = sharedSetup(engine, s.spaceId), toolsBefore = sharedDepartmentTools(engine, s.spaceId);
-        ({ seen: vatNumber, differs: vatDiffers } = await followVatNumber(engine, s.spaceId, vatNumber, writes && ['MD', 'Finance'].includes(who?.role || ''), who?.name || 'Someone'));
+        ({ seen: vatNumber, differs: vatDiffers } = await followVatNumber(engine, s.spaceId, vatNumber, writes && ['MD', 'Finance'].includes(who?.role || ''), who?.name || 'Someone', views.vatNumber));
         const detailsBefore = JSON.stringify(sharedDetails(engine, s.spaceId));
-        const followed = await followDetails(engine, s.spaceId, details, { name: who?.name || 'Someone', email: who?.email, mayChange: writes && ['MD', 'Finance'].includes(who?.role || ''), isMD: who?.role === 'MD' }, detailsChoice);
+        const followed = await followDetails(engine, s.spaceId, details, { name: who?.name || 'Someone', email: who?.email, mayChange: writes && ['MD', 'Finance'].includes(who?.role || ''), isMD: who?.role === 'MD' }, views.businessDetails, detailsChoice);
         detailsChoice = undefined;
         details = followed.seen;
         detailsDiffer = followed.differs.map((k) => DETAIL_LABELS[k]);
-        newSetup = await followSetup(engine, s.spaceId, writes);
-        newSetup = await followDepartmentTools(engine, s.spaceId, writes) || newSetup;
+        newSetup = await followSetup(engine, s.spaceId, writes, views.businessSetup);
+        newSetup = await followDepartmentTools(engine, s.spaceId, writes, views.departmentTools) || newSetup;
         if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || sharedDepartmentTools(engine, s.spaceId)?.at !== toolsBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) await pushMore(everyone);
       }
       if (money) await followBankVotes(money.engine, money.place.spaceId);
@@ -783,7 +842,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const spec of tables) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
       await linkInvoiceCustomers();
-      const ledger = money ? ledgerSharing(money.engine, money.place.spaceId) : null;
+      const said = money ? ledgerSharing(money.engine, money.place.spaceId) : null, asking = !!said?.on && !follows, ledger = asking ? null : said;
+      // Yes lasts until it's switched off. Switched on again, by whoever, it's asked again.
+      if (money === everyone && !move && !saved.doubt && arrived(everyone)) saved.agreed = !!ledger?.on;
       if (ledger?.on) {
         scheme = followScheme(money.engine, money.place.spaceId, scheme);
         await prepareLedger();
@@ -806,7 +867,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       for (const x of sides) if (canWrite(x)) {
         try { mended += await x.engine.mend(x.place.spaceId); } catch (e) { console.warn('Biscuit: this computer’s own change files couldn’t be checked this time.', e); }
       }
-      const conflicts = sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
+      const conflicts = sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType) && !isGuarded(c.entityType));
       // Someone who can only view has nothing the team is waiting for.
       const viewer = report.errors[s.spaceId]?.kind === 'permission_denied' || report.spaces.find((x) => x.id === s.spaceId)?.access === 'read';
       if (move?.state === 'moved' && (arrived(everyone) || viewer)) {
@@ -816,7 +877,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           if (!money.engine.waiting && canWrite(everyone) && takeOut(engine, s.spaceId)) await pushMore(everyone);
         }
         if (split) saved.split = true;
-        if (!s.money && !s.inMoney && (sentMoney || saved.doubt || joiningNow || saved.split) && (!engine.waiting || viewer)) {
+        if (!s.money && !s.inMoney && (sentMoney || saved.doubt || newHere || saved.split) && (!engine.waiting || viewer)) {
           const had = !saved.split && (sentMoney || !!saved.doubt);
           if (had && strays(engine, s.spaceId).length) saved.doubt = 'waiting';
           else if (saved.doubt === 'waiting') saved.doubt = 'sending';
@@ -825,6 +886,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           // Everything from here is safely with the team, so what they shared goes. Anything never shared stays, unseen.
           nowInMoney = move.ask;
           saved.split = true;
+          saved.newHere = undefined;
           if (sentMoney && seesPay) kept = true;
           else if (sentMoney) {
             // Written down first. If Biscuit closed half way, what's gone from here would look like deletions.
@@ -857,7 +919,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           back = true;
         }
       }
-      const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
+      const after = viewsOf(engine, s.spaceId, saved); // with anything just said here
+      saved.believed = Object.fromEntries(Object.entries(after).filter(([, v]) => v.now).map(([k, v]) => [k, v.now!]));
+      const vat = after.vatNumber.data as SharedVatNumber | null, teamDetails = after.businessDetails.data && readDetails(after.businessDetails.data);
+      const asks: (Asked & { mine: boolean })[] = [];
+      for (const v of Object.values(after)) for (const a of v.asks) asks.push({ ...a, mine: !viewer && await mayDecide(a.kind) });
       Object.assign(saved, { vatNumber, details });
       if (money) money.saved.scheme = scheme;
       for (const x of sides) {
@@ -888,7 +954,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || Object.values(whole.pulled).some((n) => n > 0)))).map((e) => ({ text: syncErrorText(e, nameOf(e)), sure: e.kind === 'not_found' }))),
         conflicts,
         ledger,
+        ledgerAsk: asking ? { name: said.by, by: money.engine.authorOf(money.engine.get(LEDGER_SWITCH_ID)!), entries: await db.table('journalEntries').count(), lines: await db.table('bankLines').count() } : null,
         vat: vat && { ...vat, differs: vatDiffers },
+        asks,
         details: teamDetails && { by: teamDetails.by, differs: detailsDiffer },
         move: move && { ...move, by: movedBy(engine, s.spaceId), doubt: !!saved.doubt, open: openers(engine, s.spaceId).map(({ who, at }) => ({ who, at })), left: move.state === 'moved' ? notCleaned(engine, s.spaceId) : [] },
       });
@@ -930,11 +998,12 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
   if (report.errors[spaceId] || report.spaces.find((x) => x.id === spaceId)?.access !== 'write') return;
   let merged = 0;
   for (const r of conflictsFor(engine, spaceId)) {
+    if (isGuarded(r.entityType)) continue; // it would put one person's change in another's name
     if (!FOLDER_OF.has(r.entityType)) continue; // from a newer Biscuit, which knows what to do with it
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === TAX_RATES && !versions.some((v) => v.deleted) ? mergeRates(was, versions.map((v) => v.data)) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;
@@ -987,8 +1056,18 @@ export function shareLedgerWithTeam(on: boolean, scheme: string, by: string): Pr
     const place = placeOf(s, LEDGER_SWITCH), saved = await loadSaved(place);
     const engine = engineFor(place, storeFor(s), saved);
     setLedgerSharing(engine, place.spaceId, { on, scheme, by, at: new Date().toISOString() });
-    await save(place, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
+    await save(place, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined, agreed: on });
   }).then(() => runTeamSyncNow().then(() => undefined));
+}
+
+/** The person here says yes: this computer's books go to the space, and the team's come here. */
+export async function agreeToShareLedger(): Promise<void> {
+  await serial(async () => {
+    const s = settingsNow(), { place, saved, engine } = await everyoneNow(s);
+    if (!ledgerSharing(engine, place.spaceId)?.on) throw new Error('Sharing the accounts has been switched off since, so there’s nothing to agree to.');
+    await save(place, { ...saved, agreed: true });
+  });
+  inWords(await runTeamSyncNow());
 }
 
 /** Sets the two-person rule for everyone. Whoever does it first is the one who can change it. */
@@ -1111,6 +1190,7 @@ export async function stopMove(): Promise<void> {
     callOff(engine, at);
     await bringBack(engine, at, saved, !!s.money);
     if (!ledgerSharing(engine, at)) setLedgerSharing(engine, at, { on: true, scheme: saved.scheme ?? 'Standard Accrual', by: loadIdentity()?.name || s.actor || '', at: new Date().toISOString() });
+    saved.agreed = true; // it's this person's own doing
     await save(place, { ...saved, engine: engine.exportState() });
     useSettings(asBefore, s);
   });
@@ -1132,9 +1212,10 @@ export async function dropKept(): Promise<void> {
 
 /** What has to be put right before the books can move. Empty when it's all ready. */
 export async function beforeMoving(): Promise<string[]> {
-  const s = settingsNow(), { place, engine } = await everyoneNow(s), out: string[] = [], at = place.spaceId;
+  const s = settingsNow(), { place, saved, engine } = await everyoneNow(s), out: string[] = [], at = place.spaceId;
   if (moneyMove(engine, at)?.state === 'moved') return ['The books have been moved already.'];
   if (!ledgerSharing(engine, at)?.on) out.push('Share the accounts first, so all of the books are in one place, and let everyone sync.');
+  else if (!hasAgreed(saved)) out.push('Somebody’s switched on sharing the accounts, and this computer’s aren’t shared yet. Answer that first, below.');
   const behind = notReady(engine, at, Date.now(), true);
   if (behind.length) out.push(`These need to open Biscuit again, so they have the new version: ${[...new Set(behind.map((b) => b.who || 'an unnamed computer'))].join(', ')}. An older one would go on sending bills to everyone.`);
   const clashes = teamSyncStatus().conflicts.filter((c) => FOLDER_OF.get(c.entityType) === 'money').length;

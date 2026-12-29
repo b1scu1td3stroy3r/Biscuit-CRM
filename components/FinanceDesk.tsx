@@ -44,7 +44,7 @@ import { ChevronLeft,
   Truck,
   Ban,
   FileText,
-  Receipt,
+  ReceiptText,
   X,
 } from 'lucide-react';
 import { VAT_SCHEME_EVENT } from '../packages/storage/src/sync/ledgerSync';
@@ -95,7 +95,7 @@ import { CreditNote, isRefundTo, KnownRefund, Refund, REFUND_CATEGORY, refundsKn
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { fetchHomeRate, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { NO_TAX, home, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, RATE_FROM, home, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
 
 /** What a supplier's bill was for, and what's held back from it. */
 /** Finance's screens that are only about the UK. */
@@ -722,7 +722,7 @@ export default function FinanceDesk({
     try {
       const r = await fetchHomeRate(newInvoiceForm.currency, newInvoiceForm.invoiceDate);
       setNewInvoiceForm((f) => ({ ...f, fxRate: String(r) }));
-      setRateMsg(`The reference rate for the bill’s date: 1 ${newInvoiceForm.currency} = ${homeSign()}${r}. You can change it.`);
+      setRateMsg(`The reference rate for the bill’s date: 1 ${newInvoiceForm.currency} = ${homeSign()}${r}. You can change it. ${RATE_FROM}`);
     } catch (e) { setRateMsg(e instanceof Error ? e.message : 'The rate couldn’t be found. Type it in.'); }
   };
   /** In the bill's own currency, and in pounds if that's different. */
@@ -967,7 +967,7 @@ export default function FinanceDesk({
     ] },
     { label: 'Money out', tabs: [
       { id: 'payables', label: 'Bills to pay', icon: ArrowUpRight },
-      { id: 'expenses', label: 'Expenses', icon: Receipt },
+      { id: 'expenses', label: 'Expenses', icon: ReceiptText },
       { id: 'payroll', label: 'Payroll', icon: Users },
       { id: 'cis', label: 'CIS', icon: Users },
     ] },

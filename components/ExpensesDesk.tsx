@@ -7,7 +7,7 @@
 import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { Car, FileText, Paperclip, Plus, Receipt as ReceiptIcon, Trash2, X } from 'lucide-react';
+import { Car, FileText, Paperclip, Plus, ReceiptText as ReceiptIcon, Trash2, X } from 'lucide-react';
 import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
