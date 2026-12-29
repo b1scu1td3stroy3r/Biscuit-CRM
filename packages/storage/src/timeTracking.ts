@@ -69,6 +69,7 @@ export async function saveTime(e: Omit<TimeEntry, 'id' | 'createdAt' | 'updatedA
       const i = await db.workItems.get(e.on.id);
       if (!i) throw new Error('That item no longer exists.');
       // Time is shared with the team, and a personal board never is.
+      if (i.locked) throw new Error('Time can’t be recorded in a private app yet, because the team can see recorded time.');
       if (i.personal) throw new Error('Time can’t be recorded on a Just me board, because the team can see recorded time.');
     }
     const was = e.id ? await db.timeEntries.get(e.id) : undefined;

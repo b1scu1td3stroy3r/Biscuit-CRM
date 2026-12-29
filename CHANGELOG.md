@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Private apps** (29 December 2026, experimental)
+- Make a new app that only a group can read. Everything in it is encrypted before it leaves your computer, so nobody else in your team receives it, directors included. ([guide](docs/private-apps.md))
+- The groups are the ones in **Management → Who can see what**. Taking someone out removes the app from their computer.
+- If two people change the same item while apart, both versions are kept until somebody chooses.
+- Boards outside a private app can't point into it, and its automations can't add tasks or write anywhere else.
+- Forms and recorded time don't work in one yet, and an app you have already can't be made private.
+- Update Biscuit for everyone in the group first. Older versions don't show private apps.
+
 **Photos on boards, and apps you can pass on** (29 December 2026)
 - Add a **Photos** column to a board, and up to 6 photos to each item. They're made smaller first, which also takes off the location a phone adds. ([guide](docs/boards-and-workload.md#photos))
 - Forms can ask for photos, and whoever agrees the form sees them.

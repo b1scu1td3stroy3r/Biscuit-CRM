@@ -246,7 +246,7 @@ What has actually been proven, and how. Updated for every release.
 - Filing real VAT returns: each business registers its own in-house HMRC application and adds it in Biscuit ([docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md)). Built and tested against simulated HMRC responses; not yet tried with a real business's application. Biscuit's own production approval isn't being pursued for now ([docs/hmrc-production.md](docs/hmrc-production.md)).
 - Proving the shared ledger (milestone 3, built) with a real VAT-registered business.
 - Welcome emails to new customers, changes coming back from Google Calendar (Biscuit only sends to it), recurring calendar events, and sending refunds to Stripe (they're recorded in Biscuit's books only).
-- Details only some people can see ([design](docs/field-permissions.md)), which is being built. More for [your own apps](docs/app-builder.md): apps only some people can read. For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
+- Details only some people can see ([design](docs/field-permissions.md)), which is being built. More for [private apps](docs/private-apps.md): forms, approvals and recorded time. For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
 - Details only some people can see ([design](docs/field-permissions.md)), which is being built.
 - Sending Income Tax updates or CIS returns to HMRC. Biscuit works out the figures; you send them with other software or on HMRC's site.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
@@ -288,7 +288,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Anything on Biscuit's servers | Nothing stored. Requests to HMRC, Companies House and exchange rates pass through, in London |
 
 - Clearing your browser deletes anything not in a backup, a synced space or an export. An empty browser never overwrites a good backup; a new browser offers to restore first.
-- Roles inside Biscuit shape the screens; access to shared data is decided by Google Drive or SharePoint sharing, or the folder's or server's permissions, which Biscuit can't override. Everyone who can open a space can read everything in it, except private channels and [locked details](docs/field-permissions.md).
+- Roles inside Biscuit shape the screens; access to shared data is decided by Google Drive or SharePoint sharing, or the folder's or server's permissions, which Biscuit can't override. Everyone who can open a space can read everything in it, except private channels, [locked details](docs/field-permissions.md) and [private apps](docs/private-apps.md).
 - Each account signed in on a browser gets its own workspace, checked before anything loads. "Remove my data from this computer" deletes it after a checked backup.
 - You can run [more than one company](docs/several-companies.md) in one browser. Each has its own database, settings and backups.
 - Read the [privacy notice](https://biscuitcrm.app/privacy) and [terms](https://biscuitcrm.app/terms).

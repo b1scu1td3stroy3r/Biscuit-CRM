@@ -13,7 +13,8 @@ import { automationDevice } from './automationRunner';
 import { workspaceIsCurrent } from './workspace';
 import { workOut } from './boardSums';
 import { cleanBoard, cleanItem, Field, isDone, Ref, showValue, WorkBoard, WorkItem } from './workBoards';
-import { addItem, canOpen, findRef, refTo } from './workBoardStore';
+import { addItem, canOpen, findRef, refTo, marks } from './workBoardStore';
+import { isLocked, isOn, knowGroups } from './privateApps';
 
 export const RULES_KEY = 'biscuit_board_rules';
 export const SURGE = 25;
@@ -139,6 +140,9 @@ export function ruleProblem(r: Pick<BoardRule, 'when' | 'then'>, b: WorkBoard, b
     if (t.kind === 'date' && (!of(b, t.field, 'date') || of(b, t.field, 'date')!.calc || !days(t.days))) return 'Choose the date to set, 0 to 365 days ahead.';
     if (t.kind === 'date' && w.kind === 'date' && t.field === w.field && t.days <= Math.max(0, w.days)) return 'That would set it off again straight away.';
     if (t.kind === 'add' && !boards.some((x) => x.board.id === t.boardId)) return 'Choose the board to add to.';
+    // Anything it wrote outside the app would be there for everyone.
+    if (isLocked(b.scope) && t.kind === 'task') return 'This app is private, and everyone can see tasks. Tell someone in the group instead.';
+    if (isLocked(b.scope) && t.kind === 'add' && boards.find((x) => x.board.id === t.boardId)!.board.scope !== b.scope) return 'This app is private, so it can only add to its own boards.';
     if (t.kind === 'add' && (w.kind === 'added' || w.kind === 'every') && t.boardId === b.id) return 'Adding to the same board would never stop.';
   }
   return null;
@@ -173,7 +177,7 @@ const already = (w: When, b: WorkBoard, items: WorkItem[], today: string) =>
 const TABLES = () => [db.settings, db.workBoards, db.workItems, db.workComments, db.tasks, db.employees];
 const loadAll = async (me: EmployeeProfile, people: EmployeeProfile[], today: string): Promise<Loaded[]> => {
   const items = await db.workItems.toArray();
-  return workOut((await db.workBoards.toArray()).map(cleanBoard).filter((b): b is WorkBoard => !!b && canOpen(b.scope, me, people)).map((board) => ({ board, items: items.filter((i) => i.boardId === board.id).map((i) => cleanItem(i, board.fields)).filter((i): i is WorkItem => !!i) })), today);
+  return workOut((await db.workBoards.toArray()).map(cleanBoard).filter((b): b is WorkBoard => !!b && canOpen(b.scope, me, people)).map((board) => ({ board, items: items.filter((i) => i.boardId === board.id && isOn(board.scope, i)).map((i) => cleanItem(i, board.fields)).filter((i): i is WorkItem => !!i) })), today);
 };
 const read = async () => cleanRules((await db.settings.get(RULES_KEY))?.value);
 const write = (rules: BoardRule[]) => db.settings.put({ key: RULES_KEY, value: rules, updatedAt: new Date().toISOString() });
@@ -222,7 +226,7 @@ async function act(r: BoardRule, me: EmployeeProfile, here: Loaded, boards: Load
       const p = person(t.who);
       if (!p?.id) { said.push('told nobody, as nobody’s down for it'); continue; }
       if (!canOpen(board.scope, p, people)) { said.push(`couldn’t tell ${p.name}, who can’t open this board`); continue; }
-      await db.workComments.add({ id: newRecordId(), boardId: board.id, itemId: item.id, by: { id: 'automation', name: 'Biscuit, automatically' }, text: fill(t.text, board, item).slice(0, 2000) || item.name, at: now.toISOString(), to: [await refTo('person', p.id)], ...(board.scope.startsWith('personal:') ? { personal: true } : {}) });
+      await db.workComments.add({ id: newRecordId(), boardId: board.id, itemId: item.id, by: { id: 'automation', name: 'Biscuit, automatically' }, text: fill(t.text, board, item).slice(0, 2000) || item.name, at: now.toISOString(), to: [await refTo('person', p.id)], ...marks(board.scope) });
       said.push(`told ${p.name}`);
     } else {
       const to = boards.find((x) => x.board.id === t.boardId)!.board, values: WorkItem['values'] = {};
@@ -297,6 +301,7 @@ let busy = false;
 export async function runBoardRules(me: EmployeeProfile, now = new Date()): Promise<number> {
   if (busy || !workspaceIsCurrent()) return 0;
   busy = true;
+  await knowGroups().catch(() => {});
   let n = 0;
   try {
     for (const { id } of (await read()).filter(ruleRunsHere)) {

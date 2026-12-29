@@ -21,7 +21,7 @@ const EVERYONE = [
   'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'moneyFolder', 'employee', 'template', 'approval', 'leaveRequest', 'shift',
   'trainingModule', 'trainingPic', 'trainingAssignment', 'staffSkill', 'oneToOne', 'goal', 'target', 'xpEvent', 'handbookPage', 'handbookRead',
   // Locked details, which are sealed before they're sent
-  'deviceCan', 'lockRule', 'lockedValue', 'lockGrant',
+  'deviceCan', 'lockRule', 'lockedValue', 'lockGrant', 'sealedRow',
   // Customers and selling
   'contact', 'customerGroup', 'deal', 'quote', 'priceRule', 'bundle', 'campaign', 'suppression', 'webForm', 'enquiry', 'survey', 'surveyInvite', 'surveyResponse',
   'helpArticle', 'helpSite', 'customerTicket', 'portalAccess', 'portalOrder', 'portalReply', 'contract', 'contractLog', 'contractClause', 'document', 'documentFile',

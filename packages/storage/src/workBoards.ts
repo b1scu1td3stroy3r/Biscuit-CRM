@@ -72,6 +72,8 @@ export interface WorkItem {
   values: Record<string, Value>;
   /** On a personal board, so it isn't shared. */
   personal?: boolean;
+  /** In a private app: who it's locked for (privateApps.ts). */
+  locked?: string;
   /** Added by an automation (boardRules.ts). */
   auto?: boolean;
   /** The form it was sent on, and who by (teamForms.ts). */

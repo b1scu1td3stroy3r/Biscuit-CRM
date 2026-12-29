@@ -16,6 +16,8 @@ import { deadlineField, statusFields, TEMPLATES, WorkBoard, WorkItem } from '../
 import { canApprove } from '../packages/storage/src/workBoardStore';
 import { downloadText } from '../lib/downloadText';
 import { ChartPicker, Show } from './Dashboards';
+import { isLocked, ownGroups } from '../packages/storage/src/privateApps';
+import { ClashNote, Padlock, WhoReads } from './PrivateApps';
 import { AppForms } from './TeamForms';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -47,7 +49,7 @@ export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, o
   const [error, setError] = useState(''), [file, setFile] = useState<string[] | null>(null);
   const mine = app.boards.flatMap((id) => boards.find((b) => b.board.id === id) ?? []), can = canChangeApp(app, me);
   const act = async (f: () => Promise<unknown>) => { setError(''); try { await f(); return true; } catch (e) { setError(why(e)); return false; } };
-  const remove = async () => { if (confirm(`Remove “${app.name}”${justMe(app) ? '' : ', for everyone'}? Its boards, and everything on them, stay under Apps and boards.`) && await act(() => removeApp(me, app.id))) onBack(); };
+  const remove = async () => { if (confirm(`Remove “${app.name}”${justMe(app) ? '' : isLocked(app.scope) ? ', for everyone in the group' : ', for everyone'}? Its boards, and everything on them, stay under Apps and boards.`) && await act(() => removeApp(me, app.id))) onBack(); };
   const save = () => act(async () => { setFile(null); const f = await saveAppFile(me, app.id); downloadText(f.text, f.name); setFile(f.left); });
   const tab = (on: boolean) => `${btn} ${on ? 'bg-slate-200 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`;
   return (
@@ -55,7 +57,7 @@ export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, o
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <button onClick={onBack} className="mb-1 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ChevronLeft className="h-3.5 w-3.5" /> Apps and boards</button>
-          <h2 className="flex items-center gap-2 text-lg font-bold"><span className="text-amber-300"><AppPic icon={app.icon} className="h-5 w-5" /></span> <span className="min-w-0 break-words">{app.name}</span></h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold"><span className="text-amber-300"><AppPic icon={app.icon} className="h-5 w-5" /></span> <span className="min-w-0 break-words">{app.name}</span>{isLocked(app.scope) && <Padlock />}</h2>
           <p className="text-xs text-slate-400">{app.about ? `${app.about} ` : ''}{scopeLabel(app.scope, people)}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -67,6 +69,7 @@ export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, o
       </div>
       {said}
       {file && <div role="status" className={`${card} space-y-1 text-xs text-slate-300`}><p><b>Saved as a file.</b> It holds the design: boards, columns, forms, automations and the front page. Nothing that’s on the boards is in it. Someone else can open it under Apps and boards, with New app. Read the names and questions before you send it, because those go as they are.</p>{file.length > 0 && <><p className="font-bold text-amber-200">Left out</p><ul className="list-disc pl-5">{file.map((l) => <li key={l}>{l}</li>)}</ul></>}</div>}
+      {isLocked(app.scope) && <ClashNote id={app.id} />}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <nav aria-label={`${app.name}: pages`} className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
         <button aria-current={!open ? 'page' : undefined} onClick={() => onOpen(null)} className={tab(!open)}>Front page</button>
@@ -137,13 +140,13 @@ type Row = { key: string; id?: string; name: string; template?: string };
 
 export function AppEditor({ me, app, start, apps, taken, boards, people, scopes, onClose }: { me: EmployeeProfile; app?: WorkApp; /** Boards to begin with. */ start?: { name: string; boards: string[]; scope: string }; apps: WorkApp[]; /** Boards in any app for the team. */ taken: string[]; boards: Loaded[]; people: EmployeeProfile[]; scopes: string[]; onClose: (id?: string) => void }) {
   const [name, setName] = useState(app?.name ?? start?.name ?? ''), [about, setAbout] = useState(app?.about ?? ''), [icon, setIcon] = useState<AppIcon>(app?.icon ?? 'boxes');
-  const groups = [...new Set([...(app ? [app.scope] : []), ...appScopes(me, scopes).filter((s) => !app || justMe(app) || !s.startsWith('personal:'))])];
+  const groups = app && isLocked(app.scope) ? [app.scope] : [...new Set([...(app ? [app.scope] : []), ...appScopes(me, scopes).filter((s) => !app || (!isLocked(s) && (justMe(app) || !s.startsWith('personal:'))))])];
   const [scope, setScope] = useState(app?.scope ?? (start && groups.includes(start.scope) ? start.scope : groups[0]));
   const [rows, setRows] = useState<Row[]>(() => (app?.boards ?? start?.boards ?? []).flatMap((id) => { const b = boards.find((x) => x.board.id === id); return b ? [{ key: id, id, name: b.board.name }] : []; }));
   const [fresh, setFresh] = useState(''), [template, setTemplate] = useState('blank');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const mine = justMe({ scope }), full = rows.length >= MAX_APP_BOARDS;
-  const free = boards.filter((b) => { const at = appOf(b.board.id, apps, mine); return !rows.some((r) => r.id === b.board.id) && (at ? at.id === app?.id : mine || !taken.includes(b.board.id)); });
+  const free = boards.filter((b) => (isLocked(scope) ? b.board.scope === scope : !isLocked(b.board.scope))).filter((b) => { const at = appOf(b.board.id, apps, mine); return !rows.some((r) => r.id === b.board.id) && (at ? at.id === app?.id : mine || !taken.includes(b.board.id)); });
   const move = (n: number, by: number) => { const next = [...rows]; const [r] = next.splice(n, 1); next.splice(n + by, 0, r); setRows(next); };
   const addNew = () => { if (!fresh.trim()) return; setError(''); setRows([...rows, { key: newRecordId(), name: fresh.trim(), template }]); setFresh(''); setTemplate('blank'); };
   const save = async (e: React.FormEvent) => {
@@ -164,7 +167,7 @@ export function AppEditor({ me, app, start, apps, taken, boards, people, scopes,
         <div className="sm:col-span-2"><IconPicker value={icon} onChange={setIcon} /></div>
       </div>
       <div className={`${card} space-y-3`}>
-        <div><h3 className="text-sm font-bold">Boards in it</h3><p className="text-xs text-slate-400">Each has its own tab, in this order. Who can open a board is set on the board.</p></div>
+        <div><h3 className="text-sm font-bold">Boards in it</h3><p className="text-xs text-slate-400">Each has its own tab, in this order. {isLocked(scope) ? 'They’re locked with the app.' : 'Who can open a board is set on the board.'}</p></div>
         {!rows.length && <p className="text-xs text-slate-400">None yet.</p>}
         <ol className="space-y-2">{rows.map((r, n) => <li key={r.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/50 p-2.5"><span className="min-w-0 flex-1 break-words text-sm font-semibold">{r.name}{!r.id && <span className="font-normal text-slate-400"> (new)</span>}</span>
           <button type="button" aria-label={`Move ${r.name} up`} disabled={!n} onClick={() => move(n, -1)} className={quiet}><ArrowUp className="h-3.5 w-3.5" /></button>
@@ -184,13 +187,13 @@ export function AppEditor({ me, app, start, apps, taken, boards, people, scopes,
 }
 
 /** Groups someone can make an app for: their own, or anybody's if they manage people. */
-export const appScopes = (me: EmployeeProfile, scopes: string[]) => scopes.filter((s) => canApprove(me) || s.startsWith('personal:'));
+export const appScopes = (me: EmployeeProfile, scopes: string[]) => [...scopes.filter((s) => canApprove(me) || s.startsWith('personal:')), ...ownGroups(me)];
 
 export function WhoFor({ me, people, groups, scope, choose, onChange }: { me: EmployeeProfile; people: EmployeeProfile[]; groups: string[]; scope: string; /** Nothing's picked until they do. */ choose?: boolean; onChange: (s: string) => void }) {
   return (
     <div className="space-y-1">
       <label className={label}>Who it’s for<select className={input} value={scope} onChange={(e) => onChange(e.target.value)}>{choose && <option value="">Choose…</option>}{groups.map((s) => <option key={s} value={s}>{scopeLabel(s, people)}</option>)}</select></label>
-      <p className="text-xs text-slate-400">{!canApprove(me) ? 'Someone who manages people can make one for others.' : scope && !scope.startsWith('personal:') ? 'This isn’t a lock. With team sync on, everyone in your shared space receives the records.' : ''}</p>
+      <div className="text-xs text-slate-400">{isLocked(scope) ? <><WhoReads scope={scope} /> New, so don’t rely on it yet for anything that would do real harm if it got out. Forms and recorded time don’t work in it.</> : !canApprove(me) ? 'Someone who manages people can make one for others.' : scope && !scope.startsWith('personal:') ? 'This isn’t a lock. With team sync on, everyone in your shared space receives the records. To keep it to a few people, make a group first, under Management, Who can see what. In the simple view, More, then Show everything, brings up Management.' : ''}</div>
     </div>
   );
 }

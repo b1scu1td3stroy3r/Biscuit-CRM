@@ -57,7 +57,7 @@ Invoices are with customers, not money, because sales and service need to see wh
 
 A branch or region is another **Customers** folder. Leeds never receives Bristol's.
 
-For a few people and one subject, such as grievances, a folder is more than is needed. The suggestion is to [lock a private app](private-apps.md) instead.
+For a few people and one subject, such as grievances, a folder is more than is needed. [Lock a private app](private-apps.md) instead.
 
 **Every record has one home.** Its kind decides which, and if you can open two of the same kind, Biscuit asks when you make it.
 

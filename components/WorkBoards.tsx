@@ -25,7 +25,9 @@ import { allWrong, Checks, NeedsMore, saySum, Sum, typed } from '../packages/sto
 import BoardRules from './BoardRules';
 import { CheckRow, SumsEditor } from './BoardSums';
 import { AppFromFile, AppText, OpenAppFile } from './AppFromFile';
+import { isLocked } from '../packages/storage/src/privateApps';
 import { Photos } from './BoardPhotos';
+import { ClashNote, Padlock, Strays } from './PrivateApps';
 import { AppEditor, AppPage, AppPic, appScopes, IconPicker, WhoFor } from './OwnApps';
 import { BoardForms, ItemStanding } from './TeamForms';
 import Portfolio from './Portfolio';
@@ -73,8 +75,8 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
     if (!me) return;
     const s = liveQuery(async () => {
       const [boards, apps, held, hidden, people, contacts, said, seen] = await Promise.all([loadWorkBoards(me), loadApps(me), taken(), hiddenApps(), db.employees.toArray(), db.contacts.toArray(), db.workComments.toArray(), db.settings.get(SEEN_KEY)]);
-      const mine = new Set(boards.flatMap((b) => b.items.map((i) => i.id)));
-      const comments = said.map(cleanComment).filter((c): c is WorkComment => !!c && mine.has(c.itemId)).sort((a, b) => a.at.localeCompare(b.at));
+      const mine = new Map(boards.flatMap((b) => b.items.map((i) => [i.id, i.locked] as const)));
+      const comments = said.map(cleanComment).filter((c): c is WorkComment => !!c && mine.has(c.itemId) && c.locked === mine.get(c.itemId)).sort((a, b) => a.at.localeCompare(b.at));
       const rows = await linkRows(boards.map((b) => b.board));
       return { rows, approver: canApprove(me), comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, apps, taken: held, hidden, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
     }).subscribe({ next: setD, error: () => setFailed(true) });
@@ -147,12 +149,13 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
           </ul>}
         </div>
       )}
+      <Strays me={me} people={d.people} />
       {d.apps.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-bold">Apps</h3>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{d.apps.map((a) => {
             const late = d.boards.filter((b) => a.boards.includes(b.board.id)).reduce((n, b) => n + summarise(b.board, b.items, today()).late, 0);
-            return <li key={a.id}><button onClick={() => onApp(a.id)} className={`${card} flex h-full w-full items-start gap-3 text-left hover:border-slate-600`}><span className="mt-0.5 text-amber-300"><AppPic icon={a.icon} className="h-5 w-5" /></span><span className="min-w-0 space-y-1"><span className="block break-words text-sm font-bold">{a.name}</span>{a.about && <span className="block text-xs text-slate-400">{a.about}</span>}<span className="block text-xs text-slate-300">{a.boards.length} {a.boards.length === 1 ? 'board' : 'boards'}{late > 0 && <b className="text-rose-300">, {late} late</b>}</span><span className="block text-xs text-slate-500">{scopeLabel(a.scope, d.people)}{d.hidden.includes(a.id) ? '. Not in your menu' : ''}</span></span></button></li>;
+            return <li key={a.id}><button onClick={() => onApp(a.id)} className={`${card} flex h-full w-full items-start gap-3 text-left hover:border-slate-600`}><span className="mt-0.5 text-amber-300"><AppPic icon={a.icon} className="h-5 w-5" /></span><span className="min-w-0 space-y-1"><span className="block break-words text-sm font-bold">{a.name}{isLocked(a.scope) && <> <Padlock /></>}</span>{a.about && <span className="block text-xs text-slate-400">{a.about}</span>}<span className="block text-xs text-slate-300">{a.boards.length} {a.boards.length === 1 ? 'board' : 'boards'}{late > 0 && <b className="text-rose-300">, {late} late</b>}</span><span className="block text-xs text-slate-500">{scopeLabel(a.scope, d.people)}{d.hidden.includes(a.id) ? '. Not in your menu' : ''}</span></span></button></li>;
           })}</ul>
         </div>
       )}
@@ -218,18 +221,19 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {back && <button onClick={onBack} className="mb-1 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ChevronLeft className="h-3.5 w-3.5" /> {back}</button>}
-          <h2 className="text-lg font-bold">{board.name}</h2>
+          <h2 className="text-lg font-bold">{board.name}{isLocked(board.scope) && <> <Padlock /></>}</h2>
           <p className="text-xs text-slate-400">{board.about ? `${board.about} ` : ''}{scopeLabel(board.scope, d.people)}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => downloadCsv(toRows(board, shown), `${board.name.replace(/[^\w -]/g, '').trim() || 'board'}.csv`)} className={quiet}><Download className="h-3.5 w-3.5" /> Spreadsheet</button>
           {canDesign(board, me) && <button aria-pressed={rules} onClick={() => setRules(!rules)} className={rules ? `${btn} bg-slate-200 text-slate-950` : quiet}><Zap className="h-3.5 w-3.5" /> Automations</button>}
-          {canDesign(board, me) && <button aria-pressed={forms} onClick={() => setForms(!forms)} className={forms ? `${btn} bg-slate-200 text-slate-950` : quiet}><ClipboardList className="h-3.5 w-3.5" /> Forms</button>}
+          {canDesign(board, me) && !isLocked(board.scope) && <button aria-pressed={forms} onClick={() => setForms(!forms)} className={forms ? `${btn} bg-slate-200 text-slate-950` : quiet}><ClipboardList className="h-3.5 w-3.5" /> Forms</button>}
           {canDesign(board, me) && <button onClick={onDesign} className={quiet}><Settings2 className="h-3.5 w-3.5" /> Columns</button>}
-          {canDesign(board, me) && <button aria-label="Delete board" onClick={async () => { if (confirm(`Delete “${board.name}” and its ${items.length} ${items.length === 1 ? 'item' : 'items'}${board.scope.startsWith('personal:') ? '' : ', for everyone'}? This can’t be undone.`) && await act(() => deleteWorkBoard(me, board.id))) onBack(); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
+          {canDesign(board, me) && <button aria-label="Delete board" onClick={async () => { if (confirm(`Delete “${board.name}” and its ${items.length} ${items.length === 1 ? 'item' : 'items'}${board.scope.startsWith('personal:') ? '' : isLocked(board.scope) ? ', for everyone in the group' : ', for everyone'}? This can’t be undone.`) && await act(() => deleteWorkBoard(me, board.id))) onBack(); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
       </div>
 
+      {isLocked(board.scope) && <ClashNote id={board.id} />}
       {forms && <BoardForms me={me} board={{ ...board, fields: typed(board) }} people={d.people} scopes={scopesFor(me, d.people)} />}
       {rules && <BoardRules me={me} board={board} boards={d.boards} people={d.people} />}
 
@@ -428,11 +432,12 @@ function ItemPanel({ wrong, onGo, comments, board, item, d, error, set, act, me,
           <button id="board-item-close" aria-label="Close" onClick={onClose} className={`${quiet} ml-auto`}><X className="h-4 w-4" /></button>
         </div>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        {isLocked(board.scope) && <ClashNote id={item.id} item={item} board={board} />}
         <ItemStanding item={item} me={me} people={d.people} />
         {wrong.length > 0 && <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-amber-200">{wrong.map((w) => <li key={w}>{w}</li>)}</ul>}
         {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}{f.calc && !f.broken && <span className="text-slate-500"> ({saySum(f.calc, board, d.boards)})</span>}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}<OpenRow f={f} item={item} d={d} /></div>)}
         {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
-        {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
+        {!board.scope.startsWith('personal:') && !isLocked(board.scope) && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
         <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
         <p className="text-xs text-slate-500">{item.createdBy ? `Added by ${item.createdBy}` : 'Added'} on {item.createdAt.slice(0, 10).split('-').reverse().join('/')}{isDone(board, item) ? '. Finished.' : '.'} Changes save as you go.</p>
         <button onClick={async () => { if (confirm(`Delete “${item.name}”? This can’t be undone.`) && await act(() => deleteItem(me, item.id))) onClose(); }} className={`${quiet} text-rose-300`}><Trash2 className="h-3.5 w-3.5" /> Delete item</button>
@@ -539,7 +544,7 @@ function AppSetup({ me, people, app, dashboards, onClose }: { me: EmployeeProfil
             {!off && <><p className="text-xs text-slate-400">{b.about}</p><p className="text-xs text-slate-300">{b.columns.filter(([, , x]) => !(typeof x === 'string' && x.startsWith('>') && without.includes(x.slice(1)))).map(([n, , x]) => (typeof x === 'string' && x.startsWith('>') ? `${n} (from ${called(x.slice(1))})` : n)).join(', ')}</p></>}
           </li>); })}</ul>
       </div>
-      {dashboards && <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={dash} onChange={(e) => setDash(e.target.checked)} /> Put its charts on a dashboard of yours too</label>}
+      {dashboards && !isLocked(scope) && <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={dash} onChange={(e) => setDash(e.target.checked)} /> Put its charts on a dashboard of yours too</label>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button disabled={busy} className={`${btn} bg-emerald-500 text-slate-950`}>Make it</button><button type="button" onClick={() => onClose()} className={quiet}>Back</button></div>
     </form>
@@ -691,8 +696,8 @@ function Designer({ me, people, boards, start, onClose }: { me: EmployeeProfile;
   const used = (f: Field) => boards.find((b) => b.board.id === was?.id)?.items.filter((i) => i.values[f.id] !== undefined).length ?? 0;
   const saved = (f: Field) => !!was?.fields.some((x) => x.id === f.id);
   // A shared board can't become a personal one.
-  const scopes = [...new Set([...(was ? [was.scope] : []), ...scopesFor(me, people).filter((s) => !was || was.scope.startsWith('personal:') || !s.startsWith('personal:'))])];
-  const others = boards.filter((b) => b.board.id !== was?.id);
+  const scopes = was && isLocked(was.scope) ? [was.scope] : [...new Set([...(was ? [was.scope] : []), ...scopesFor(me, people).filter((s) => !was || was.scope.startsWith('personal:') || !s.startsWith('personal:'))])];
+  const others = boards.filter((b) => b.board.id !== was?.id && (!isLocked(b.board.scope) || b.board.scope === scope));
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setError('');
     const gone = (was ? typed(was) : []).filter((f) => !fields.some((x) => x.id === f.id) && used(f));
