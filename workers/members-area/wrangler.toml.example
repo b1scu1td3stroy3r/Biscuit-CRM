@@ -1,0 +1,20 @@
+# Copy to wrangler.toml. The steps are in README.md.
+name = "biscuit-members-area"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+# Only the main address. Without this, each version could have a public address of its own.
+preview_urls = false
+
+# One for each member, and one for the courses, each with its own storage. Included in Cloudflare's free plan.
+[[durable_objects.bindings]]
+name = "MEMBER"
+class_name = "Member"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Member"]
+
+# Keep this. Cloudflare's logs hold request addresses, which include sign-in links,
+# and visitors' IP addresses, for up to 7 days.
+[observability]
+enabled = false
