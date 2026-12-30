@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Which adverts pay off** (30 December 2026, experimental)
+- Add what you spent from a Google Ads or Meta file, and see the leads, customers and money each campaign brought in: Marketing → Adverts. ([guide](docs/marketing.md#adverts))
+- VAT is left out of both sides, and the same days are never counted twice.
+
 **Set-ups to reuse** (30 December 2026, experimental)
 - Save how one company is set up, and start the next from it with its own name and colour: More → Set-ups to reuse. ([guide](docs/set-ups.md))
 - Customers, money, staff, prices and web addresses never go in the file. You see what's in it before you save it.

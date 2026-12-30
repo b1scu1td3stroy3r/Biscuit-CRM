@@ -191,6 +191,31 @@ The rules: [Google's on reviews](https://support.google.com/contributionpolicy/a
 - **With the webhook relay deployed** (see workers/webhook-relay), each email carries a one-click unsubscribe link, including the header mail apps use for their own unsubscribe button. A plain link click shows a confirm button, because email scanners open links by themselves. The unsubscribe comes back to Biscuit CRM through the relay, and Biscuit CRM checks its signature before suppressing the address.
 - **Without the relay**, emails ask people to reply "unsubscribe". Record those replies under Audience.
 
+## Adverts
+
+**Experimental.** The files it's been tested with were made to match what Google and Meta say theirs look like. Real downloads haven't been tried yet.
+
+**Marketing → Adverts** shows what each advert campaign cost, next to the leads and customers it brought in. Biscuit CRM doesn't connect to Google or Meta and can't change your adverts: you download a file and choose it.
+
+1. **Tag the advert's link.** On a website form, press **Link for an advert or post** and give it a name, then use that link in the advert. If the name is the campaign's own, with dashes for spaces, they match by themselves.
+2. **Download the cost.** In Google Ads, open Campaigns, add the segment **Day**, and download a CSV. In Meta Ads Manager, add the breakdown **Day**, and export the table as a CSV. Don't open it in Excel first: that can change the dates.
+3. **Add a file**, check what it says, and press **Add it**.
+4. **Match what's left.** For each campaign, choose the link or the lead source its leads came with. A lead source suits adverts that make people ring: ask callers where they heard of you.
+
+**What to know**
+
+- **The same days are never counted twice.** Adding them again replaces them. If two files overlap and can't be untangled, Biscuit CRM refuses and says why.
+- **VAT is left out of both sides.** Google and Meta report cost before VAT, so it's compared with what customers paid before VAT. That's why these figures are lower than under Results, which includes it.
+- **Leads count from the first day the advert cost anything.** What they've paid since counts too, so a recent period will still grow.
+- **Campaigns that share a link or lead source are added together**, because their leads can't be told apart.
+- **What comes back isn't profit.** The work or goods cost you something too.
+- **A few leads prove little.** Under ten, one sale either way changes everything, and Biscuit CRM says so.
+- **Their figures won't match these.** Google and Meta count results their own way, and take credit for people who only saw an advert.
+- **By day is better.** A file with one figure for a month only counts in a period that covers the whole month.
+- **Another currency is refused**, not converted.
+- **It doesn't go in your books.** Record the bill as you would any other.
+- Files from other places work if they have a campaign column and a cost column.
+
 ## Results
 
 - Give leads a source: a campaign's code (such as `SPRINGOFFE`) or Website, Referral, Event and so on. Do it when adding the contact or under Audience.
