@@ -35,13 +35,17 @@ screen, about 6,000 requests for each computer over an 8-hour day.
 - **`/m/<subscription>/<link>`**: a person's own page to subscribe, then see or end it. No scripts. Biscuit CRM offers one with
   `PUT /subscriptions/<id>` and asks what's happened with `GET /subscriptions`, both with `PULL_TOKEN`. When someone subscribed and
   ended it is kept for good, so a cancellation can't run out. The customer's name isn't kept here.
+- **`/go/<funnel>/<page>`**: pages people go through in order. No scripts or cookies. Biscuit CRM publishes them with
+  `PUT /funnels/<funnel>` and `PULL_TOKEN`. Each page's openings join `/visits`, and a form in one goes to `/submissions`
+  as usual. `/go/<funnel>/out` counts the last button, then sends people to the address you published, and nowhere else.
 - **`/s/<survey>/<link>`**: customer surveys. No scripts. Biscuit CRM publishes them with `PUT /surveys/<survey>`
   and `PULL_TOKEN`, and signs each customer's link with `STORAGE_KEY`. Opening a link does nothing, as email
   scanners do that; the first answers sent are kept, and join `/submissions`.
 - **`/c/<form>`**: live chat, for forms that have it on. `/c/<form>/widget.js` is the button for your
   website, and costs one request each time a page with it is opened. Visitors and Biscuit CRM each keep a
   WebSocket open, which costs nothing while it's quiet. Biscuit CRM gets a one-use pass for its own from
-  `POST /chats/ticket`, with `PULL_TOKEN`. When a chat ends it joins `/submissions`.
+  `POST /chats/ticket`, with `PULL_TOKEN`. When a chat ends it joins `/submissions`. If the form has automatic replies on,
+  your help articles answer first, here on the relay. Nothing's sent to anyone else.
 - **POST `/out`**: passes one of Biscuit CRM's webhooks on to the address you chose ([docs/webhooks.md](../../docs/webhooks.md)),
   with `PULL_TOKEN`. Only to public `https://` addresses, without following redirects. Nothing is stored, and Biscuit CRM
   is told only the other app's status number.
@@ -140,8 +144,8 @@ charges $0.05 a GB (checked 27 December 2026). It needs a payment method if you 
 - Whoever controls the Cloudflare account can change the relay's code, so turn on two-factor sign-in.
 
 Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
-are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `helpRelay.ts`, `teamRelay.ts`, `relayStore.ts` and
-`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/liveChat.test.ts`, `tests/bookings.test.ts`, `tests/surveys.test.ts`, `tests/teamRelay.test.ts`, `tests/relayStore.test.ts`.
+are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `funnelRelay.ts`, `helpRelay.ts`, `teamRelay.ts`, `relayStore.ts` and
+`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/liveChat.test.ts`, `tests/bookings.test.ts`, `tests/surveys.test.ts`, `tests/funnels.test.ts`, `tests/teamRelay.test.ts`, `tests/relayStore.test.ts`.
 
 
 ## Unsubscribe links (marketing)

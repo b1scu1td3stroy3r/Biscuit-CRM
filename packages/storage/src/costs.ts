@@ -28,6 +28,7 @@ export const COSTS: Record<string, { table: string; places: Place[] }> = {
   make: { table: 'makes', places: [...WORK, { list: 'finishes', id: (f) => text(f.at), fields: ['was', 'cost'], inside: [{ list: 'used', id: bySku, fields: ['cost'] }] }] },
   purchaseOrder: { table: 'purchaseOrders', places: [{ fields: ['unitPrice', 'amount'] }, { list: 'lines', id: bySku, fields: ['unitCost'] }, { in: 'supplierInvoice', fields: ['vat', 'match'], inside: [{ list: 'lines', id: bySku, fields: ['unitCost'] }] }] },
   vendorQuote: { table: 'vendorQuotes', places: [{ fields: ['unitPrice', 'totalAmount'] }] },
+  projectCost: { table: 'projectCosts', places: [{ fields: ['expected', 'rate'] }, { list: 'other', id: (o) => text(o.id), fields: ['amount'] }] },
   // What a purchase order comes to. A quote's value is no secret.
   approval: { table: 'approvals', places: [{ when: (r) => r.kind === 'purchase_order', fields: ['amount'] }] },
 };

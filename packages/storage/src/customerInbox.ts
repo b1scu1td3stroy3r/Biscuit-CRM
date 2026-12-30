@@ -70,7 +70,7 @@ function ofEnquiry(e: Enquiry, contacts: Map<number, Contact>): InboxItem {
     about: e.via ? thread.filter((s) => s.from === 'them').at(-1)?.text || thread.at(-1)?.text || e.formName : e.booking?.cancelledAt ? 'Cancelled their meeting' : says || list(e.chat).filter((l) => l.from === 'them').at(-1)?.text || e.formName,
     owner: e.assignedTo, to: typed,
     // A live chat where we had the last word was answered there and then.
-    answered: latest(...thread.filter((s) => s.from === 'us' && !s.failed).map((s) => s.at)) > at || (list(e.chat).at(-1)?.from === 'us' && !thread.some((s) => s.from === 'them')),
+    answered: latest(...thread.filter((s) => s.from === 'us' && !s.failed).map((s) => s.at)) > at || (list(e.chat).at(-1)?.from === 'us' && !list(e.chat).at(-1)?.auto && !thread.some((s) => s.from === 'them')),
     unsure: !!c && !!typed && !sameAddress(typed, c.email),
   };
 }

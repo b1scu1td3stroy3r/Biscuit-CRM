@@ -51,6 +51,21 @@ Tick **Try two versions** on a website form to find out which brings in more enq
 
 It needs your relay to be the latest version: [deploy it again](../workers/webhook-relay/README.md#deploy) first. It's for form pages, not campaign emails, booking pages or the rest of your website.
 
+## Funnels
+
+**Marketing → Funnels** joins pages into steps, so people see one thing at a time: an offer, one of your forms, then a page to pay or book. It runs on your webhook relay; if you have one, [deploy it again](../workers/webhook-relay/README.md#deploy) first.
+
+- **Pages:** up to 8. Each is words and a button, or one of your live forms. The last can send people somewhere else, such as a Payment Link in your own Stripe account or your booking page.
+- **Enquiries** arrive as they do from the form's own page, and become leads. The next page tells people theirs arrived.
+- **Where people stop:** Biscuit CRM shows how often each page was opened and points out the one that loses the biggest share. Percentages appear after 30 openings.
+- **What it brought in:** the enquiries, who's bought since, and what they've paid on their invoices. Biscuit CRM can't tell whether somebody paid on a Payment Link, only that they pressed the button.
+- **Openings, not people:** there are no cookies, and nobody's followed from page to page. Someone who comes back, or reloads, counts twice, so take the percentages as a guide.
+- **Adverts and posts:** use **Link for an advert or post** to give each its own link. Leads from it say which.
+- **Two versions:** a form that's being tried two ways only shows version A in a funnel.
+- **Taking down a form** that's in a live funnel is refused, because the funnel would stop there.
+
+If you ask for money, say the full price, including VAT, before the button. Selling to the public online has [other rules](https://www.gov.uk/online-and-distance-selling-for-businesses) too, such as the right to cancel.
+
 ## Meeting booking
 
 Tick **Let people book a meeting** on a website form, choose your hours and publish it. **Copy the booking link** gives you a page to link to from your website, emails or social media.
@@ -76,7 +91,21 @@ Tick **Live chat too** on a website form, publish it, then **Copy the chat butto
 - **Who they are:** anyone can type any name and email. If they match a customer you have, Biscuit CRM says so, but check before you share anything private.
 - **Limits:** 30 chats at once, 200 messages in each, 1,000 characters a message, and 20 messages a minute from a visitor. Chats and forms share the limits on how many can be sent.
 
-There are no files, typing signals or automatic replies.
+There are no files or typing signals.
+
+### Automatic replies
+
+Tick **Answer from your help articles first**, under **Live chat too**, and publish the form. You need at least one [help article](help-articles.md) live, and your relay [deployed again](../workers/webhook-relay/README.md#deploy).
+
+- **Even when nobody's here:** the button on your website says **Ask us a question**, and visitors get an answer from your articles straight away.
+- **It isn't AI.** It looks for matching words, so it only ever says what you've written. When one article clearly fits, it gives the answer. When several might, it offers up to three to read. It can still pick the wrong one, because it doesn't know what words mean.
+- **It always says what it is:** each one is marked **Automatic reply**.
+- **Passing people on:** it stops when they press **I need a person**, ask for one, complain or say something that sounds urgent, when nothing matches, and after 8 replies. If you're here, you'll hear a chime. If not, they're told you'll reply by email.
+- **When you answer,** the automatic replies stop for the rest of that chat.
+- **Afterwards:** if they press **That answered it**, the enquiry goes under **Dealt with**. Anyone who leaves without saying so stays in your inbox to answer. Either way, someone new becomes a lead.
+- **Good titles matter most.** Use the question as a customer would ask it, such as "What are your opening hours?".
+
+Don't rely on it for anything where a delay could hurt someone. It tells people to ring the emergency services if they use words such as "gas leak", but it can't spot every emergency.
 
 ## Automations
 
@@ -136,6 +165,19 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit CRM: 
 - **Their link** belongs to one customer, works for 60 days and takes one set of answers. It has no name or email in it. Anyone they forward it to could answer for them. The page tells them you'll see the answers are theirs.
 - **Replies** come back to Surveys and show on the customer's panel. A score of 1 or 2 is flagged for a call until someone marks it dealt with or opens a ticket.
 - **Keep it to asking how it went.** Adding an offer or a promotion makes it marketing, which needs their consent.
+
+## Reviews
+
+**Marketing → Reviews** asks customers for a public review on Google, Trustpilot or anywhere else with a page for it. It needs no relay and no account with anybody.
+
+- **Set it up:** press **Add a review page** and paste the link where people write one. The email's already written.
+- **Who to ask:** customers with a job finished or an order sent out in the last 30 days, or anyone you pick. Nobody is asked more than once in 90 days, and people who've unsubscribed or asked not to be emailed are left out. You press **Ask**; nothing goes by itself.
+- **Ask everyone.** Google doesn't allow asking only happy customers, or offering anything for a review. So the list takes no notice of what people said in a survey, and you're warned if the email looks as if it does either. It's a check for certain words, so read it yourself too.
+- **What's been said:** Biscuit CRM can't read review sites. Copy a review in when you get one, and it stays on the list until you've answered it or said it doesn't need an answer. You post the answer on the site yourself.
+- **The average** is of the reviews you've added, not your rating on the site.
+- **Is it marketing?** It could be seen that way, because reviews promote your business. If you're unsure, only ask people who've agreed to hear from you, and always stop when someone asks.
+
+The rules: [Google's on reviews](https://support.google.com/contributionpolicy/answer/7400114) and the [CMA's guidance on fake reviews](https://www.gov.uk/government/publications/fake-reviews-cma208).
 
 ## Consent (UK PECR and GDPR)
 

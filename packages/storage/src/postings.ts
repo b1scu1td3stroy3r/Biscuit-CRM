@@ -51,6 +51,8 @@ export const SOURCE = {
   till: (shiftId: string, key: string) => `till:${shiftId}:${key}`,
   ticket: (session: string) => `ticket:${session}`,
   ticketRefund: (session: string) => `ticketback:${session}`,
+  course: (session: string) => `course:${session}`,
+  courseRefund: (session: string) => `courseback:${session}`,
   opening: 'opening',
 };
 

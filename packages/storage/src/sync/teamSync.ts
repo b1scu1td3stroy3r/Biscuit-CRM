@@ -26,7 +26,7 @@ import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
-import { folderSyncStore, webDavSyncStore } from '../ownStorage';
+import { FOLDER_NEEDS_PERMISSION, folderState, folderSyncStore, webDavSyncStore } from '../ownStorage';
 import type { CanOpen, ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
@@ -69,17 +69,22 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', matchAlso: samePersonByName, automatic: asSignedIn, refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } },
   { entityType: 'project', table: 'projects', key: 'auto' },
   { entityType: 'itTicket', table: 'itTickets', key: 'auto', refs: { assignedTechId: { entityType: 'employee' } } },
+  { entityType: 'goodsBack', table: 'goodsBack', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'fault', table: 'faults', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  // Security incidents (securityIncidents) are left out on purpose: they stay where they're written.
+  { entityType: 'itItem', table: 'itItems', key: 'text', refs: { holderId: { entityType: 'employee' }, peopleIds: { entityType: 'employee', many: true } } },
   { entityType: 'customerTicket', table: 'customerTickets', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'template', table: 'templates', key: 'auto' },
   { entityType: 'stockItem', table: 'inventory', key: 'auto', localOnly: COUNT_FIELDS },
   { entityType: 'giftAidClaim', table: 'giftAidClaims', key: 'auto' },
-  { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
+  { entityType: 'vendor', table: 'procurementVendors', key: 'text', madeApart: true },
   { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
   { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
   { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', matchBy: 'portalOrderId', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // What people are paid stays on the device that recorded it: a space is open to every department in it.
   { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
+  { entityType: 'projectCost', table: 'projectCosts', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // Claims and receipts are shared once they're sent for approval, never while they're being written.
   { entityType: 'expenseClaim', table: 'expenseClaims', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (c) => c.status === 'draft' },
   { entityType: 'expenseReceipt', table: 'expenseReceipts', key: 'text', isPrivate: (r) => !r.sent },
@@ -120,6 +125,17 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'portalReply', table: 'portalReplies', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'deal', table: 'deals', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
+  { entityType: 'customerCourse', table: 'customerCourses', key: 'text' },
+  // Only these: the rest is what this computer has seen in the members' area.
+  { entityType: 'courseAccess', table: 'courseAccess', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['memberId', 'contactId', 'email', 'madeAt', 'by', 'ended', 'updatedAt'] },
+  { entityType: 'courseGrant', table: 'courseGrants', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['memberId', 'contactId', 'courseId', 'until', 'givenAt', 'by', 'sale', 'was', 'updatedAt'] },
+  { entityType: 'courseFile', table: 'courseFiles', key: 'text' },
+  { entityType: 'courseSale', table: 'courseSales', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'courseAsk', table: 'courseAsks', key: 'text', matchBy: 'id' },
+  { entityType: 'funnel', table: 'funnels', key: 'text' },
+  { entityType: 'reviewPlace', table: 'reviewPlaces', key: 'text' },
+  { entityType: 'reviewAsk', table: 'reviewAsks', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'publicReview', table: 'publicReviews', key: 'text' },
   { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true }, codeFor: { entityType: 'contact' } } },
   { entityType: 'bundle', table: 'bundles', key: 'text' },
   // Your own stay on the computer they were made on. Uses are one row per computer a month, with no names.
@@ -212,7 +228,8 @@ export function several(label: string): string {
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', socialPost: 'Social media post', socialPic: 'Picture for a post', website: 'Website', webPage: 'Website page', webPic: 'Website picture', happening: 'Event', guest: 'Event guest', tillShift: 'Till', tillSale: 'Till sale', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
+  courseSale: 'Course sale', courseFile: 'Picture or file for a course', projectCost: 'Project’s costs',
+  customerCourse: 'Course for customers', courseAccess: 'Way into a course', courseGrant: 'Somebody’s course', courseAsk: 'Request for a course link', funnel: 'Funnel', goodsBack: 'Goods sent back', fault: 'Fault', itItem: 'IT record', reviewPlace: 'Review page', reviewAsk: 'Review request', publicReview: 'Review', creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
   employee: 'Staff member', callLog: 'Call log', phoneEvent: 'Incoming call', phoneSetup: 'Ring-back settings', callCampaign: 'Calling campaign', campaignPerson: 'Person to ring', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingPic: 'Training picture', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
@@ -679,6 +696,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const places = placesOf(s);
       let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
       let unreachable: StorageError | null = null;
+      // Chrome can take the permission back when the page reloads. Reading fails too, so this isn't someone who can only view.
+      if (s.provider === 'folder') {
+        const folder = await folderState('team');
+        if (folder.name && !folder.allowed) throw new Error(FOLDER_NEEDS_PERMISSION);
+      }
       for (const place of places) {
         if (s.provider === 'folder' || s.provider === 'webdav') {
           let gone = false;
@@ -988,9 +1010,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
 const versionsOf = (r: SyncedRecord) => [{ version: r.version, deleted: r.deleted, data: r.data }, ...r.conflicts];
 
 /** Nothing for a person to choose between: the versions only differ in when they were saved. */
-export function sameContents(versions: { deleted: boolean; data: Record<string, unknown> }[]): boolean {
+export function sameContents(versions: { deleted: boolean; data: Record<string, unknown> }[], when: string[] = ['updatedAt']): boolean {
   if (versions.some((v) => v.deleted)) return false;
-  const text = (d: Record<string, unknown>) => JSON.stringify(Object.keys(d).filter((k) => k !== 'updatedAt' && d[k] !== undefined).sort().map((k) => [k, d[k]]));
+  const text = (d: Record<string, unknown>) => JSON.stringify(Object.keys(d).filter((k) => !when.includes(k) && d[k] !== undefined).sort().map((k) => [k, d[k]]));
   return new Set(versions.map((v) => text(v.data || {}))).size === 1;
 }
 
@@ -1010,7 +1032,8 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
+    // Two people can each have added a supplier from the same list, at different times.
+    const data = sameContents(versions, r.entityType === 'vendor' ? ['updatedAt', 'recordedAt'] : undefined) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

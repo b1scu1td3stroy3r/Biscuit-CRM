@@ -9,6 +9,55 @@
 - You can record time on a private item. Only the group sees it, and it can't be billed or put against a customer.
 - Everyone in the group needs this version to see forms, requests and time.
 
+**Project costs, and "what if"** (30 December 2026)
+- Money → **Project costs**: add up the jobs, bills, expenses and time on a whole project, and see what's left of its price. ([guide](docs/project-costs-and-what-if.md))
+- It warns you before a project goes over what you expected, and says so if a cost is missing.
+- Money → **What if**: try a price rise, a lost customer, somebody new or a loan, and see the next 12 months with and without it.
+- Neither changes your books. No accountant has checked them yet.
+
+**Team sync: somebody added on two computers before sharing** (30 December 2026)
+- If the same person was on two computers’ rosters before they started sharing, those computers no longer keep re-sending every quote, task, leave request and board that names them, once a minute. It used up storage requests and could turn an ordinary deletion into a question about two versions.
+- Somebody who joins that team later no longer gets that person on their roster twice.
+- Everyone needs to reload Biscuit CRM to stop the re-sending.
+
+**Courses: pictures, files, questions and certificates** (30 December 2026, experimental)
+- Lessons can have a picture, files to download, and a question to get right before moving on. ([guide](docs/courses-for-customers.md))
+- Customers can ask you about a lesson. It arrives as a support ticket.
+- Tick a box to let people make a certificate at the end.
+- Pictures and questions come across when you start from a staff course.
+- **Deploy your members' area again** to use these.
+
+**Selling courses, in test mode** (30 December 2026, experimental)
+- Give a course a price, share its link, and people can buy it and start reading with Biscuit CRM closed. ([guide](docs/courses-for-customers.md#selling-a-course))
+- Buyers become customers, get a confirmation by email, and can ask for their money back within 14 days of it.
+- **Only Stripe's test payments work for now.** Real ones are switched off until the refund wording and the tax have been checked.
+- **Deploy your members' area again** to try it.
+
+**A shared folder that needs permission again** (30 December 2026)
+- If your browser wants permission to use your team’s shared folder again, a notice on every screen now says you’re not getting each other’s changes. Before, only the Team sync screen did, so sharing could stop without anyone noticing.
+- The privacy page no longer says project dates are added to your calendar, because they aren’t.
+
+**Google: old permissions aren’t carried over** (30 December 2026)
+- Signing in with Google no longer brings back permissions Biscuit CRM has stopped asking for, such as the whole of your Google Drive. If you connected Google before 28 December, disconnect it and connect again.
+- After disconnecting Google, or on a new computer, press Allow email sending again if you send email from Biscuit CRM.
+
+**Fixes from an end-to-end test on two accounts** (30 December 2026)
+- Two people who import the same suppliers before sharing no longer get every supplier twice. Ones already listed twice stay until you sort them out.
+- Restoring a backup says when it has switched your automations and messages to other apps off, so you know to switch them back on.
+- Amounts below zero in Finance read -£183.28, not £-183.28.
+- The month-end check no longer sends a team that doesn’t share its accounts to another computer, where it wouldn’t run either.
+- The list of backups shows a new one straight away.
+
+**Courses for customers** (30 December 2026, experimental)
+- Marketing → **Courses**: write a course or a guide, choose which customers can open it and for how long, and see which lessons they've finished. ([guide](docs/courses-for-customers.md))
+- Customers read it on a private page and sign in with a link you email them, so there's no password.
+- You can start from a course written for staff.
+- It says so if what's online isn't what you published.
+- It needs a members' area on your own free Cloudflare account. You can't charge for a course yet.
+
+**“Ask about your money” understands “can I cover my bills”** (29 December 2026)
+- Questions like can I cover my bills, can we afford the wages, or can I pay my suppliers now get the cash-flow answer, instead of being turned away.
+
 **Subscriptions sold to people: clearer, and fairer when an email is late** (29 December 2026)
 - If the email with what they agreed to goes late, or the one after a year renews, they have 14 days from the day it goes. The email, their page and the refund all go by that. Before, a late one could give a date that had passed.
 - They're emailed when you end their subscription, not only when they do.
@@ -18,6 +67,47 @@
 
 **Team sync: retire the oldest change files** (29 December 2026)
 - The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
+
+**Courses for customers: the locks** (30 December 2026, not usable yet)
+- The first part of a members' area, where customers will be able to open courses they've bought or been given. It lets people in and decides what they can open. Nothing in Biscuit CRM uses it yet. ([design](docs/customer-courses.md))
+
+**Automatic replies in live chat** (30 December 2026)
+- Tick **Answer from your help articles first** on a form with live chat, and visitors get an answer straight away, even when nobody's here. ([guide](docs/marketing.md#automatic-replies))
+- It isn't AI and costs nothing: it only says what you've written in your help articles.
+- Anyone can ask for a person, and people it couldn't help stay in your inbox.
+- **Deploy your relay again** to use it, and have everyone who answers chats reload Biscuit CRM.
+
+**Funnels** (30 December 2026)
+- Marketing → **Funnels** joins pages into steps: an offer, one of your forms, then a page to pay or book. ([guide](docs/marketing.md#funnels))
+- See how many people reach each page and which one loses the most, with no cookies.
+- **Deploy your relay again** to use them.
+
+**Commission, and customers who might leave** (30 December 2026)
+- Management → **Commission** works out what each person has earned, with split sales, better rates and bonuses, for a director to agree and give to payroll. It stays on one computer. ([guide](docs/commission.md))
+- Late payments, refunds and changed splits put themselves right the month after. Agreed months never change.
+- **Quotes** points out customers who might leave, and says why.
+
+**Quality** (30 December 2026)
+- A new screen for what went wrong, why, and what will stop it. A fault only closes once somebody has checked the fix worked. ([guide](docs/quality.md))
+- It suggests faults from failed deliveries, returns and complaints, and shows what keeps happening.
+- Give a purchase order a promised day, and see how often each supplier is late.
+
+**Warehouse: rounds, counts and returns** (30 December 2026)
+- **Pick a round** walks you round once for several orders, shelf by shelf, with how many go to each. ([guide](docs/warehouse.md#pick-a-round))
+- **To do** lists a few items to count, picking shelves to top up, and what could run out before more arrives.
+- **Sent back** keeps returns out of stock until somebody has checked them. The credit note afterwards won't put them in twice.
+- Putting something away suggests a shelf.
+
+**Kit, access and security** (30 December 2026)
+- IT Helpdesk has a list of the business's kit, its software and who can get into it, backups made elsewhere, changes to agree, and security incidents. ([guide](docs/it-register.md))
+- **Needs doing** says what's been missed: a leaver with a laptop, a backup nobody has restored, a renewal about to go through.
+- A leaver's checklist shows what they still have. A starter can be given the same systems as a colleague.
+- Security incidents stay on your computer, with a 72-hour clock when people's personal details may be involved.
+
+**Ask for reviews** (30 December 2026)
+- Marketing → **Reviews** asks customers for a public review on Google, Trustpilot or anywhere else, once a job's finished or an order's gone out. No relay needed. ([guide](docs/marketing.md#reviews))
+- It asks happy and unhappy customers alike, because Google doesn't allow anything else, and warns you if the email seems to offer something for a review.
+- Copy in the reviews you get, and Biscuit CRM keeps the ones you haven't answered on a list.
 
 **Private apps** (29 December 2026, experimental)
 - Make a new app that only a group can read. Everything in it is encrypted before it leaves your computer, so nobody else in your team receives it, directors included. ([guide](docs/private-apps.md))

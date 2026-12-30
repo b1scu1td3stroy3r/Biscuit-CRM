@@ -21,6 +21,7 @@ import { BoardItems } from './BoardItems';
 import { useOpenRecord } from './openRecord';
 import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
+import { setDueBy } from '../packages/storage/src/faults';
 import type { QualityCheck } from '../packages/storage/src/qualityChecks';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 import { home, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
@@ -156,6 +157,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
             return (
               <div key={po.id} className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs"><div className="font-bold text-white"><span className="font-mono text-indigo-300">{po.poNumber}</span> · {po.vendorName || 'No supplier'}</div><div className="text-[11px] text-slate-400">{lines.map(l => `${l.receivedQty}/${l.quantity} ${l.name}`).join(' · ')}</div></div>
+                <label className="ml-auto flex items-center gap-1.5 text-[11px] text-slate-400">Promised for<input type="date" aria-label={`Day ${po.poNumber} was promised for`} value={(po as any).dueBy || ''} onChange={e => { void setDueBy(po.id, e.target.value).catch(x => say('error', x instanceof Error ? x.message : String(x))); }} className={`${input} !w-auto ${(po as any).dueBy && (po as any).dueBy < dayHere() ? '!text-rose-300' : ''}`} /></label>
                 <button onClick={() => setReceiving(po)} className={`${btn} bg-emerald-600 text-white`}><PackagePlus className="w-3.5 h-3.5" /> Record delivery</button>
               </div>
             );

@@ -9,10 +9,11 @@
 // Every address is in ROUTES, and nothing outside it is answered. The tests
 // need an attack for each one, so a new route fails them until it has some.
 
-import { CORS, hmacHex, json, timingSafeEqualStr } from './edgeWorkerRelay';
+import { CORS, json, timingSafeEqualStr } from './edgeWorkerRelay';
 import { formToken, lockAsk, lockFile, lockReply, openPortalFile, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
+import { addressHash, oneLine, page, read, readBytes, download } from './privatePage';
 import { digitsAdd } from './signingCode';
-import { canAnswer, canSign, cleanCopy, copyHtml, pageHtml, plainName, sayer, type PortalCopy } from './portalPage';
+import { canAnswer, canSign, cleanCopy, copyHtml, plainName, sayer, type PortalCopy } from './portalPage';
 import { checkHtml, freshEnough, MAX_NOTE, MAX_PO, orderBody, readChecked, readList } from './portalOrder';
 import { DEVICE_LIFE, INBOX, MAX_PORTAL_FILE, PortalStore, type InboxStore } from './portalStore';
 
@@ -62,23 +63,6 @@ export type RouteName = keyof typeof ROUTES;
 export interface PortalEnv {
   /** Biscuit sends this to publish and remove. It can't read a copy or open a link. */
   PUBLISH_TOKEN: string;
-}
-
-function page(title: string, body: string, status = 200, headers: Record<string, string> = {}, lang?: string): Response {
-  const nonce = newPortalSecret();
-  return new Response(pageHtml(title, body, nonce, lang), {
-    status,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
-      // Not no-referrer: with that, browsers send "Origin: null" with this page's own forms, and those are refused.
-      'Referrer-Policy': 'same-origin',
-      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
-      'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin',
-      'Strict-Transport-Security': 'max-age=31536000',
-      ...headers,
-    },
-  });
 }
 
 // Each of these is the same whatever the reason, so nobody learns whether a customer, link or device exists.
@@ -152,32 +136,8 @@ export async function handlePortalRequest(request: Request, env: PortalEnv, send
   return new Response(answer.body, { status: answer.status, headers });
 }
 
-/** Reads a body, or gives null if it's over the limit. Stops there, so a length that lies can't fill the memory. */
-async function readBytes(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
-  if (Number(request.headers.get('content-length') || 0) > max) return null;
-  const parts: Uint8Array[] = [], from = request.body?.getReader();
-  let n = 0;
-  for (;;) {
-    const got = await from?.read();
-    if (!got || got.done) break;
-    n += got.value.length;
-    if (n > max) { await from!.cancel().catch(() => {}); return null; }
-    parts.push(got.value);
-  }
-  const out = new Uint8Array(n);
-  n = 0;
-  for (const p of parts) { out.set(p, n); n += p.length; }
-  return out;
-}
-async function read(request: Request, max: number): Promise<string | null> { const b = await readBytes(request, max); return b && new TextDecoder().decode(b); }
-/** A name that's safe in a header. Browsers use the second one, which keeps accents. */
-const download = (name: string) => `attachment; filename="${name.replace(/[^\w. -]/g, '_') || 'file'}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`;
 const isLocked = (v: any, copy: boolean): v is Locked =>
   !!v && typeof v === 'object' && /^[\w-]{16}$/.test(v.iv) && typeof v.data === 'string' && /^[\w-]{22,}$/.test(v.data) && (copy ? /^[\w-]{87}$/.test(v.from) : v.from === undefined);
-
-const oneLine = (s: string | null, max: number) => (s || '').replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, max);
-/** Enough to recognise an address for 10 minutes, and not to learn it. IPv6 goes by network, because one person has billions. */
-const addressHash = (request: Request, token: string) => { const ip = request.headers.get('cf-connecting-ip') || ''; return hmacHex(token, `ask|${ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip}`); };
 
 /** An object holds either one customer (`store`) or the inbox, never both. `token` is the publishing token. */
 export interface PortalDesk { store: PortalStore; inbox: InboxStore; token: string }

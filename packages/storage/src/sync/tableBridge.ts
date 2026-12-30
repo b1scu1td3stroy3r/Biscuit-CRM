@@ -55,6 +55,12 @@ export interface TableSpec {
    * same thing anyway, and whose details to keep. Only used if one row fits.
    */
   matchAlso?: (mine: Row, theirs: Row) => 'ours' | 'theirs' | null;
+  /**
+   * Two computers can each make the same one, with the same ID, before they share
+   * anything. The first time they meet, neither is an edit of the other: if they
+   * differ, somebody is asked, rather than whoever shares last winning.
+   */
+  madeApart?: boolean;
   /** Made by Biscuit rather than a person, so it gives way to one that wasn't. */
   automatic?: (row: Row) => boolean;
   /** Records that must never leave the device, such as someone's wages. */
@@ -361,7 +367,8 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
       // instead of silently replacing a colleague's change.
       const now = engine.get(syncId);
       const missed = !forgotten && now && row.syncVersion && row.syncVersion !== now.version && (now.deleted || fingerprint(syncableData(spec, now.data)) !== row.syncHash);
-      const saved = engine.put(spaceId, spec.entityType, syncId, data, missed ? { basedOn: row.syncVersion } : {});
+      const apart = spec.madeApart && now && !now.deleted && !row.syncVersion;
+      const saved = engine.put(spaceId, spec.entityType, syncId, data, apart ? { basedOn: null } : missed ? { basedOn: row.syncVersion } : {});
       await local.update(keyOf(row), { syncHash: hash, syncVersion: saved.version });
       recorded++;
     }
@@ -479,9 +486,10 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       } else {
         delete incoming.id;
       }
-      await local.add(incoming);
+      const key = await local.add(incoming);
+      if (incoming.id == null && key != null) incoming.id = key;
       // Two people's copies of one thing can arrive together, so the second has to find the first.
-      const m = spec.key === 'text' ? matchOf(incoming) : null;
+      const m = keyOf(incoming) != null ? matchOf(incoming) : null;
       if (m && !byMatch.has(m)) byMatch.set(m, incoming);
       meta.known[r.id] = true;
       applied.added++;
@@ -537,10 +545,13 @@ export function buildRefIndex(rowsByType: Record<string, Row[]>): RefIndex {
     const b = new Map<string, unknown>();
     for (const r of rows) {
       if (!r.syncId || r.id == null || r.isDeleted) continue;
-      a.set(String(r.id), r.syncId);
+      const aliases: string[] = Array.isArray(r.syncAliases) ? r.syncAliases : [];
+      // Somebody added on two computers has two IDs. Every computer has to use the same one in
+      // links to them, or each would correct the other's for ever, so it's the first in order.
+      a.set(String(r.id), aliases.reduce((x, y) => (y < x ? y : x), r.syncId as string));
       b.set(r.syncId, r.id);
       // A teammate's record for the same person points here too.
-      if (Array.isArray(r.syncAliases)) for (const alias of r.syncAliases) if (!b.has(alias)) b.set(alias, r.id);
+      for (const alias of aliases) if (!b.has(alias)) b.set(alias, r.id);
     }
     toSync.set(type, a);
     toLocal.set(type, b);

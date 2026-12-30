@@ -8,6 +8,7 @@ import { liveQuery } from 'dexie';
 import { MessageCircle, Minus, Send } from 'lucide-react';
 import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
+import { lineText } from '../packages/storage/src/webForms';
 import { sameCustomers } from '../packages/storage/src/customerChecks';
 import { answerAs, chatState, endChat, goAway, goHere, onChat, say, stepOut, waiting, wasHere, whenSaid } from '../packages/storage/src/liveChat';
 
@@ -125,7 +126,7 @@ export default function LiveChat({ contacts, onOpenContact, currentUser }: { con
             <button onClick={() => setNote(endChat(chat.id) ? '' : 'Biscuit CRM isn’t connected to your relay, so that chat can’t be ended yet.')} className="px-2 py-1 rounded-lg bg-slate-800 font-bold">End chat</button>
           </div>
           <div ref={log} role="log" aria-label={`Chat with ${chat.name}`} tabIndex={0} className="flex-1 min-h-[10rem] overflow-y-auto p-3 space-y-2">
-            {lines.map(l => <div key={l.id} className={`max-w-[85%] w-fit px-2.5 py-1.5 rounded-xl whitespace-pre-wrap break-words ${l.from === 'us' ? 'ml-auto bg-emerald-800 text-white' : 'bg-slate-800'} ${l.sending ? 'opacity-60' : ''}`}><span className="block text-[10px] text-slate-300">{l.name} · {l.sending ? 'sending' : time(l.at)}</span>{l.text}</div>)}
+            {lines.map(l => <div key={l.id} className={`max-w-[85%] w-fit px-2.5 py-1.5 rounded-xl whitespace-pre-wrap break-words ${l.auto ? 'ml-auto border border-slate-600 text-slate-200' : l.from === 'us' ? 'ml-auto bg-emerald-800 text-white' : 'bg-slate-800'} ${l.sending ? 'opacity-60' : ''}`}><span className="block text-[10px] text-slate-300">{l.name} · {l.sending ? 'sending' : time(l.at)}</span>{lineText(l)}</div>)}
           </div>
           <form onSubmit={send} className="flex items-end gap-2 p-3 border-t border-slate-800">
             <textarea data-quick-customer={known?.id} aria-label={`Reply to ${chat.name}`} rows={2} maxLength={1000} value={drafts[chat.id] || ''} onChange={e => setDrafts(d => ({ ...d, [chat.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5" />

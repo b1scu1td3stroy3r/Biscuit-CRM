@@ -6,6 +6,10 @@ import { handleRelayRequest, newStorageKey } from '../packages/storage/src/edgeW
 import { FormEnv, handleFormRequest, PER_ADDRESS } from '../packages/storage/src/formRelay';
 import { chatState, checkMissed, goAway, goHere, hear, say, waiting } from '../packages/storage/src/liveChat';
 import { cleanForm } from '../packages/storage/src/webForms';
+import { autoReply, MOST_AUTO } from '../packages/storage/src/chatAnswers';
+import { pickAnswer, plainStart } from '../packages/storage/src/helpArticles';
+import { newRecordId } from '../packages/storage/src/contract/ids';
+import { inboxItems } from '../packages/storage/src/customerInbox';
 import { chatCode, collectEnquiries, newWebForm, publishForm, receive } from '../packages/storage/src/webFormStore';
 
 const KEY = newStorageKey();
@@ -218,7 +222,109 @@ describe('what a stranger can’t do', () => {
   });
 });
 
+describe('automatic replies', () => {
+  const HOURS = { title: 'What are your opening hours?', topic: '', body: 'We’re open **9 to 5**, Monday to Friday.', updated: '' };
+  const TILES = { title: 'Choosing kitchen tiles', topic: '', body: 'Porcelain lasts. '.repeat(60), updated: '' };
+  const setUp = async (articles: object[] = [HOURS, TILES]) => {
+    const ids = articles.map(() => newRecordId());
+    await r.env.RELAY_KV.put('hs:site', JSON.stringify({ business: 'Oak' }));
+    for (const [i, a] of articles.entries()) await r.env.RELAY_KV.put(`ha:${ids[i]}`, JSON.stringify(a));
+    await db.helpArticles.put({ id: newRecordId(), ...HOURS, publishedAt: 'x', createdAt: 'x', updatedAt: 'x' });
+    return { f: await make({ answers: true }), ids };
+  };
+  const ask = (f: { id: string }, message: string) => r.start(f.id, { extra: { message } });
+
+  it('answers with nobody here, and one they say worked is dealt with', async () => {
+    const { f } = await setUp();
+    expect(await (await r.call(`/c/${f.id}/widget.js`)).text()).toContain('"label":"Ask us a question"');
+    expect(await (await r.call(`/c/${f.id}`)).text()).toMatch(/"open":true[\s\S]*/);
+    const v = await r.visitor(f.id, await ask(f, 'What are your opening hours'));
+    expect(v.last('all')).toMatchObject({ here: false, auto: true, lines: [{ from: 'them' }, { from: 'us', name: 'Automatic reply', auto: 'answer', text: 'What are your opening hours?\n\nWe’re open 9 to 5, Monday to Friday.' }] });
+    await r.desk.said(v, '{"t":"solved"}');
+    expect([v.last('ended'), r.count('ch:')]).toEqual([{ t: 'ended' }, 0]);
+    await collectEnquiries(via);
+    const [e] = await db.enquiries.toArray();
+    expect([e.status, e.chat!.map((l) => l.auto), e.chat!.at(-1)!.text, await db.contacts.count()]).toEqual(['done', [undefined, 'answer', undefined], 'That answered it, thanks.', 1]);
+  });
+  it('left without saying it helped, they’re still waiting for you', async () => {
+    const { f, ids } = await setUp(), v = await r.visitor(f.id, await ask(f, 'Which tiles would suit a small galley'));
+    expect(v.last('all').lines[1]).toMatchObject({ text: 'These might help:', links: [{ id: ids[1], title: 'Choosing kitchen tiles' }] });
+    await r.drop(v);
+    r.pass(GONE_MS); await r.desk.tick();
+    await collectEnquiries(via);
+    const [e] = await db.enquiries.toArray();
+    expect([e.status, e.chat!.at(-1)!.text]).toEqual(['new', 'These might help:\n• Choosing kitchen tiles']);
+    const [i] = inboxItems({ enquiries: [e], tickets: [], responses: [], invites: [], portal: [], contacts: [] } as any);
+    expect(i.answered).toBe(false);
+  });
+  it('gives way when asked, when it doesn’t know, and for good once a person speaks', async () => {
+    const { f } = await setUp(), a = await r.agent(), c = await ask(f, 'What are your opening hours'), v = await r.visitor(f.id, c);
+    await r.desk.said(v, '{"t":"person"}');
+    expect(v.last('line')).toMatchObject({ auto: false, line: { auto: 'handover', text: 'Somebody here has your message.' } });
+    expect(a.last('line').line.auto).toBe('handover');
+    const n = v.got.length;
+    await r.desk.said(v, word('What are your opening hours'));
+    expect(v.got).toHaveLength(n + 1); // only their own words back
+
+    const v2 = await r.visitor(f.id, await ask(f, 'Can you fix my boat'));
+    expect(v2.last('all')).toMatchObject({ auto: false, lines: [{}, { auto: 'handover', text: expect.stringMatching(/don’t seem to cover/) }] });
+
+    const c3 = await ask(f, 'What are your opening hours'), v3 = await r.visitor(f.id, c3);
+    await r.desk.said(a, word('Hello, Terry here', { chat: c3.id, name: 'Terry' }));
+    expect(v3.last('line').auto).toBe(false);
+    await r.desk.said(v3, word('What are your opening hours'));
+    expect(v3.last('line').line.from).toBe('them');
+  });
+  it('doesn’t answer the same message twice, or let staff press the visitor’s buttons', async () => {
+    const { f } = await setUp(), a = await r.agent(), c = await ask(f, 'What are your opening hours'), v = await r.visitor(f.id, c), same = word('What are your opening hours');
+    await r.desk.said(v, same); await r.desk.said(v, same);
+    await r.desk.said(a, JSON.stringify({ t: 'solved', chat: c.id }));
+    expect((await r.agent()).last('all').chats[0].lines).toHaveLength(4);
+  });
+  it('needs an article, and chat works as before without one or with it off', async () => {
+    await expect(make({ answers: true })).rejects.toThrow(/Publish a help article/);
+    const { f } = await setUp([]);
+    expect(await ask(f, 'What are your opening hours')).toMatchObject({ missed: true });
+    await setUp();
+    expect(await ask(await make(), 'What are your opening hours')).toMatchObject({ missed: true });
+    expect(cleanForm({ ...newWebForm('Oak'), answers: true }).form.answers).toBeUndefined();
+    const old = (async () => new Response('{"published":true,"chat":true}')) as unknown as typeof fetch;
+    await expect(publishForm({ ...newWebForm('Oak'), chat: true, answers: true }, old)).rejects.toThrow(/without automatic replies/);
+  });
+  it('sends anything urgent, any complaint and anyone who’s had enough of it to a person', () => {
+    const all = [{ ...HOURS, id: 'a' }, { ...HOURS, title: 'Gas leak emergency', id: 'b' }], say = (t: string, n = 0) => autoReply(all, t, n, false);
+    for (const t of ['I can smell gas', 'Gas leak emergency', 'it’s URGENT', 'someone is injured']) expect([t, say(t)]).toEqual([t, { auto: 'handover', text: expect.stringMatching(/ring the emergency services/) }]);
+    for (const t of ['I want to complain about your opening hours', 'let me speak to someone', 'are you human', 'please call me']) expect([t, say(t).auto]).toEqual([t, 'handover']);
+    expect([say('opening hours', MOST_AUTO - 1).auto, say('opening hours', MOST_AUTO).auto]).toEqual(['answer', 'handover']);
+  });
+  it('is only sure when one article clearly fits', () => {
+    const a = (title: string) => ({ title, topic: '', body: 'x', updated: '' }), all = [a('Delivery times'), a('Delivery costs'), a('Refunds')];
+    const sure = (t: string) => pickAnswer(all, t).sure?.title ?? null;
+    expect([sure('What are your delivery times?'), sure('refund'), sure('how much is delivery cost')]).toEqual(['Delivery times', 'Refunds', 'Delivery costs']);
+    for (const t of ['delivery', 'my delivery came three times and the sofa was broken and scratched', 'I want a refund because the paint peeled', 'hello', '']) expect([t, sure(t)]).toEqual([t, null]);
+    expect(pickAnswer(all, 'delivery').maybe).toHaveLength(2);
+    expect(plainStart('## Hi\n\n**Bold** words', 50)).toEqual({ text: 'Hi\n\nBold words', whole: true });
+    expect(plainStart('One two. Three four five six', 15)).toEqual({ text: 'One two.', whole: false });
+  });
+});
+
 describe('in Biscuit', () => {
+  it('still says somebody’s waiting after an automatic reply passes them on, from when it did', () => {
+    const now = Date.now(), at = (min: number) => new Date(now - min * 60_000).toISOString();
+    const lines = [{ id: '1', from: 'them', name: 'Pat', text: 'Hi', at: at(10) }, { id: '2', from: 'us', name: 'Automatic reply', auto: 'answer', text: 'x', at: at(10) }];
+    hear(JSON.stringify({ t: 'all', chats: [{ ...chat(), startedAt: at(10), lines }] }));
+    expect(waiting(chatState().chats[0])).toBe(false);
+    checkMissed(now);
+    expect(chatState().status).toBe('here');
+    hear(JSON.stringify({ t: 'line', chat: 'c1', line: { id: '3', from: 'them', name: 'Pat', text: 'A person please', at: at(1) } }));
+    hear(JSON.stringify({ t: 'line', chat: 'c1', line: { id: '4', from: 'us', name: 'Automatic reply', auto: 'handover', text: 'y', at: at(1) } }));
+    expect(waiting(chatState().chats[0])).toBe(true);
+    checkMissed(now + 60_000);
+    expect(chatState().status).toBe('here');
+    checkMissed(now + 150_000);
+    expect(chatState().status).toBe('off');
+  });
+
   const chat = (over: object = {}) => ({ id: 'c1', form: 'f', name: 'Pat', email: 'p@example.com', startedAt: new Date().toISOString(), gone: false, lines: [{ id: 'l1', from: 'them', name: 'Pat', text: 'Hi', at: new Date().toISOString() }], ...over });
 
   it('says so when the relay is too old for chat', async () => {
