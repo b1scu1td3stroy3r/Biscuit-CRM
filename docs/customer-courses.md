@@ -1,6 +1,6 @@
 # Courses and a members' area for customers: design
 
-**Status, 30 December 2026: a proposal. Nothing is built, and the seven decisions below aren't made yet.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
+**Status, 30 December 2026: agreed, all seven decisions as suggested. Part 1 is being built.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
 
 A business writes a course in Biscuit CRM and sells it, or gives it to customers. They read it on a private page of their own, tick off lessons and pick up where they left off. A **members' area** is the same page, with everything one person can open: courses, guides and files.
 
@@ -15,9 +15,11 @@ A business writes a course in Biscuit CRM and sells it, or gives it to customers
 
 What's missing is somewhere safe to keep the lessons, and something to decide who can open them.
 
-## To decide
+## Decisions
 
-| # | Question | Suggested |
+Agreed on 30 December 2026.
+
+| # | Question | Decided |
 | :--- | :--- | :--- |
 | 1 | Where does it live? | **A program of its own on the business's Cloudflare account,** apart from the forms and the customer portal. See [Where it lives](#where-it-lives) |
 | 2 | What can be in a lesson? | **Words, pictures, files up to 5 MB, a question, and links to video kept elsewhere.** Hosting video costs money. See [Video](#video) |
