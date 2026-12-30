@@ -18,6 +18,10 @@ import type { MemberAccess } from './membersStore';
 import { caughtUp, sameEmail, stamp, BEHIND } from './portalClient';
 import { linkAddress, newPortalId, newPortalSecret, openAsk, PORTAL_ID, secretCheck } from './portalKeys';
 import { placeHere } from './portalHtml';
+import type { Ask } from './payLinks';
+import { askCourses, closePay, collectSales, readyPay, retirePay, saleOf } from './courseMoney';
+import { lengthWords, priceWords } from './courseSale';
+import type { VatCode } from './vat';
 import type { TrainingModule } from './training';
 import { isSample, usedByAnotherCompany, workspaceIsCurrent } from './workspace';
 
@@ -30,6 +34,13 @@ export interface OwnCourse {
   lessons: CustomerLesson[];
   /** Blanks for a business's own details, in one copied from a ready-made staff course. Never published while one's still there. */
   blanks?: string[];
+  /** Anybody can buy it, for this much. In pence or cents. */
+  sale?: { price: number; days: number | null; vatCode: VatCode; privacyUrl: string };
+  /** Stripe's page for it, and what it was made for. */
+  pay?: { id: string; url: string; for: string };
+  /** Which page this is, and older ones to switch off, once nobody could be part way through paying. */
+  turn?: number;
+  closing?: { id: string; after: string }[];
   /** What's on the web, exactly as it was sent. Missing if it isn't there. */
   live?: { course: CustomerCourse; print: string; at: string; by?: string };
   createdAt: string;
@@ -65,6 +76,9 @@ export interface CourseGrant {
   givenAt: string;
   by?: string;
   updatedAt: string;
+  /** The sale that gave it to them, and when it would have ended without that (left out if they didn't have it). */
+  sale?: string;
+  was?: number | null;
   /** This computer's own: lessons finished, when it last looked. */
   done?: string[];
 }
@@ -78,9 +92,11 @@ export function loadMembers(): MembersSettings | null {
   try { const s = JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null'); return s?.url && s?.token ? { url: String(s.url), token: String(s.token) } : null; } catch { return null; }
 }
 const save = (s: MembersSettings | null) => { if (s) globalThis.localStorage?.setItem(KEY, JSON.stringify(s)); else globalThis.localStorage?.removeItem(KEY); };
-const settings = () => { const s = loadMembers(); if (!s) throw new Error('Connect your members’ area first.'); return s; };
+export const settings = () => { const s = loadMembers(); if (!s) throw new Error('Connect your members’ area first.'); return s; };
 
-async function ask(s: MembersSettings, method: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<any> {
+/** `gone` when the members' area doesn't have what was asked about, or is too old to. */
+export class MembersError extends Error { constructor(message: string, readonly gone = false) { super(message); } }
+export async function ask(s: MembersSettings, method: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<any> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes to the members’ area from here.');
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
   let res: Response;
@@ -90,7 +106,7 @@ async function ask(s: MembersSettings, method: string, path: string, body: unkno
   const told = await res.json().catch(() => null);
   if (res.ok && told) return told;
   if (res.status === 401) throw new Error('Your members’ area refused the token. If it was changed, connect again with the new one.');
-  throw new Error(told?.error || `Your members’ area returned ${res.status}.`);
+  throw new MembersError(told?.error || `Your members’ area returned ${res.status}.`, res.status === 404);
 }
 
 /** Checks the address and token, then keeps them in this browser. */
@@ -121,7 +137,7 @@ export const leftBehind = (m: Pick<TrainingModule, 'lessons' | 'quiz'>) => ({ pi
 
 /** Exactly what would be published now. */
 export async function readyCourse(c: OwnCourse): Promise<{ course: CustomerCourse; problems: string[] }> {
-  const r = cleanCourse({ title: c.title, about: c.about, inOrder: c.inOrder, lessons: c.lessons, business: (await loadInvoiceSettings()).company.name, place: placeHere() });
+  const r = cleanCourse({ title: c.title, about: c.about, inOrder: c.inOrder, lessons: c.lessons, business: (await loadInvoiceSettings()).company.name, place: placeHere(), ...(c.sale ? { sale: await saleOf(c) } : {}) });
   const left = c.blanks?.length ? gaps({ title: c.title, summary: c.about, body: '', lessons: c.lessons }).filter((g) => c.blanks!.includes(g)) : [];
   return { ...r, problems: [...r.problems, ...left.map((g) => `There’s still a blank to fill in: [${g}].`)] };
 }
@@ -135,34 +151,60 @@ export function changesIn(next: CustomerCourse, live?: CustomerCourse): string[]
   if (next.inOrder !== live.inOrder) out.push(next.inOrder ? 'Lessons now have to be done in order' : 'Lessons can now be done in any order');
   for (const l of next.lessons) { const o = was.get(l.id); if (!o) out.push(`New lesson: “${l.title}”`); else if (o.title !== l.title || o.body !== l.body || (o.link ?? '') !== (l.link ?? '')) out.push(`Changed: “${l.title}”`); }
   for (const o of live.lessons) if (!next.lessons.some((l) => l.id === o.id)) out.push(`Taken out: “${o.title}”`);
+  const a = next.sale, b = live.sale;
+  if (a && !b) out.push(`On sale to anyone, for ${priceWords(next, a)}`); else if (!a && b) out.push('No longer for sale. People who’ve bought it keep it');
+  else if (a && b) {
+    if (a.price !== b.price || a.currency !== b.currency || a.vat !== b.vat) out.push(`Price: now ${priceWords(next, a)}`);
+    if (a.days !== b.days) out.push(`New buyers have it ${lengthWords(a.days)}`);
+    if (JSON.stringify([a.seller, a.privacyUrl]) !== JSON.stringify([b.seller, b.privacyUrl])) out.push('Your details, as buyers see them');
+  }
   const both = (a: CustomerCourse, b: CustomerCourse) => a.lessons.filter((l) => b.lessons.some((x) => x.id === l.id)).map((l) => l.id).join();
   if (both(next, live) !== both(live, next)) out.push('The order of the lessons');
   if (!out.length && JSON.stringify(next.place) !== JSON.stringify(live.place)) out.push('How dates are written');
   return out;
 }
+/** What Biscuit keeps track of itself goes by the record, not by what an editor opened a while ago. */
+async function kept(c: OwnCourse): Promise<OwnCourse> { const was = await db.customerCourses.get(c.id); return was ? { ...c, live: was.live, pay: was.pay, turn: was.turn, closing: was.closing } : c; }
 export async function saveCourse(c: OwnCourse, now = stamp()): Promise<OwnCourse> {
-  const saved = { ...c, title: c.title.trim() || 'Untitled course', updatedAt: now };
+  const saved = { ...(await kept(c)), title: c.title.trim() || 'Untitled course', updatedAt: now };
   await db.customerCourses.put(saved);
   return saved;
 }
-export async function publishCourse(c: OwnCourse, by?: string, fetchImpl: typeof fetch = fetch, now = stamp()): Promise<OwnCourse> {
-  const s = settings(), { course, problems } = await readyCourse(c);
+export async function publishCourse(c: OwnCourse, by?: string, fetchImpl: typeof fetch = fetch, now = stamp(), call: Ask = askCourses): Promise<OwnCourse> {
+  const s = settings();
+  c = await kept(c);
+  let { course, problems } = await readyCourse(c);
   if (problems.length) throw new Error(problems.join(' '));
   if (!caughtUp()) throw new Error(BEHIND);
+  if (course.sale) {
+    // Asked first: an older one would put it up as something nobody can buy.
+    const { ready } = await ask(s, 'GET', 'stripe', undefined, fetchImpl).catch((e) => { throw e instanceof MembersError && e.gone ? new Error('Your members’ area is an older version that can’t sell courses. Deploy it again, then publish.') : e; });
+    if (!ready) throw new Error('Your members’ area can’t hear from Stripe yet, so nobody’s payment would be noticed. Follow “Selling a course” in the guide first.');
+    c = await readyPay(c, course, s.url, call);
+    ({ course } = await readyCourse(c));
+  } else if (c.pay) c = retirePay(c, false);
   const told = await ask(s, 'PUT', `courses/${c.id}`, course, fetchImpl), print = await coursePrint(course);
   if (told.print !== print) throw new Error('Your members’ area is a different version from this Biscuit CRM, so the course may not be right. Deploy it again, then publish.');
   const saved: OwnCourse = { ...c, title: course.title, live: { course, print, at: now, by }, updatedAt: now };
   await db.customerCourses.put(saved);
+  await closePay(c.id, call).catch(() => {}); // tried again whenever sales are checked
   return saved;
 }
 /** Nobody can open it any more. It's kept here, and so is who had it. */
-export async function takeDownCourse(id: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+export async function takeDownCourse(id: string, fetchImpl: typeof fetch = fetch, call: Ask = askCourses): Promise<{ stillOpen: boolean }> {
   await ask(settings(), 'DELETE', `courses/${id}`, undefined, fetchImpl);
-  await db.customerCourses.update(id, { live: undefined, updatedAt: stamp() });
+  const c = await db.customerCourses.get(id);
+  if (!c) return { stillOpen: false };
+  await db.customerCourses.put({ ...retirePay(c, true), live: undefined, updatedAt: stamp() });
+  // Taking it down never waits for Stripe. Anything paid after this is listed to be refunded.
+  return { stillOpen: await closePay(id, call).then((n) => n > 0, () => true) };
 }
 /** Only one that isn't on the web. */
-export async function deleteCourse(id: string, fetchImpl: typeof fetch = fetch): Promise<void> {
-  if ((await db.customerCourses.get(id))?.live) throw new Error('Take it off the web first.');
+export async function deleteCourse(id: string, fetchImpl: typeof fetch = fetch, call: Ask = askCourses): Promise<void> {
+  const c = await db.customerCourses.get(id);
+  if (c?.live) throw new Error('Take it off the web first.');
+  if (c?.pay) await db.customerCourses.put(retirePay(c, true)); // made, but the course never went up
+  if ((c?.pay || c?.closing?.length) && (await closePay(id, call).catch(() => 1))) throw new Error('Its payment page couldn’t be switched off yet. On a computer with Stripe connected, press Check for sales, then try again.');
   for (const g of await db.courseGrants.where('courseId').equals(id).toArray()) await endCourse(g.id, fetchImpl);
   await db.customerCourses.delete(id);
 }
@@ -183,7 +225,7 @@ const personFor = async (contactId: number) => {
 };
 const memberOf = async (contactId: number) => (await db.courseAccess.where('contactId').equals(contactId).first())?.memberId ?? (await db.courseGrants.where('contactId').equals(contactId).first())?.memberId ?? newPortalId();
 
-async function addLink(s: MembersSettings, contactId: number, memberId: string, email: string, by: string | undefined, fetchImpl: typeof fetch): Promise<{ address: string; undo: () => Promise<void> }> {
+export async function addLink(s: MembersSettings, contactId: number, memberId: string, email: string, by: string | undefined, fetchImpl: typeof fetch): Promise<{ address: string; undo: () => Promise<void> }> {
   const secret = newPortalSecret(), now = stamp(), row: CourseAccess = { id: newPortalId(), memberId, contactId, email, madeAt: now, by, updatedAt: now };
   // Kept first, so a link that reached the members' area is always listed here.
   await db.courseAccess.add(row);
@@ -271,6 +313,7 @@ async function checkMember(s: MembersSettings, memberId: string, fetchImpl: type
   const asked = Date.now(), told = await ask(s, 'GET', `members/${memberId}`, undefined, fetchImpl);
   const access: MemberAccess[] = (Array.isArray(told?.access) ? told.access : []).filter((x: any) => PORTAL_ID.test(String(x?.id)));
   const courses: { course: string; until: number | null; done: string[] }[] = (Array.isArray(told?.courses) ? told.courses : []).filter((x: any) => PORTAL_ID.test(String(x?.course)));
+  const known = new Set((await db.courseSales.toCollection().primaryKeys()) as string[]);
   const mine = await db.courseAccess.where('memberId').equals(memberId).toArray(), grants = await db.courseGrants.where('memberId').equals(memberId).toArray();
   for (const a of mine) {
     const x = access.find((t) => t.id === a.id);
@@ -285,7 +328,8 @@ async function checkMember(s: MembersSettings, memberId: string, fetchImpl: type
   return [
     ...access.filter((t) => !mine.some((a) => a.id === t.id)).map((t): Stranger => ({ kind: 'access', memberId, id: t.id })),
     // Open for longer than Biscuit says, or not in its records at all.
-    ...courses.filter((c) => { const g = grants.find((x) => x.courseId === c.course); return (c.until === null || c.until > asked) && (!g || (g.until !== null && (c.until === null || c.until > g.until))); }).map((c): Stranger => ({ kind: 'course', memberId, id: c.course })),
+    // One that's just been bought is explained by its order, which Biscuit collects next time.
+    ...courses.filter((c) => !(Array.isArray(told?.orders) && told.orders.some((o: any) => o?.course === c.course && !known.has(String(o?.paid?.id))))).filter((c) => { const g = grants.find((x) => x.courseId === c.course); return (c.until === null || c.until > asked) && (!g || (g.until !== null && (c.until === null || c.until > g.until))); }).map((c): Stranger => ({ kind: 'course', memberId, id: c.course })),
   ];
 }
 
@@ -304,6 +348,7 @@ export async function keepMembers(force = false, fetchImpl: typeof fetch = fetch
     }
     await clearEnded(s, fetchImpl);
     await collectAsks(s, fetchImpl);
+    if (fresh) await collectSales(s, fetchImpl);
     if (force || Date.now() - checked > HOUR) {
       const found: Stranger[] = [], ids = new Set([...(await db.courseAccess.filter((a) => !a.ended).toArray()), ...(await db.courseGrants.toArray())].map((x) => x.memberId));
       for (const id of ids) found.push(...(await checkMember(s, id, fetchImpl)));

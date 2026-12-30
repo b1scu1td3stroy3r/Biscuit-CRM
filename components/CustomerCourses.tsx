@@ -12,11 +12,15 @@ import { MAX_LESSON, MAX_LESSONS } from '../packages/storage/src/courses';
 import { Contact, db } from '../packages/storage/src/db';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { changesIn, connectMembers, type CourseAccess, type CourseAsk, type CourseEmail, type CourseGrant, deleteCourse, disconnectMembers, doneAsk, endCourse, endOfDay, fromStaffCourse, giveCourse, keepMembers, leftBehind, live, loadMembers, membersRun, newCourse, newLesson, type OwnCourse, publishCourse, putRight, readyCourse, removeCourseAccess, saveCourse, sendCourseLink, setUntil, type Stranger, takeDownCourse } from '../packages/storage/src/memberClient';
+import type { SoldCourse } from '../packages/storage/src/courseMoney';
+import { buyHtml, LIVE_SALES } from '../packages/storage/src/courseSale';
 import { courseHtml, lessonHtml, type CustomerCourse } from '../packages/storage/src/memberCourse';
 import { sameEmail } from '../packages/storage/src/portalClient';
 import { pageHtml } from '../packages/storage/src/portalPage';
 import { LINK_LIFE, MAX_ACCESS } from '../packages/storage/src/portalStore';
 import type { TrainingModule } from '../packages/storage/src/training';
+import { PriceEditor, Sold, TEST_ONLY } from './CourseSales';
+import { CopyButton } from './WebForms';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const quiet = `${btn} bg-slate-800 text-slate-200`;
@@ -70,8 +74,8 @@ function Editor({ first, people, on, by, onClose }: { first: OwnCourse; people: 
   const changes = ready ? changesIn(ready.course, c.live?.course) : [], shown = ready?.course.lessons.find((l) => l.id === at);
   const close = () => { if (c === first || confirm('Close without saving? What you’ve changed will be lost.')) onClose(); };
   const publish = () => {
-    if (!confirm(`${c.live ? 'Publish these changes?' : 'Publish this course?'}\n\n${changes.map((x) => `• ${x}`).join('\n')}\n\n${people ? `${count(people, 'person', 'people')} can open it, and will see this straight away.` : 'Nobody can open it until you add them.'} Everyone who has it sees the same words, so check there are no customers’ details in it.`)) return;
-    act(async () => { await publishCourse(c, by); onClose(`“${c.title.trim()}” is published.`); return ''; });
+    if (!confirm(`${c.live ? 'Publish these changes?' : 'Publish this course?'}\n\n${changes.map((x) => `• ${x}`).join('\n')}\n\n${people ? `${count(people, 'person', 'people')} can open it, and will see this straight away.` : c.sale ? 'Anyone with its link can buy it.' : 'Nobody can open it until you add them.'} Everyone who has it sees the same words, so check there are no customers’ details in it.`)) return;
+    act(async () => { const p = await publishCourse(c, by); if (p.sale && !LIVE_SALES) { onClose(`“${c.title.trim()}” is published, for test sales only.`); return ''; } onClose(`“${c.title.trim()}” is published.`); return ''; });
   };
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Course">
@@ -82,6 +86,7 @@ function Editor({ first, people, on, by, onClose }: { first: OwnCourse; people: 
             <label className={label}>Title<input className={input} maxLength={140} value={c.title} onChange={(e) => set({ title: e.target.value })} /></label>
             <label className={label}>What it’s about<textarea rows={3} className={input} maxLength={1500} value={c.about} onChange={(e) => set({ about: e.target.value })} /></label>
             <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={c.inOrder} onChange={(e) => set({ inOrder: e.target.checked })} /> Each lesson opens when they’ve finished the one before</label>
+            <PriceEditor sale={c.sale} onChange={(sale) => set({ sale })} />
             <fieldset className="min-w-0 space-y-2"><legend className="mb-1 text-xs font-bold text-white">Lessons</legend>
               {c.lessons.map((l, i) => { const name = l.title || `lesson ${i + 1}`; return (
                 <div key={l.id} className="rounded-lg border border-slate-800">
@@ -102,8 +107,8 @@ function Editor({ first, people, on, by, onClose }: { first: OwnCourse; people: 
           </div>
           <div className="min-w-0 space-y-3">
             <h3 className="text-xs font-bold text-white">What they’ll see</h3>
-            {ready && <iframe title="What they’ll see" sandbox="" className="h-[50vh] w-full rounded-xl border border-slate-700 bg-white" srcDoc={shown ? pageHtml(shown.title || 'No title yet', lessonHtml('x', ready.course, shown, [], '')) : pageHtml(ready.course.title || 'No title yet', courseHtml('x', ready.course, []))} />}
-            <p className="text-[11px] text-slate-400">{at ? 'Close the lesson on the left to see the course’s first page.' : 'Open a lesson on the left to see that instead.'}</p>
+            {ready && <iframe title="What they’ll see" sandbox="" className="h-[50vh] w-full rounded-xl border border-slate-700 bg-white" srcDoc={shown ? pageHtml(shown.title || 'No title yet', lessonHtml('x', ready.course, shown, [], '')) : pageHtml(ready.course.title || 'No title yet', ready.course.sale ? buyHtml({ ...ready.course, sale: ready.course.sale }, '') : courseHtml('x', ready.course, []))} />}
+            <p className="text-[11px] text-slate-400">{at ? `Close the lesson on the left to see ${c.sale ? 'the page where people buy it' : 'the course’s first page'}.` : 'Open a lesson on the left to see that instead.'}</p>
             {ready && ready.problems.length > 0 ? <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><p className="font-bold">Before you can publish</p><ul className="list-disc pl-4">{ready.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>
               : c.live && <div className="rounded-lg border border-slate-800 p-2.5 text-xs text-slate-300">{changes.length ? <><p className="font-bold text-white">Not published yet</p><ul className="list-disc pl-4">{changes.map((x) => <li key={x}>{x}</li>)}</ul></> : 'This is exactly what’s published.'}</div>}
           </div>
@@ -204,24 +209,25 @@ function Odd({ x, courses, contacts, grants, access }: { x: Stranger; courses: O
 
 // ------------------------------------------------------------- the tab
 
-interface Data { courses: OwnCourse[]; grants: CourseGrant[]; access: CourseAccess[]; asks: CourseAsk[]; staff: TrainingModule[] }
-export default function CustomerCourses({ contacts, by }: { contacts: Contact[]; by?: string }) {
+interface Data { courses: OwnCourse[]; grants: CourseGrant[]; access: CourseAccess[]; asks: CourseAsk[]; staff: TrainingModule[]; sales: SoldCourse[]; /** Read here, because somebody who's just bought one is a new customer. */ contacts: Contact[] }
+export default function CustomerCourses({ by, seesMoney = false }: { by?: string; seesMoney?: boolean }) {
   const [d, setD] = useState<Data | null>(null), [failed, setFailed] = useState(false), [on, setOn] = useState(() => !!loadMembers()), [run, setRun] = useState(membersRun);
   const [editing, setEditing] = useState<OwnCourse | null>(null), [open, setOpen] = useState<string | null>(null), { note, busy, act } = useAct();
   useEffect(() => {
     const s = liveQuery(async () => {
-      const [courses, grants, access, asks, staff] = await Promise.all([db.customerCourses.toArray(), db.courseGrants.toArray(), db.courseAccess.toArray(), db.courseAsks.filter((a) => !a.done).toArray(), db.trainingModules.toArray()]);
-      return { courses: courses.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), grants, access, asks, staff: staff.filter((m) => m.status !== 'archived').sort((a, b) => a.title.localeCompare(b.title)) };
+      const [courses, grants, access, asks, staff, sales, contacts] = await Promise.all([db.customerCourses.toArray(), db.courseGrants.toArray(), db.courseAccess.toArray(), db.courseAsks.filter((a) => !a.done).toArray(), db.trainingModules.toArray(), db.courseSales.toArray(), db.contacts.filter((c) => !c.isDeleted).toArray()]);
+      return { courses: courses.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), grants, access, asks, sales, contacts, staff: staff.filter((m) => m.status !== 'archived').sort((a, b) => a.title.localeCompare(b.title)) };
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, []);
   useEffect(() => { const f = () => setRun(membersRun()); window.addEventListener('biscuit-members', f); return () => window.removeEventListener('biscuit-members', f); }, []);
   if (failed) return <p role="alert" className="text-xs text-rose-300">Courses couldn’t be loaded. Reload the page to try again.</p>;
   if (!d) return <p className="text-xs text-slate-400">Loading courses…</p>;
+  const { contacts } = d;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-xs text-slate-400">Write a course or a guide, choose which customers can open it, and see how far each of them has got. They read it on a private page and sign in with a link you email them, so there’s no password. You can’t charge for one here yet. <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="underline">How it works</a></p>
+        <p className="max-w-2xl text-xs text-slate-400">Write a course or a guide, choose which customers can open it, and see how far each of them has got. They read it on a private page and sign in with a link you email them, so there’s no password. {LIVE_SALES ? 'You can sell them too.' : 'You can try selling one, in Stripe’s test mode.'} <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="underline">How it works</a></p>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setEditing(newCourse())} className={main}><Plus className="h-3.5 w-3.5" /> New course</button>
           {d.staff.length > 0 && <select aria-label="Start from a staff course" className={`${input} w-auto max-w-[14rem]`} value="" onChange={(e) => { const m = d.staff.find((x) => x.id === e.target.value); if (m) { const left = leftBehind(m); setEditing(fromStaffCourse(m)); if (left.pictures || left.questions) act(async () => `This is a copy of the words. ${[left.pictures && count(left.pictures, 'picture'), left.questions && count(left.questions, 'question')].filter(Boolean).join(' and ')} didn’t come across.`); } }}><option value="">Start from a staff course…</option>{d.staff.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}</select>}
@@ -238,6 +244,7 @@ export default function CustomerCourses({ contacts, by }: { contacts: Contact[];
       )}
       {on && run?.strangers.map((x) => <Odd key={`${x.kind}${'memberId' in x ? x.memberId : ''}${x.id}`} x={x} courses={d.courses} contacts={contacts} grants={d.grants} access={d.access} />)}
       {d.asks.length > 0 && <section aria-label="Asking for a link" className="space-y-2">{d.asks.map((a) => <Asked key={a.id} a={a} contacts={contacts} grants={d.grants} by={by} />)}</section>}
+      {on && <Sold sales={d.sales} contacts={contacts} selling={d.courses.some((c) => c.live?.course.sale)} seesMoney={seesMoney} />}
       {d.courses.length === 0 && <div className={`${card} text-center text-xs text-slate-400`}><BookOpen className="mx-auto mb-2 h-5 w-5" />No courses yet. A good first one is a short guide for customers after a job, such as how to look after what you fitted.</div>}
       {d.courses.map((c) => { const grants = d.grants.filter((g) => g.courseId === c.id).sort((a, b) => b.givenAt.localeCompare(a.givenAt)), now = grants.filter((g) => live(g)).length; return (
         <article key={c.id} aria-label={c.title} className={`${card} space-y-3`}>
@@ -246,10 +253,11 @@ export default function CustomerCourses({ contacts, by }: { contacts: Contact[];
             <div className="flex flex-wrap gap-1.5">
               <button onClick={() => setEditing(c)} className={quiet}><Pencil className="h-3 w-3" /> Edit</button>
               <button aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)} className={quiet}><Users className="h-3 w-3" /> Who has it</button>
-              {c.live ? <button disabled={busy || !on} onClick={() => { if (confirm(`Take “${c.title}” down?\n\n${now ? `${count(now, 'person', 'people')} won’t be able to open it. ` : ''}It’s kept here, and publishing it again gives it back to them.`)) act(async () => { await takeDownCourse(c.id); return `“${c.title}” is down.`; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Take down</button>
+              {c.live ? <button disabled={busy || !on} onClick={() => { if (confirm(`Take “${c.title}” down?\n\n${now ? `${count(now, 'person', 'people')} won’t be able to open it. ` : ''}It’s kept here, and publishing it again gives it back to them.`)) act(async () => { const { stillOpen } = await takeDownCourse(c.id); return stillOpen ? `“${c.title}” is down. Its payment page couldn’t be switched off, so press Check for sales on a computer with Stripe connected.` : `“${c.title}” is down.`; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Take down</button>
                 : <button disabled={busy || (!on && grants.length > 0)} onClick={() => { if (confirm(`Delete “${c.title}”?\n\nThis can’t be undone.`)) act(async () => { await deleteCourse(c.id); return 'Deleted.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Delete</button>}
             </div>
           </div>
+          {c.live?.course.sale && loadMembers() && <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300"><span className="min-w-0 break-all">On sale at {loadMembers()!.url}/buy/{c.id}</span><CopyButton text={`${loadMembers()!.url}/buy/${c.id}`} label="Copy the link" />{!LIVE_SALES && <span className="text-amber-200" title={TEST_ONLY}>Test sales only</span>}</div>}
           {open === c.id && (on ? <People course={c} grants={grants} access={d.access} contacts={contacts} by={by} /> : <p className="border-t border-slate-800 pt-3 text-xs text-slate-400">Connect this computer to your members’ area to see and change who has it.</p>)}
         </article>); })}
       {editing && <Editor key={editing.id} first={editing} people={d.grants.filter((g) => g.courseId === editing.id && live(g)).length} on={on} by={by} onClose={(said) => { setEditing(null); if (said) act(async () => said); }} />}

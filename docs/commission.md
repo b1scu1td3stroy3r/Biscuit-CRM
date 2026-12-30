@@ -51,4 +51,4 @@ There's no score. They're reasons to ring, not facts about somebody. People who 
 
 Press **I've been in touch** and say how it went. It goes in their notes, and they're off the list for 30 days.
 
-Code: `packages/storage/src/commission.ts` (table `commission`, db v70, never shared) and `customerHealth.ts`.
+Code: `packages/storage/src/commission.ts` (table `commission`, db v71, never shared) and `customerHealth.ts`.

@@ -121,7 +121,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'social' && <SocialPosts by={by} />}
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'funnels' && <Funnels business={business.name} contacts={live} invoices={invoices} />}
-      {tab === 'courses' && <CustomerCourses contacts={live} by={by} />}
+      {tab === 'courses' && <CustomerCourses by={by} seesMoney={money} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'reviews' && <Reviews business={business.name} contacts={live} by={by} canSend={mail.canSend} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} contacts={live} />}
