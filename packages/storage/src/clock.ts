@@ -40,7 +40,8 @@ export const FORGOT = 16;
 /** Closer to the rota than this isn't worth a mention. */
 export const NEAR = 5;
 const iso = (t: number) => new Date(t).toISOString();
-export const timeAt = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone() });
+/** 24-hour, as on the rota, and what a time box needs. */
+export const timeAt = (at: string) => new Date(at).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: zone() });
 
 export const isOpen = (c: Clocking) => !c.out && !c.cancelled;
 export const forgot = (c: Clocking, now = Date.now()) => isOpen(c) && now - Date.parse(c.in) > FORGOT * 60 * MIN;

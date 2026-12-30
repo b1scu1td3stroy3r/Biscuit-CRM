@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cancelClocking, checkWeek, clockIn, clockOut, Clocking, dayRow, endBreak, fixTimes, forgot, hoursRows, mayCheck, startBreak, weekRows, worked } from '../packages/storage/src/clock';
+import { cancelClocking, checkWeek, clockIn, clockOut, Clocking, dayRow, endBreak, fixTimes, forgot, hoursRows, mayCheck, startBreak, timeAt, weekRows, worked } from '../packages/storage/src/clock';
 import { db } from '../packages/storage/src/db';
 
 const at = (t: string) => Date.parse(`2027-01-${t}:00Z`);
@@ -11,6 +11,8 @@ const times = (o: any = {}) => ({ date: '2027-01-05', start: '09:00', end: '17:0
 const NOW = at('08T12:00');
 const all = () => db.clockings.toArray();
 beforeEach(async () => { await db.clockings.clear(); await db.employees.clear(); await db.employees.bulkAdd([lead, ann, bob, dir]); });
+
+it('writes the time the way the rota and a time box do, in summer too', () => expect(['2027-01-05T00:05:00Z', '2027-01-05T23:59:00Z', '2027-07-05T08:00:00Z'].map(timeAt)).toEqual(['00:05', '23:59', '09:00']));
 
 describe('clocking', () => {
   it('counts from in to out, without breaks', async () => {
