@@ -232,8 +232,8 @@ describe('locking one of your own fields', () => {
     const h = await jo.group('Sales', 'Rae'); await jo.store.lockDetail(D(RATE), h); await settle(jo, sam, rae);
     expect((await rae.sees(D(RATE)))!.value!.v).toBe('OLDRATE 12%');
     expect(await sam.sees(D(RATE))).toMatchObject({ sight: 'out', value: null });
-    await jo.save(D(RATE), 'AFTER'); await settle(jo, sam, rae);
-    expect(await sam.everything()).not.toContain('AFTER');
+    await jo.save(D(RATE), 'AFTERWARDS'); await settle(jo, sam, rae);
+    expect(await sam.everything()).not.toContain('AFTERWARDS');
   });
 });
 
@@ -246,11 +246,11 @@ describe('who’s in', () => {
     await settle(jo, sam);
     expect(await sam.sees('note')).toMatchObject({ sight: 'out', value: null });
     expect((await jo.sees('note'))!.value!.v).toBe('by Sam'); // what they wrote is kept
-    await jo.save('note', 'LATER'); await settle(jo, sam);
-    expect(await sam.everything()).not.toContain('LATER');
+    await jo.save('note', 'LATERNOTE'); await settle(jo, sam);
+    expect(await sam.everything()).not.toContain('LATERNOTE');
     const s = (await jo.on(() => jo.db.employees.toArray())).find((e) => e.name === 'Sam')!;
     await jo.on(() => jo.store.addToGroup(g, s)); await settle(jo, sam);
-    expect((await sam.sees('note'))!.value!.v).toBe('LATER');
+    expect((await sam.sees('note'))!.value!.v).toBe('LATERNOTE');
   });
 
   it('only whoever made the group can change who’s in it, and nobody’s role lets them in', async () => {
