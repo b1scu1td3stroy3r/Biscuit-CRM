@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Google: old permissions aren’t carried over** (30 December 2026)
+- Signing in with Google no longer brings back permissions Biscuit CRM has stopped asking for, such as the whole of your Google Drive. If you connected Google before 28 December, disconnect it and connect again.
+- After disconnecting Google, or on a new computer, press Allow email sending again if you send email from Biscuit CRM.
+
 **“Ask about your money” understands “can I cover my bills”** (29 December 2026)
 - Questions like can I cover my bills, can we afford the wages, or can I pay my suppliers now get the cash-flow answer, instead of being turned away.
 
