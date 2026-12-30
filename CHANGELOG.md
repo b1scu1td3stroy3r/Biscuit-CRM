@@ -8,6 +8,12 @@
 - **Loyalty:** points to spend instead of a code, and levels such as Silver and Gold. ([guide](docs/loyalty.md#points))
 - Website forms can ask for a number.
 
+**A private copy of an app you have** (30 December 2026, experimental)
+- An app's page has **Private copy**. It makes a new app with the same boards, items, comments, photos and forms, which only a group you choose can read. ([guide](docs/private-apps.md#a-private-copy-of-an-app-you-have))
+- It can't take back what colleagues have already had, and says so first.
+- The old app stays as it is, and deleting it doesn't touch the copy.
+- Fixed: after locking a restored private app for a new group, something agreed could wrongly say it had been changed since.
+
 **Clocking in, swapping shifts, planned jobs, benefits and staff surveys** (30 December 2026)
 - Employee Hub → **Clock in**: clock in, out and for breaks. Managers check the week against the rota and download it for payroll. Every change keeps what it said before. ([guide](docs/rota.md#clocking-in))
 - **Rota:** ask to swap a shift. The rota changes once a manager agrees.

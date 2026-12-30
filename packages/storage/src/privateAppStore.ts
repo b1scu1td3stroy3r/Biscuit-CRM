@@ -216,6 +216,14 @@ export async function strays(): Promise<{ scope: string; names: string[] }[]> {
   for (const x of [...(await db.workApps.toArray()), ...(await db.workBoards.toArray()).filter((b) => !b.app)]) if (isStray(x.scope)) by.set(x.scope, [...(by.get(x.scope) ?? []), String(x.name ?? 'Untitled')]);
   return [...by].map(([scope, names]) => ({ scope, names }));
 }
+/** A record with its IDs swapped for new ones, wherever they are in it. */
+export function remap(row: any, ids: Map<string, string>): any {
+  const swap = (x: any): any => (typeof x === 'string' ? ids.get(x) ?? x : Array.isArray(x) ? x.map(swap) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v)])) : x);
+  const out = swap(row);
+  // What was agreed is kept as text (teamForms.ts, sumOf), with the IDs of links and photos in it. Left alone, it would look changed since.
+  if (row.kind === 'form' && typeof row.sum === 'string') try { out.sum = JSON.stringify(swap(JSON.parse(row.sum))); } catch { /* from another version: it shows as changed */ }
+  return out;
+}
 /** Locks one for a group of this person's. Everything gets a new ID, because colleagues may still have the old ones. */
 export async function adopt(me: EmployeeProfile, from: string, to: string): Promise<void> {
   await knowGroups();
@@ -225,11 +233,10 @@ export async function adopt(me: EmployeeProfile, from: string, to: string): Prom
     const here = await rowsOf(from), ids = new Map([...here.keys()].map((id) => [id, newRecordId()]));
     // A request's ID says which item and step it's for.
     for (const { t, row } of here.values()) if (t === 'approval') ids.set(row.id, `form-${ids.get(row.ref) ?? row.ref}-${row.step}`);
-    const swap = (x: any): any => (typeof x === 'string' ? ids.get(x) ?? x : Array.isArray(x) ? x.map(swap) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v)])) : x);
     for (const t of ORDER) {
       const rows = [...here.values()].filter((x) => x.t === t).map((x) => x.row);
       await db.table(TABLE[t]).bulkDelete(rows.map((r) => r.id));
-      await db.table(TABLE[t]).bulkAdd(rows.map((r) => ({ ...swap(r), [own(t)]: to })));
+      await db.table(TABLE[t]).bulkAdd(rows.map((r) => ({ ...remap(r, ids), [own(t)]: to })));
     }
     await db.privateRows.where('scope').equals(from).delete();
   });

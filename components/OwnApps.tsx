@@ -5,7 +5,7 @@
 // themselves are drawn by WorkBoards.tsx.
 
 import React, { useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Boxes, CalendarDays, ChevronLeft, CircleCheck, ClipboardList, CodeXml, Download, Eye, EyeOff, Hammer, Handshake, House, KeyRound, Laptop, Leaf, Plus, Settings2, ShieldCheck, Star, Trash2, Truck, Users, Utensils, Wrench, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Boxes, CalendarDays, ChevronLeft, CircleCheck, ClipboardList, CodeXml, Download, Eye, EyeOff, Hammer, Handshake, House, KeyRound, Laptop, Leaf, Lock, Plus, Settings2, ShieldCheck, Star, Trash2, Truck, Users, Utensils, Wrench, X } from 'lucide-react';
 import { EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { sumFields } from '../packages/storage/src/dashboards';
@@ -45,7 +45,7 @@ export function IconPicker({ value, onChange }: { value: AppIcon; onChange: (i: 
 // ---------------------------------------------------------------- one app
 
 /** An app's page: its front page, or whichever of its boards is open (`children`). */
-export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, onBack, onChange, children }: { me: EmployeeProfile; app: WorkApp; boards: Loaded[]; people: EmployeeProfile[]; /** Not in this person's menu. */ hidden: boolean; open: string | null; said?: React.ReactNode; onOpen: (boardId: string | null) => void; onBack: () => void; onChange: () => void; children?: React.ReactNode }) {
+export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, onBack, onChange, onCopy, children }: { me: EmployeeProfile; app: WorkApp; boards: Loaded[]; people: EmployeeProfile[]; /** Not in this person's menu. */ hidden: boolean; open: string | null; said?: React.ReactNode; onOpen: (boardId: string | null) => void; onBack: () => void; onChange: () => void; /** Makes a private copy. */ onCopy: () => void; children?: React.ReactNode }) {
   const [error, setError] = useState(''), [file, setFile] = useState<string[] | null>(null);
   const mine = app.boards.flatMap((id) => boards.find((b) => b.board.id === id) ?? []), can = canChangeApp(app, me);
   const act = async (f: () => Promise<unknown>) => { setError(''); try { await f(); return true; } catch (e) { setError(why(e)); return false; } };
@@ -64,6 +64,7 @@ export function AppPage({ me, app, boards, people, hidden, open, said, onOpen, o
           <button onClick={() => act(() => hideApp(app.id, !hidden))} className={quiet}>{hidden ? <><Eye className="h-3.5 w-3.5" /> Show in my menu</> : <><EyeOff className="h-3.5 w-3.5" /> Hide from my menu</>}</button>
           {can && <button onClick={onChange} className={quiet}><Settings2 className="h-3.5 w-3.5" /> Change app</button>}
           {can && mine.length > 0 && <button onClick={save} className={quiet}><Download className="h-3.5 w-3.5" /> Save as a file</button>}
+          {can && mine.length > 0 && !isLocked(app.scope) && <button onClick={onCopy} className={quiet}><Lock className="h-3.5 w-3.5" /> Private copy</button>}
           {can && <button aria-label="Remove app" onClick={remove} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
       </div>
