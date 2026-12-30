@@ -14,6 +14,7 @@ import {
 import { cancelChecklist, deleteCompliance, finishChecklist, saveCompliance, setItemNote, startChecklist, tickItem } from '../packages/storage/src/peopleOpsStore';
 import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/leaveSettings';
 import Recruitment from './Recruitment';
+import { hasAnything, ItItem, whatTheyHave } from '../packages/storage/src/itRegister';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
 const today = () => dayHere();
@@ -29,6 +30,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
   const [records, setRecords] = useState<ComplianceRecord[]>([]);
   const [leave, setLeave] = useState<LeaveRequest[]>([]);
   const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies'>('checklists');
+  const [items, setItems] = useState<ItItem[]>([]);
   const [error, setError] = useState('');
   const [start, setStart] = useState<{ kind: 'onboarding' | 'offboarding'; employeeId: string; date: string }>({ kind: 'onboarding', employeeId: '', date: addDays(today(), 7) });
   const [form, setForm] = useState<{ id?: string; employeeId: string; kind: ComplianceKind; title: string; completedOn: string; expiresOn: string; note: string }>({ employeeId: '', kind: 'training', title: '', completedOn: today(), expiresOn: '', note: '' });
@@ -37,6 +39,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
 
   useEffect(() => {
     const subs = [
+      liveQuery(() => db.itItems.toArray()).subscribe({ next: setItems, error: () => {} }),
       liveQuery(() => db.employees.toArray()).subscribe({ next: setStaff, error: () => {} }),
       liveQuery(() => db.peopleChecklists.toArray()).subscribe({ next: setLists, error: () => {} }),
       liveQuery(() => db.complianceRecords.toArray()).subscribe({ next: setRecords, error: () => {} }),
@@ -171,6 +174,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
                         </button>
                         <div className="flex-1 min-w-0">
                           <div className={i.doneAt ? 'text-slate-500 line-through' : 'text-slate-100'}>{i.label}{i.required ? '' : <span className="text-slate-500"> (optional)</span>}</div>
+                          {l.kind === 'offboarding' && (i.key === 'equipment' || i.key === 'access') && <StillHas items={items} personId={l.employeeId} what={i.key} />}
                           {i.help && !i.doneAt && <div className="text-[11px] text-slate-500">{i.help}</div>}
                           <input defaultValue={i.note || ''} onBlur={e => e.target.value !== (i.note || '') && run(() => setItemNote(l.id, i.key, e.target.value))} placeholder="Note"
                             aria-label={`Note for ${i.label}`} className="mt-1 w-full max-w-md bg-transparent border-b border-slate-800 focus:border-slate-600 text-[11px] text-slate-300 outline-hidden" />
@@ -284,4 +288,11 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
       )}
     </div>
   );
+}
+
+/** What the IT register says a leaver still has, on the step it belongs to. */
+function StillHas({ items, personId, what }: { items: ItItem[]; personId: number; what: 'equipment' | 'access' }) {
+  const h = whatTheyHave(items, personId), names = (what === 'equipment' ? h.devices : h.software).map((x) => x.name);
+  if (!hasAnything(h) || !names.length) return null;
+  return <p className="text-[11px] text-amber-300">{what === 'equipment' ? 'Still has' : 'Can still get into'}: {names.join(', ')}. Take {names.length === 1 ? 'it' : 'them'} off the list in IT Helpdesk → Kit, access and security.</p>;
 }

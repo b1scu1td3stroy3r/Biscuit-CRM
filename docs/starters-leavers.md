@@ -13,6 +13,8 @@ Default steps follow UK basics: right to work checked before day one (copies kep
 
 Biscuit CRM can't suspend Google or Microsoft accounts for you. The leaver step says where to do it (Google Admin or Microsoft 365 admin) and reminds you to remove them from the shared Biscuit folder or site.
 
+The kit and account steps list what the leaver still has in [Kit, access and security](it-register.md).
+
 ## Compliance and training
 
 Add training, DBS checks, licence checks, certificates, and right-to-work follow-ups for time-limited permission. Each has a done date and an optional expiry. Reminders start 60 days before a right-to-work follow-up and 30 days before anything else. **Renew** adds a new record and keeps the old one as history. Leavers' records are kept but don't raise reminders.
