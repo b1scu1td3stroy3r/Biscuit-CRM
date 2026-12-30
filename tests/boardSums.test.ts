@@ -159,7 +159,9 @@ describe('what’s been saved', () => {
     const van = await addItem(mia, vans.id, 'Van'); await addItem(mia, hr.id, 'Fine', { v: { id: van.id, name: 'Van' }, m: 300 });
     const see = async (me: EmployeeProfile) => (await loadWorkBoards(me)).find((b) => b.board.id === vans.id)!;
     expect([(await see(mia)).items[0].values.x, (await see(sam)).items[0].values.x]).toEqual([300, undefined]);
-    expect(JSON.stringify(await db.workItems.get(van.id))).not.toContain('300');
+    // Without its IDs and times: those are random, and now and then have 300 in them.
+    const { id: _i, boardId: _b, createdAt: _c, updatedAt: _u, ...kept } = (await db.workItems.get(van.id))!;
+    expect(kept).toMatchObject({ name: 'Van' }); expect(JSON.stringify(kept)).not.toContain('300');
   });
   it('won’t save one that isn’t finished, and says which', async () => {
     const save = (sums: any[], fields = [f('q', 'number'), f('m', 'money'), f('m2', 'money'), f('d', 'date')]) => saveWorkBoard(mia, { name: 'B', scope: 'company', fields, sums });
