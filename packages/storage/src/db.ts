@@ -666,6 +666,8 @@ export class BiscuitDB extends Dexie {
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   invoices!: Table<import('./invoicing').Invoice, string>;
+  itItems!: Table<import('./itRegister').ItItem, string>;
+  securityIncidents!: Table<import('./itRegister').Incident, string>;
   peopleChecklists!: Table<import('./peopleOps').PeopleChecklist, string>;
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
@@ -1110,6 +1112,11 @@ export class BiscuitDB extends Dexie {
     // Pages people go through in order (funnels.ts).
     this.version(65).stores({
       funnels: 'id'
+    });
+    // Kit, software, backups and changes, and security incidents, which aren't shared (itRegister.ts).
+    this.version(66).stores({
+      itItems: 'id, kind',
+      securityIncidents: 'id'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

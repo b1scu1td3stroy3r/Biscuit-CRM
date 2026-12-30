@@ -26,6 +26,12 @@
 - See how many people reach each page and which one loses the most, with no cookies.
 - **Deploy your relay again** to use them.
 
+**Kit, access and security** (30 December 2026)
+- IT Helpdesk has a list of the business's kit, its software and who can get into it, backups made elsewhere, changes to agree, and security incidents. ([guide](docs/it-register.md))
+- **Needs doing** says what's been missed: a leaver with a laptop, a backup nobody has restored, a renewal about to go through.
+- A leaver's checklist shows what they still have. A starter can be given the same systems as a colleague.
+- Security incidents stay on your computer, with a 72-hour clock when people's personal details may be involved.
+
 **Ask for reviews** (30 December 2026)
 - Marketing → **Reviews** asks customers for a public review on Google, Trustpilot or anywhere else, once a job's finished or an order's gone out. No relay needed. ([guide](docs/marketing.md#reviews))
 - It asks happy and unhappy customers alike, because Google doesn't allow anything else, and warns you if the email seems to offer something for a review.
