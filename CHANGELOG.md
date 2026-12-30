@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Team sync: somebody added on two computers before sharing** (30 December 2026)
+- If the same person was on two computers’ rosters before they started sharing, those computers no longer keep re-sending every quote, task, leave request and board that names them, once a minute. It used up storage requests and could turn an ordinary deletion into a question about two versions.
+- Somebody who joins that team later no longer gets that person on their roster twice.
+- Everyone needs to reload Biscuit CRM to stop the re-sending.
+
 **A shared folder that needs permission again** (30 December 2026)
 - If your browser wants permission to use your team’s shared folder again, a notice on every screen now says you’re not getting each other’s changes. Before, only the Team sync screen did, so sharing could stop without anyone noticing.
 - The privacy page no longer says project dates are added to your calendar, because they aren’t.

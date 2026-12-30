@@ -319,7 +319,9 @@ export class SyncEngine {
   remove(spaceId: string, entityType: string, id: string): void {
     this.check(spaceId, entityType);
     const current = this.state.records[id];
-    const change: RecordChange = { mutationId: newRecordId(), entityType, id, op: 'delete', baseVersion: current?.version ?? null, version: this.tick() };
+    // As in put: others that say exactly the same go with it, or a copy of what was deleted would clash with the deletion.
+    const same = (current?.conflicts ?? []).filter((c) => agree(c, current!)).map((c) => c.version);
+    const change: RecordChange = { mutationId: newRecordId(), entityType, id, op: 'delete', baseVersion: current?.version ?? null, version: this.tick(), ...(same.length ? { resolves: same } : {}) };
     this.applyChange(spaceId, change, this.state.actor);
     (this.state.outbox[spaceId] ??= []).push(change);
   }
