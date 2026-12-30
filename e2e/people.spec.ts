@@ -20,6 +20,18 @@ const seed = (page: Page) => page.evaluate(async () => {
   return day(-1);
 });
 
+/** As if it had been open, this many had answered, and it's been closed. */
+const answered = (page: Page, n: number) => page.evaluate(async (count) => {
+  const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  for (const d of await indexedDB.databases()) {
+    if (!d.name?.startsWith('biscuit_crm_db')) continue;
+    const db = await done(indexedDB.open(d.name)), t = db.transaction(['staffSurveys', 'staffAnswers'], 'readwrite'), s: any = (await done(t.objectStore('staffSurveys').getAll()))[0];
+    for (let i = 0; i < count; i++) await done(t.objectStore('staffAnswers').put({ id: `a${i}`, surveyId: s.id, score: (i % 5) + 1, answers: [{ key: 'load', label: '', value: 'Too much' }, { key: 'better', label: '', value: `Comment <b>${i}</b>` }] }));
+    await done(t.objectStore('staffSurveys').put({ ...s, closedAt: new Date().toISOString() }));
+    db.close();
+  }
+}, n);
+
 test('clocking in, a swapped shift, a planned job and a benefit', async ({ page }) => {
   const faults = watch(page), shot = (n: string) => (process.env.SHOT ? page.screenshot({ path: process.env.SHOT.replace('.png', `${n}.png`), fullPage: true }) : null);
   await ownBusiness(page);
@@ -97,6 +109,31 @@ test('clocking in, a swapped shift, a planned job and a benefit', async ({ page 
   await perks.getByRole('button', { name: 'Save' }).click();
   await expect(perks.getByText('£40.00', { exact: true })).toBeVisible();
   await shot('4');
+  await page.getByRole('button', { name: 'Staff surveys' }).click();
+  const surveys = page.getByRole('region', { name: 'Staff surveys' });
+  await surveys.getByRole('button', { name: 'New survey' }).click();
+  const form = surveys.getByRole('form', { name: 'Staff survey' });
+  await form.getByLabel(/^How many people/).fill('8');
+  await form.getByLabel('Your business’s name').fill('Oak Ltd');
+  await form.getByRole('button', { name: 'What they’ll see' }).click();
+  await expect(form.getByTitle('What they’ll see')).toHaveAttribute('srcdoc', /doesn’t ask who you are/);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(surveys.getByText('Not sent yet.')).toBeVisible();
+  await expect(surveys.getByRole('button', { name: 'Open it' })).toBeDisabled(); // no relay here
+  // Put in behind the app's back, so it has to be opened again to see them.
+  const again = async (n: number) => {
+    await answered(page, n);
+    await page.reload();
+    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: /Employee Hub/ }).click();
+    await page.getByRole('button', { name: /^Hiring, starters/ }).click();
+    await page.getByRole('button', { name: 'Staff surveys' }).click();
+  };
+  await again(4);
+  await expect(surveys.getByText(/Fewer than 5 people have answered/)).toBeVisible();
+  await again(6);
+  await surveys.getByRole('button', { name: 'See the results' }).click();
+  await expect(surveys.getByText('Comment <b>3</b>')).toBeVisible();
+  await shot('6');
   await page.getByRole('button', { name: /Handbook/ }).first().click();
   const ours = page.getByRole('region', { name: 'What you get besides your pay' });
   await expect(ours.getByText('Free parking')).toBeVisible();
@@ -107,5 +144,6 @@ test('clocking in, a swapped shift, a planned job and a benefit', async ({ page 
   await expect(page.getByRole('region', { name: 'Clock in' }).getByRole('button', { name: 'Clock in', exact: true })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await shot('5');
-  expect(faults).toEqual([]);
+  // The preview's sandbox refuses the test recorder's own script. That's the sandbox working.
+  expect(faults.filter((f) => !/Blocked script execution in 'about:srcdoc'/.test(f))).toEqual([]);
 });

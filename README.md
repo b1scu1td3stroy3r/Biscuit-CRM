@@ -106,6 +106,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
   - **Clocking in and swapping shifts:** hours against the rota for a manager to check, and swaps that change the rota once they're agreed. No location and no scores. See [rota.md](docs/rota.md#clocking-in).
   - **Planned jobs and benefits:** what a new job would cost before you advertise it, and what staff get besides their pay. Pay, and who has what, are never shared by team sync. See [planned-jobs-and-benefits.md](docs/planned-jobs-and-benefits.md).
+  - **Staff surveys without names:** one link for everybody, and no results until it's closed and 5 people have answered. See [staff-surveys.md](docs/staff-surveys.md) for what it can't promise.
   - **Appraisals:** goals, feedback and a PDF to sign, kept on the manager's computer and never put in the team's shared space. See [people-and-management.md](docs/people-and-management.md#appraisals).
   - **Handbook:** how things are done, for staff only, with who's read what.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress. [Courses](docs/courses.md) with several lessons, six ready-made ones to start from, and certificates.

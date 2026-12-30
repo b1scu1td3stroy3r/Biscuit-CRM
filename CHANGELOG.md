@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-**Clocking in, swapping shifts, planned jobs and benefits** (30 December 2026)
+**Clocking in, swapping shifts, planned jobs, benefits and staff surveys** (30 December 2026)
 - Employee Hub → **Clock in**: clock in, out and for breaks. Managers check the week against the rota and download it for payroll. Every change keeps what it said before. ([guide](docs/rota.md#clocking-in))
 - **Rota:** ask to swap a shift. The rota changes once a manager agrees.
 - **Planned jobs:** what a new job would cost this year and in a full one, before you advertise it. ([guide](docs/planned-jobs-and-benefits.md))
 - **Benefits:** what you offer, for everybody to read, and who has what, which only stays on your computer.
+- **Staff surveys:** one link for everybody, no names or times kept, and no results until it's closed and 5 people have answered. **Deploy your relay again** to use them. ([guide](docs/staff-surveys.md))
 
 **Project costs, and "what if"** (30 December 2026)
 - Money → **Project costs**: add up the jobs, bills, expenses and time on a whole project, and see what's left of its price. ([guide](docs/project-costs-and-what-if.md))

@@ -4,6 +4,7 @@
 //
 //   PUT, DELETE /surveys/<id>     Biscuit publishes or takes down a survey
 //   GET, POST /s/<id>/<ref>       one customer's link: the page, then their answers
+//                                 or, for staff, one link they all use
 //
 // A link only works if Biscuit signed it, once, for 60 days. Email scanners open
 // links by themselves, so opening one never counts as an answer. Answers join
@@ -11,10 +12,12 @@
 
 import { CORS, EVENT_TTL_SECONDS, hasPullToken, json, newEventId, sealEvent } from './edgeWorkerRelay';
 import { FormEnv, html } from './formRelay';
-import { checkReply, cleanSurvey, LINK_DAYS, openRef, PublicSurvey, renderSurvey, SurveyReply } from './surveys';
+import { checkReply, cleanSurvey, LINK_DAYS, openRef, PublicSurvey, renderSurvey, StaffReply, SurveyReply } from './surveys';
 import { FORM_ID, renderMessage } from './webForms';
 
 export const MAX_SURVEYS = 20;
+/** One link's shared by all the staff, so it can be used again and again. This stops it filling the store. */
+export const MAX_STAFF = 500;
 const MAX_POST = 32 * 1024;
 
 /** Answers anything to do with surveys, or null if the request is for something else. */
@@ -28,7 +31,7 @@ export async function handleSurveyRequest(request: Request, env: FormEnv, now = 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...CORS, 'Access-Control-Allow-Methods': 'PUT, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } });
     if (!hasPullToken(request, env)) return json({ error: 'Unauthorised.' }, 401);
     if (!FORM_ID.test(id) || ref !== undefined) return json({ error: 'Not found.' }, 404);
-    if (request.method === 'DELETE') { await kv.delete(`survey:${id}`); return json({ deleted: true }); }
+    if (request.method === 'DELETE') { await kv.delete(`survey:${id}`); await kv.delete(`sstaff:${id}`); return json({ deleted: true }); }
     if (request.method !== 'PUT') return json({ error: 'Method not allowed.' }, 405);
     const text = await request.text();
     if (text.length > MAX_POST) return json({ error: 'Too large.' }, 413);
@@ -38,7 +41,7 @@ export async function handleSurveyRequest(request: Request, env: FormEnv, now = 
     if (problems.length) return json({ error: problems.join(' ') }, 400);
     if (!(await kv.get(`survey:${id}`)) && (await kv.list({ prefix: 'survey:', limit: MAX_SURVEYS })).keys.length >= MAX_SURVEYS) return json({ error: `A relay can hold ${MAX_SURVEYS} surveys. Take one down first.` }, 409);
     await kv.put(`survey:${id}`, JSON.stringify(survey));
-    return json({ published: true });
+    return json({ published: true, ...(survey.staff ? { staff: true } : {}) });
   }
 
   const say = (title: string, text: string, status: number, colour?: string) => html(renderMessage(title, text, colour), status, false);
@@ -57,6 +60,13 @@ export async function handleSurveyRequest(request: Request, env: FormEnv, now = 
   const sent = new URLSearchParams(new TextDecoder().decode(body));
   const reply = checkReply(survey, (k) => sent.get(k));
   if (!reply) return html(renderSurvey(survey, { error: true, values: Object.fromEntries(survey.questions.map((q) => [`q_${q.key}`, (sent.get(`q_${q.key}`) || '').slice(0, 2000)])) }), 400, false);
+  if (survey.staff) {
+    if ((await kv.bump(`sstaff:${id}`, LINK_DAYS * 86_400)) > MAX_STAFF) return say('This survey is full', 'Tell whoever sent it to you.', 409, survey.colour);
+    // The day is all that's said about when. Biscuit doesn't keep even that.
+    const e = { id: newEventId(now), source: 'survey', receivedAt: `${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`, body: JSON.stringify({ staff: id, id: crypto.randomUUID(), ...reply } satisfies StaffReply) };
+    await kv.put(`fm:${e.id}`, JSON.stringify(await sealEvent(env.STORAGE_KEY, e)), { expirationTtl: EVENT_TTL_SECONDS });
+    return thanks();
+  }
   const event = { id: newEventId(now), source: 'survey', receivedAt: new Date(now).toISOString(), body: JSON.stringify({ survey: id, invite, ...reply } satisfies SurveyReply) };
   const sealed = JSON.stringify(await sealEvent(env.STORAGE_KEY, event));
   // The slow part is done. The first answers count; pressing Send twice sends one.

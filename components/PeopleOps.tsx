@@ -16,6 +16,7 @@ import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/lea
 import Recruitment from './Recruitment';
 import PlannedJobs from './PlannedJobs';
 import Benefits from './Benefits';
+import StaffSurveys from './StaffSurveys';
 import { hasAnything, ItItem, whatTheyHave } from '../packages/storage/src/itRegister';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
@@ -31,7 +32,7 @@ export default function PeopleOps({ me, canHire, canContract, seesPay = false }:
   const [lists, setLists] = useState<PeopleChecklist[]>([]);
   const [records, setRecords] = useState<ComplianceRecord[]>([]);
   const [leave, setLeave] = useState<LeaveRequest[]>([]);
-  const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies' | 'planned' | 'benefits'>('checklists');
+  const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies' | 'planned' | 'benefits' | 'surveys'>('checklists');
   const [items, setItems] = useState<ItItem[]>([]);
   const [error, setError] = useState('');
   const [start, setStart] = useState<{ kind: 'onboarding' | 'offboarding'; employeeId: string; date: string }>({ kind: 'onboarding', employeeId: '', date: addDays(today(), 7) });
@@ -94,11 +95,12 @@ export default function PeopleOps({ me, canHire, canContract, seesPay = false }:
         <button aria-pressed={view === 'vacancies'} onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <UserPlus className="w-4 h-4" /> Vacancies
         </button>
-        {seesPay && ([['planned', 'Planned jobs'], ['benefits', 'Benefits']] as const).map(([id, name]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${view === id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>{name}</button>)}
+        {seesPay && ([['planned', 'Planned jobs'], ['benefits', 'Benefits'], ['surveys', 'Staff surveys']] as const).map(([id, name]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${view === id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>{name}</button>)}
       </div>
 
       {view === 'planned' && seesPay && <PlannedJobs by={me.name} onVacancy={() => setView('vacancies')} />}
       {view === 'benefits' && seesPay && <Benefits />}
+      {view === 'surveys' && seesPay && <StaffSurveys />}
       {view === 'vacancies' && <Recruitment by={me.name} canHire={canHire} canContract={canContract} />}
 
       {(view === 'checklists' || view === 'compliance') && due.length > 0 && (
