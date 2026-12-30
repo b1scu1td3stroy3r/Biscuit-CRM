@@ -1,6 +1,6 @@
 # Courses and a members' area for customers: design
 
-**Status, 30 December 2026: agreed, all seven decisions as suggested. Part 1 is being built.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
+**Status, 30 December 2026: agreed, all seven decisions as suggested. Part 1, the locks, is built: [the program](../workers/members-area/README.md) lets people in and decides what they can open. Biscuit CRM can't put courses there yet, so it's no use to a business until part 2.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
 
 A business writes a course in Biscuit CRM and sells it, or gives it to customers. They read it on a private page of their own, tick off lessons and pick up where they left off. A **members' area** is the same page, with everything one person can open: courses, guides and files.
 
@@ -65,7 +65,8 @@ This is what decides whether people get what they paid for, and only that.
 - **The cookie says who, and nothing else.** It's `<random ID>.<secret>`. Their own storage checks the secret, then says yes or no to one course. Nothing in the address, the form or the cookie can say what they've bought.
 - **One place decides.** Every lesson, picture and file goes through the same check, and there's no other way to reach them. The list of addresses is written down, and a new one fails the tests until it has an attack written for it.
 - **"Not bought", "run out", "taken away" and "doesn't exist" give the same answer.**
-- **Quiz answers never go in the page.** They're marked where the lessons are kept.
+- **Only fields the program knows are kept.** Anything else sent with a course, such as a note or a quiz answer, is dropped. When quizzes are added, they'll be marked there and the answers will never go in the page.
+- **If the storage can't answer, nobody gets in.** That includes when the account's daily allowance has run out.
 - **Drafts are never sent.** Only published lessons leave Biscuit CRM.
 
 ### Getting in
