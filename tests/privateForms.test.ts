@@ -71,7 +71,8 @@ beforeEach(async () => {
   });
   await settle(jo, sam, rae);
 });
-const nothing = async (d: Device) => { expect(await d.everything()).not.toContain('MARK'); };
+// Long on purpose: what's encrypted looks random, and a four-letter word turns up in it by chance.
+const nothing = async (d: Device) => { expect(await d.everything()).not.toContain('PRIVATEMARK'); };
 const person = async (d: Device, n: string) => (await d.db.employees.toArray()).find((p) => p.name === n)!;
 type StepFor = { kind: 'rank'; rank: 1 | 2 | 3 } | { kind: 'manager' } | { person: string };
 /** Jo's private app, with a form Sam can send and somebody has to agree. */
@@ -80,15 +81,15 @@ async function make(...steps: StepFor[]) {
   await settle(jo, sam, rae);
   const at = await jo.on(async (me) => {
     await jo.rules.knowGroups();
-    const a = await jo.apps.saveApp(me, { name: 'MARKAPP', icon: 'key', scope: SCOPE(g), boards: [{ name: 'MARKCASES', template: 'blank' }] }), b = a.boards[0], st = (await jo.wb.loadWorkBoards(me))[0].board.fields[0];
-    await jo.wb.saveWorkBoard(me, { name: 'MARKCASES', scope: SCOPE(g), fields: [st, { id: 'txt', name: 'MARKASK', type: 'text' }, { id: 'hrs', name: 'Hours', type: 'hours' }] }, b);
-    await jo.forms.saveTeamForm(me, { id: 'form-one-1', boardId: b, name: 'MARKFORM', scope: SCOPE(g), questions: [{ field: 'txt', must: true }], steps: await Promise.all(steps.map(async (s, n) => ({ id: `s${n}`, who: 'person' in s ? { kind: 'person' as const, person: await jo.wb.refTo('person', (await person(jo, s.person)).id!) } : s }))), outcome: steps.length ? { field: st.id, yes: st.options![1].id, no: st.options![0].id } : undefined, updatedAt: '', updatedBy: '' } as any);
+    const a = await jo.apps.saveApp(me, { name: 'PRIVATEMARKAPP', icon: 'key', scope: SCOPE(g), boards: [{ name: 'PRIVATEMARKCASES', template: 'blank' }] }), b = a.boards[0], st = (await jo.wb.loadWorkBoards(me))[0].board.fields[0];
+    await jo.wb.saveWorkBoard(me, { name: 'PRIVATEMARKCASES', scope: SCOPE(g), fields: [st, { id: 'txt', name: 'PRIVATEMARKASK', type: 'text' }, { id: 'hrs', name: 'Hours', type: 'hours' }] }, b);
+    await jo.forms.saveTeamForm(me, { id: 'form-one-1', boardId: b, name: 'PRIVATEMARKFORM', scope: SCOPE(g), questions: [{ field: 'txt', must: true }], steps: await Promise.all(steps.map(async (s, n) => ({ id: `s${n}`, who: 'person' in s ? { kind: 'person' as const, person: await jo.wb.refTo('person', (await person(jo, s.person)).id!) } : s }))), outcome: steps.length ? { field: st.id, yes: st.options![1].id, no: st.options![0].id } : undefined, updatedAt: '', updatedBy: '' } as any);
     return { app: a, b, st };
   });
   await settle(jo, sam, rae);
   return { g, ...at };
 }
-const send = (d: Device, id = 'sent-item-1', txt = 'MARKANSWER') => d.on((me) => d.forms.sendForm(me, { id, formId: 'form-one-1', answers: { txt } }));
+const send = (d: Device, id = 'sent-item-1', txt = 'PRIVATEMARKANSWER') => d.on((me) => d.forms.sendForm(me, { id, formId: 'form-one-1', answers: { txt } }));
 const waiting = async (d: Device) => (await d.on((me) => d.forms.loadForms(me))).waiting;
 const stands = async (d: Device, id = 'sent-item-1') => d.on(async () => d.forms.standing((await d.db.workItems.get(id))!, await d.db.approvals.toArray(), await d.db.employees.toArray()).text);
 const decide = async (d: Device, yes: boolean, why?: string) => { const [r] = await waiting(d); return d.on((me) => d.forms.decideForm(r.id, me, yes, why)); };
@@ -96,17 +97,17 @@ const decide = async (d: Device, yes: boolean, why?: string) => { const [r] = aw
 describe('forms', () => {
   it('the group can fill one in and agree it, and nobody else has a word', async () => {
     const { st } = await make({ person: 'Jo' });
-    expect((await sam.on((me) => sam.forms.loadForms(me))).forms.map((f) => [f.form.name, f.problem])).toEqual([['MARKFORM', null]]);
+    expect((await sam.on((me) => sam.forms.loadForms(me))).forms.map((f) => [f.form.name, f.problem])).toEqual([['PRIVATEMARKFORM', null]]);
     await send(sam); await settle(sam, jo, rae);
     const [r] = await waiting(jo);
-    expect([r.title.startsWith('MARKFORM, Sam'), r.said, r.requestedBy]).toEqual([true, [{ q: 'MARKASK', a: 'MARKANSWER' }], 'Sam']);
+    expect([r.title.startsWith('PRIVATEMARKFORM, Sam'), r.said, r.requestedBy]).toEqual([true, [{ q: 'PRIVATEMARKASK', a: 'PRIVATEMARKANSWER' }], 'Sam']);
     // Each computer has its own numbers for people.
     expect([r.requestedById, r.approverIds]).toEqual([(await jo.on(() => person(jo, 'Sam'))).id, [(await jo.on(() => person(jo, 'Jo'))).id]]);
-    await decide(jo, true, 'MARKFINE'); await settle(jo, sam, rae);
+    await decide(jo, true, 'PRIVATEMARKFINE'); await settle(jo, sam, rae);
     expect(await stands(sam)).toBe('Agreed by Jo');
     expect((await sam.on(() => sam.db.workItems.get('sent-item-1')))!.values[st.id]).toBe(st.options![1].id);
-    expect((await sam.on(() => sam.db.workComments.toArray())).map((c) => [c.text, !!c.locked])).toEqual([['Agreed this. MARKFINE', true]]);
-    await nothing(rae); expect(folder()).not.toContain('MARK');
+    expect((await sam.on(() => sam.db.workComments.toArray())).map((c) => [c.text, !!c.locked])).toEqual([['Agreed this. PRIVATEMARKFINE', true]]);
+    await nothing(rae); expect(folder()).not.toContain('PRIVATEMARK');
     expect((await rae.on((me) => rae.forms.loadForms(me))).forms).toEqual([]);
     expect(records().filter((c: any) => ['teamForm', 'approval', 'timeEntry', 'workItem', 'workComment'].includes(c.entityType))).toEqual([]);
   });
@@ -144,7 +145,7 @@ describe('forms', () => {
     expect(await stands(sam)).toMatch(/Waiting for Rae, step 2 of 2/);
     await decide(rae, true); await settle(rae, sam, jo);
     expect(await stands(sam)).toBe('Agreed by Jo and Rae');
-    await sam.on((me) => sam.wb.setItem(me, 'sent-item-1', { field: 'txt', value: 'MARKOTHER' })); await settle(sam, jo);
+    await sam.on((me) => sam.wb.setItem(me, 'sent-item-1', { field: 'txt', value: 'PRIVATEMARKOTHER' })); await settle(sam, jo);
     expect(await jo.on(async () => jo.forms.standing((await jo.db.workItems.get('sent-item-1'))!, await jo.db.approvals.toArray(), []).changed)).toBe(true);
   });
   it('a no beats a yes said at the same moment, whichever came second', async () => {
@@ -153,10 +154,10 @@ describe('forms', () => {
       if (noFirst) { const { g } = await make({ person: 'Jo' }); await jo.on(async () => jo.store.addToGroup(g, await person(jo, 'Rae'))); await settle(jo, rae, sam, rae); }
       await send(sam, id); await settle(sam, jo, rae);
       const [first, second] = noFirst ? [jo, rae] : [rae, jo];
-      const pick = async (d: Device, yes: boolean) => { const r = (await waiting(d)).find((x) => x.ref === id)!; await d.on((me) => d.forms.decideForm(r.id, me, yes, 'MARKWHY')); };
+      const pick = async (d: Device, yes: boolean) => { const r = (await waiting(d)).find((x) => x.ref === id)!; await d.on((me) => d.forms.decideForm(r.id, me, yes, 'PRIVATEMARKWHY')); };
       await pick(first, first === jo ? false : true); await new Promise((r) => setTimeout(r, 15)); await pick(second, second === jo ? false : true);
       await settle(first, second, sam, first, second);
-      for (const d of [jo, rae, sam]) expect(await stands(d, id)).toBe('Turned down by Jo: MARKWHY');
+      for (const d of [jo, rae, sam]) expect(await stands(d, id)).toBe('Turned down by Jo: PRIVATEMARKWHY');
     }
     const n = records().length; await settle(jo, sam, rae); expect(records().length).toBe(n);
   });
@@ -165,7 +166,7 @@ describe('forms', () => {
     await sam.on(async (me) => {
       Dexie.dependencies.indexedDB = indexedDB; vi.resetModules();
       const forms = await import('../packages/storage/src/teamFormStore');
-      expect((await forms.loadForms(me)).forms.map((f) => f.form.name)).toEqual(['MARKFORM']);
+      expect((await forms.loadForms(me)).forms.map((f) => f.form.name)).toEqual(['PRIVATEMARKFORM']);
     });
   });
   it('can be taken back, changed and deleted', async () => {
@@ -177,7 +178,7 @@ describe('forms', () => {
   });
   it('one that comes from a file keeps its forms, for the group only', async () => {
     const { g, app } = await make({ person: 'Jo' });
-    await jo.on(async (me) => { const f = await jo.apps.saveAppFile(me, app.id); expect(f.text).not.toMatch(/locked:|firm\.test|"Jo"/); await jo.apps.addAppFile(me, f.text, { name: 'MARKFILE', icon: 'key', scope: SCOPE(g) }); });
+    await jo.on(async (me) => { const f = await jo.apps.saveAppFile(me, app.id); expect(f.text).not.toMatch(/locked:|firm\.test|"Jo"/); await jo.apps.addAppFile(me, f.text, { name: 'PRIVATEMARKFILE', icon: 'key', scope: SCOPE(g) }); });
     await settle(jo, sam, rae);
     expect((await sam.on((me) => sam.forms.loadForms(me))).forms.map((f) => [f.form.scope, f.problem])).toEqual([[SCOPE(g), null], [SCOPE(g), null]]);
     await nothing(rae);
@@ -187,13 +188,13 @@ describe('forms', () => {
 describe('time', () => {
   it('is kept with the app, never billed, and only the group has it', async () => {
     const { app } = await make(); await send(sam); await settle(sam, jo);
-    const time = (d: Device, p: any = {}) => d.on((me) => d.time.saveTime({ employeeId: me.id, employeeName: d.name, date: '2026-01-02', minutes: 30, note: 'MARKWORK', billable: false, on: { kind: 'item', id: 'sent-item-1' }, ...p }));
+    const time = (d: Device, p: any = {}) => d.on((me) => d.time.saveTime({ employeeId: me.id, employeeName: d.name, date: '2026-01-02', minutes: 30, note: 'PRIVATEMARKWORK', billable: false, on: { kind: 'item', id: 'sent-item-1' }, ...p }));
     const pat = await sam.on(async () => (await sam.db.contacts.toArray())[0].id);
     await expect(time(sam, { billable: true, rate: 5, contactId: pat })).rejects.toThrow(/can’t be for a customer or billed/); await expect(time(sam, { contactId: pat })).rejects.toThrow(/can’t be for a customer/);
     await time(sam); await settle(sam, jo, rae);
     const [e] = await jo.on(() => jo.db.timeEntries.toArray());
-    expect([e.note, e.minutes, e.locked, e.billable, e.employeeId]).toEqual(['MARKWORK', 30, app.scope, false, (await jo.on(() => person(jo, 'Sam'))).id]);
-    await nothing(rae); expect(folder()).not.toContain('MARK');
+    expect([e.note, e.minutes, e.locked, e.billable, e.employeeId]).toEqual(['PRIVATEMARKWORK', 30, app.scope, false, (await jo.on(() => person(jo, 'Sam'))).id]);
+    await nothing(rae); expect(folder()).not.toContain('PRIVATEMARK');
     // It can't be moved out, or something already seen moved in.
     await sam.on(async (me) => {
       const [mine] = await sam.db.timeEntries.toArray();
@@ -211,7 +212,7 @@ describe('time', () => {
 describe('leaving, and coming back from a backup', () => {
   it('forms, requests and time go with the rest', async () => {
     const { g } = await make({ person: 'Jo' }); await send(sam);
-    await sam.on((me) => sam.time.saveTime({ employeeId: me.id, employeeName: 'Sam', date: '2026-01-02', minutes: 30, note: 'MARKWORK', billable: false, on: { kind: 'item', id: 'sent-item-1' } }));
+    await sam.on((me) => sam.time.saveTime({ employeeId: me.id, employeeName: 'Sam', date: '2026-01-02', minutes: 30, note: 'PRIVATEMARKWORK', billable: false, on: { kind: 'item', id: 'sent-item-1' } }));
     await settle(sam, jo);
     await jo.on(async () => jo.store.takeOutOfGroup(g, await jo.wb.refTo('person', (await person(jo, 'Sam')).id!))); await settle(jo, sam);
     expect(await sam.on(async () => [await sam.db.teamForms.count(), await sam.db.approvals.count(), await sam.db.timeEntries.count(), await sam.db.workItems.count()])).toEqual([0, 0, 0, 0]);
@@ -238,28 +239,28 @@ describe('someone trying to cheat', () => {
   it('an unlocked request can’t say a private one’s agreed, or get in its way', async () => {
     const { b } = await make({ person: 'Jo' }), e = await attacker(), jo1 = (await jo.on(() => person(jo, 'Jo'))) as any;
     // Someone taken out knows IDs. These are sent before the real one exists.
-    const fake = (id: string, more: any = {}) => e.put('co', 'approval', id, { id, kind: 'form', ref: 'sent-item-1', title: 'EVIL', amount: 0, reasons: [], needRank: 1, requestedBy: 'Sam', approverIds: [], status: 'approved', decidedBy: 'Jo', step: 0, chain: [], createdAt: '2026-01-01', ...more });
+    const fake = (id: string, more: any = {}) => e.put('co', 'approval', id, { id, kind: 'form', ref: 'sent-item-1', title: 'EVILFORGED', amount: 0, reasons: [], needRank: 1, requestedBy: 'Sam', approverIds: [], status: 'approved', decidedBy: 'Jo', step: 0, chain: [], createdAt: '2026-01-01', ...more });
     fake('form-sent-item-1-0'); fake('other-request-1', { status: 'pending', requestedBy: 'Eve', approverIds: [jo1.syncId] });
-    e.put('co', 'teamForm', 'fake-form-1', { id: 'fake-form-1', boardId: b, name: 'EVIL', scope: 'company', questions: [{ field: 'txt' }], steps: [], updatedAt: '', updatedBy: '' });
+    e.put('co', 'teamForm', 'fake-form-1', { id: 'fake-form-1', boardId: b, name: 'EVILFORGED', scope: 'company', questions: [{ field: 'txt' }], steps: [], updatedAt: '', updatedBy: '' });
     await e.sync('co'); await settle(jo, sam);
     await send(sam); await settle(sam, jo, sam);
     for (const d of [jo, sam]) expect(await stands(d)).toBe('Waiting for Jo');
-    expect((await sam.on((me) => sam.forms.loadForms(me))).forms.map((f) => f.form.name)).toEqual(['MARKFORM']);
-    const odd = await jo.on(async () => (await jo.db.approvals.toArray()).find((r) => r.title === 'EVIL' && r.status === 'pending')!);
+    expect((await sam.on((me) => sam.forms.loadForms(me))).forms.map((f) => f.form.name)).toEqual(['PRIVATEMARKFORM']);
+    const odd = await jo.on(async () => (await jo.db.approvals.toArray()).find((r) => r.title === 'EVILFORGED' && r.status === 'pending')!);
     await jo.on(async (me) => { await expect(jo.forms.decideForm(odd.id, me, true)).rejects.toThrow(/isn’t from the group/); });
-    const r = (await waiting(jo)).find((x) => x.title.startsWith('MARKFORM'))!; await jo.on((me) => jo.forms.decideForm(r.id, me, true)); await settle(jo, sam);
+    const r = (await waiting(jo)).find((x) => x.title.startsWith('PRIVATEMARKFORM'))!; await jo.on((me) => jo.forms.decideForm(r.id, me, true)); await settle(jo, sam);
     expect(await stands(sam)).toBe('Agreed by Jo');
   });
   it('the key can’t be used to make requests, forms or time outside the app', async () => {
     const { g } = await make({ person: 'Jo' }), put = await insider();
     const { claim, item } = await jo.on(async (me) => { const o = await jo.wb.saveWorkBoard(me, { name: 'Outside', scope: 'company', fields: [] }), i = await jo.wb.addItem(me, o.id, 'Safe'); await jo.db.approvals.add({ id: 'real-request-1', kind: 'expense', ref: 'c1', title: 'Safe', amount: 5, reasons: [], needRank: 1, requestedBy: 'Sam', approverIds: [], status: 'pending', createdAt: '2026-01-01' }); return { claim: 'real-request-1', item: i }; });
-    const base = { title: 'EVIL', amount: 0, reasons: [], needRank: 1, requestedBy: 'Sam', status: 'approved', createdAt: '2026-01-01' };
+    const base = { title: 'EVILFORGED', amount: 0, reasons: [], needRank: 1, requestedBy: 'Sam', status: 'approved', createdAt: '2026-01-01' };
     await put(claim, 'approval', { ...base, kind: 'expense', ref: 'c1' }); await put('evil-request-1', 'approval', { ...base, kind: 'quote', ref: 'q1' });
     await put(`form-${item.id}-0`, 'approval', { ...base, kind: 'form', ref: item.id, step: 0 }); await put('evil-request-2', 'approval', { ...base, kind: 'form', ref: 'nothing-1', step: 0 });
-    await put('evil-form-1', 'form', { name: 'EVIL', boardId: item.boardId, questions: [], steps: [] });
-    await put('evil-time-1', 'time', { note: 'EVIL', minutes: 5, date: '2026-01-01', on: { kind: 'item', id: item.id } }); await put('evil-time-2', 'time', { note: 'EVIL', minutes: 5, date: '2026-01-01' });
+    await put('evil-form-1', 'form', { name: 'EVILFORGED', boardId: item.boardId, questions: [], steps: [] });
+    await put('evil-time-1', 'time', { note: 'EVILFORGED', minutes: 5, date: '2026-01-01', on: { kind: 'item', id: item.id } }); await put('evil-time-2', 'time', { note: 'EVILFORGED', minutes: 5, date: '2026-01-01' });
     await settle(jo);
-    expect(await jo.everything()).not.toContain('EVIL');
+    expect(await jo.everything()).not.toContain('EVILFORGED');
     // Time that says it's to be billed isn't.
     await send(sam); await settle(sam, jo);
     await put('sly-time-1', 'time', { note: 'Sly', minutes: 5, date: '2026-01-01', billable: true, rate: 500, contactId: 1, customerName: 'Pat', employeeId: 1, employeeName: 'Jo', on: { kind: 'item', id: 'sent-item-1' } });
@@ -269,11 +270,11 @@ describe('someone trying to cheat', () => {
   });
   it('an unlocked request already here with the real one’s ID gives way to it, and is never the one taken back or counted', async () => {
     await make({ person: 'Jo' }); await send(sam);
-    const base = { kind: 'form' as const, ref: 'sent-item-1', title: 'EVIL', amount: 0, reasons: [], needRank: 1 as const, requestedBy: 'Sam', approverIds: [], step: 0, createdAt: '2026-01-01' };
+    const base = { kind: 'form' as const, ref: 'sent-item-1', title: 'EVILFORGED', amount: 0, reasons: [], needRank: 1 as const, requestedBy: 'Sam', approverIds: [], step: 0, createdAt: '2026-01-01' };
     await jo.on(async () => { await jo.db.approvals.put({ ...base, id: 'form-sent-item-1-0', status: 'approved' }); });
     await settle(sam, jo);
     expect(await stands(jo)).toBe('Waiting for Jo');
-    expect((await waiting(jo)).map((r) => r.title.startsWith('MARKFORM'))).toEqual([true]);
+    expect((await waiting(jo)).map((r) => r.title.startsWith('PRIVATEMARKFORM'))).toEqual([true]);
     await sam.on(async (me) => {
       await sam.db.approvals.put({ ...base, id: 'aaa-request-1', status: 'pending' });
       const { askedBefore } = await import('../packages/storage/src/teamForms');
@@ -285,8 +286,8 @@ describe('someone trying to cheat', () => {
   });
   it('another kind of request can’t come in under a form’s ID', async () => {
     await make(); const put = await insider(); await send(sam); await settle(sam, jo);
-    await put('form-sent-item-1-0', 'approval', { kind: 'expense', ref: 'sent-item-1', step: 0, title: 'EVIL', amount: 5, reasons: [], needRank: 1, requestedBy: 'Sam', status: 'approved', createdAt: '2026-01-01' });
-    await settle(jo); expect(await jo.everything()).not.toContain('EVIL');
+    await put('form-sent-item-1-0', 'approval', { kind: 'expense', ref: 'sent-item-1', step: 0, title: 'EVILFORGED', amount: 5, reasons: [], needRank: 1, requestedBy: 'Sam', status: 'approved', createdAt: '2026-01-01' });
+    await settle(jo); expect(await jo.everything()).not.toContain('EVILFORGED');
   });
   it('a no only counts over a yes that hadn’t seen it', async () => {
     const { choose } = await import('../packages/storage/src/sync/sealedRows');
