@@ -23,7 +23,7 @@ const EVERYONE = [
   'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'moneyFolder', 'employee', 'template', 'approval', 'leaveRequest', 'shift', 'clocking', 'shiftSwap', 'benefit',
   'trainingModule', 'trainingPic', 'trainingAssignment', 'staffSkill', 'oneToOne', 'goal', 'target', 'xpEvent', 'handbookPage', 'handbookRead',
   // Locked details, which are sealed before they're sent
-  'deviceCan', 'lockRule', 'lockedValue', 'lockGrant', 'sealedRow',
+  'deviceCan', 'lockRule', 'lockedValue', 'lockGrant', 'sealedRow', 'openForm', 'sentForm',
   // Customers and selling
   'contact', 'customerGroup', 'deal', 'quote', 'priceRule', 'bundle', 'campaign', 'adSpend', 'adLink', 'suppression', 'webForm', 'funnel', 'customerCourse', 'courseAccess', 'courseGrant', 'courseAsk', 'courseSale', 'courseFile', 'enquiry', 'survey', 'surveyInvite', 'surveyResponse', 'reviewPlace', 'reviewAsk', 'publicReview',
   'helpArticle', 'helpSite', 'customerTicket', 'portalAccess', 'portalOrder', 'portalReply', 'contract', 'contractLog', 'contractClause', 'document', 'documentFile',
