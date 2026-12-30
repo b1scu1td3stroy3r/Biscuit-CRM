@@ -26,7 +26,7 @@ A list of about 130 things other business systems do was checked against the cod
 | Payroll that works out tax | It has to be recognised by HMRC and changed every tax year. A mistake is somebody's wages | [Records from the software that runs it](payroll.md) |
 | Live bank feeds | They need a regulated company in the middle, which charges | Statements picked up from a folder |
 | Managing devices, installing updates, locking people out | A web page can't control a computer or another company's system | The IT list, with reminders |
-| Google and Meta advert management | Each platform has to approve the app first, and the adverts themselves cost money | Results by where people came from |
+| Google and Meta advert management | Each platform has to approve the app first, and the adverts themselves cost money | What each advert cost and brought in, from a file you download |
 | Watching social media for mentions | The networks charge for it, or don't allow it | Reviews copied in by hand |
 | Conveyors and picking robots | Each make needs its own equipment to build and test against | The [API](api.md) and [webhooks](webhooks.md) |
 | Working out what each kind of marketing contributed, by statistics | It needs years of figures from a big business. On a small one it would be a guess | Results from real sales |
