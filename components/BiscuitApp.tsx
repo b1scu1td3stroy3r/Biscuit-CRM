@@ -40,6 +40,7 @@ import InvoicesDesk from '../components/InvoicesDesk';
 import { loadViewChoice, saveViewChoice, screenFor, startsSimple } from '../packages/storage/src/simpleView';
 import SampleBanner from '../components/SampleBanner';
 import Companies, { CompanyBadge } from '../components/Companies';
+import Setups from '../components/Setups';
 import { myCompanies } from '../packages/storage/src/companySwitch';
 import { HOME_EVENT } from '../packages/storage/src/homeCurrencyStore';
 import { savedDetails } from '../packages/storage/src/invoiceSettings';
@@ -418,6 +419,7 @@ function Dashboard() {
   const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [isStockHUDOpen, setIsStockHUDOpen] = useState(false);
   const [showCompanies, setShowCompanies] = useState(false);
+  const [showSetups, setShowSetups] = useState(false);
   // Joined a team that keeps its books in another currency: labels already on the page need it too.
   useEffect(() => { const again = () => window.setTimeout(() => window.location.reload(), 1500); window.addEventListener(HOME_EVENT, again); return () => window.removeEventListener(HOME_EVENT, again); }, []);
   // After restoring a backup, the name is in the records but not yet in this browser's settings.
@@ -1271,6 +1273,7 @@ function Dashboard() {
       more('Add your team', 'roster', 'When you take someone on'),
       more('Rota, leave, handbook and training', 'hub'),
       ...(isSample() ? [] : [{ label: 'Your companies', text: 'Run more than one, kept completely apart', onPick: () => setShowCompanies(true) }]),
+      ...(!isSample() && canAccessManagerHub(currentProfile) ? [{ label: 'Set-ups to reuse', text: 'Save how this one’s set up, and start another from it', onPick: () => setShowSetups(true) }] : []),
       { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
       more('Scam check', 'scam-check', 'Not sure about an email or call?'),
       more('Help and support', 'it_helpdesk'),
@@ -1314,7 +1317,8 @@ function Dashboard() {
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
       <ScreenName name={screenName} />
       <SampleBanner onLeave={handleSignOut} />
-      <Companies open={showCompanies} onClose={() => setShowCompanies(false)} />
+      <Companies open={showCompanies} onClose={() => setShowCompanies(false)} onSetups={isSample() ? undefined : () => { setShowCompanies(false); setShowSetups(true); }} />
+      {showSetups && <Setups onClose={() => setShowSetups(false)} />}
       {simple ? (
         <>
           <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode === 'boards' && ownApp ? `boards:${ownApp}` : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
