@@ -10,6 +10,12 @@
 - Half a penny in project costs is rounded up.
 - **Everyone needs to reload Biscuit CRM** for the first two.
 
+**Private forms anyone can send** (30 December 2026, experimental)
+- A form in a private app can be opened to people outside its group, for something like "Report a concern". They can send it, but can't read anything. ([guide](docs/private-apps.md#forms-from-people-outside))
+- It's locked before it leaves their computer, and not even that computer can open it again.
+- Before they write anything, it says who'll read it, that it isn't anonymous, and what somebody looking in the shared folder could tell.
+- If someone deletes it on the way, it's sent again.
+
 **A private copy of an app you have** (30 December 2026, experimental)
 - An app's page has **Private copy**. It makes a new app with the same boards, items, comments, photos and forms, which only a group you choose can read. ([guide](docs/private-apps.md#a-private-copy-of-an-app-you-have))
 - It can't take back what colleagues have already had, and says so first.
