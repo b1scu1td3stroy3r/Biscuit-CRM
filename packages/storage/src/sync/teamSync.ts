@@ -233,8 +233,15 @@ export async function loadRefIndex(): Promise<RefIndex> {
   return buildRefIndex(rows);
 }
 
+/** The ones a rule can't get right. */
+const ODD: Record<string, string> = {
+  'Place work is done': 'places work is done', 'Project’s costs': 'projects’ costs', 'Picture or file for a course': 'pictures and files for courses', 'Picture for a post': 'pictures for posts', 'Way into a course': 'links into courses', 'Somebody’s course': 'people’s courses', 'Request for a course link': 'requests for course links',
+  'Goods sent back': 'goods sent back', 'Points spent': 'points spent', 'What a partner’s owed': 'what partners are owed', 'How a goal’s going': 'how goals are going', 'How work flows': 'how work flows', 'Room or kit': 'rooms and kit', 'Room or kit booking': 'room and kit bookings',
+  'Ring-back settings': 'ring-back settings', 'Person to ring': 'people to ring', 'Part of a document': 'parts of documents', 'Handbook page read': 'handbook pages read', 'Locked details': 'locked details', 'Group’s key': 'groups’ keys',
+};
 /** More than one of them, in the middle of a sentence. */
 export function several(label: string): string {
+  if (ODD[label]) return ODD[label];
   const s = label.toLowerCase().replace(/^it /, 'IT ').replace(/^gift aid/, 'Gift Aid').replace(/^xp /, 'XP ').replace(/^1:1$/, '1:1');
   const [, first, rest] = /^(.+?)( (?:being|for|work|from|of|set-up) .*| set-up| for bank details)?$/.exec(s)!;
   if (/(equipment|history|staff|messages)$/.test(first)) return s;
