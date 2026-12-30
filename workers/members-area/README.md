@@ -1,6 +1,6 @@
 # Members' area
 
-**Experimental, and not ready to use.** This is the first part: the locks. Biscuit CRM can't put courses here yet, and nobody outside the project has tried to break in. The design, and what it does and doesn't protect against, is in [customer-courses.md](../../docs/customer-courses.md).
+**Experimental.** Nobody outside the project has tried to break in yet. How to use it is in [courses-for-customers.md](../../docs/courses-for-customers.md). The design, and what it does and doesn't protect against, is in [customer-courses.md](../../docs/customer-courses.md).
 
 A Cloudflare Worker, separate from the webhook relay and the customer portal, that shows people the courses they've been given or have bought.
 
@@ -20,6 +20,7 @@ npx wrangler dev
 1. Turn on two-factor sign-in for your Cloudflare account. Whoever controls it can change the code and read the courses, and nothing else here stops that.
 2. `cp wrangler.toml.example wrangler.toml`, then `npx wrangler deploy`.
 3. `bash set-keys.sh`. It makes the publishing token, and stops if Cloudflare's logs aren't turned off.
+4. In Biscuit CRM, open Marketing → **Courses** and paste in the address and the token. Then delete `biscuit-members-key.txt`.
 
 If the token gets out, delete `biscuit-members-key.txt` if it's still there and run `set-keys.sh` again. The old one stops working, and members stay signed in.
 

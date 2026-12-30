@@ -61,6 +61,7 @@ import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startPortal } from '../packages/storage/src/portalClient';
+import { startMembers } from '../packages/storage/src/memberClient';
 import { startSubs } from '../packages/storage/src/subscriptionStore';
 import { startCharging } from '../packages/storage/src/savedCards';
 import { startAutomations } from '../packages/storage/src/automationRunner';
@@ -662,6 +663,7 @@ function Dashboard() {
 
   // Customers' own pages (Customer Services → Customer portal). Nothing is sent without a portal connected.
   useEffect(() => (identity ? startPortal() : undefined), [!!identity]);
+  useEffect(() => (identity ? startMembers() : undefined), [!!identity]);
 
   const handleChooseRole = (role: DepartmentRole) => {
     if (!identity) return;
