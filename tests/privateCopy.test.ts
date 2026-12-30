@@ -71,7 +71,8 @@ beforeEach(async () => {
   });
   await settle(jo, sam, rae);
 });
-const nothing = async (d: Device) => { expect(await d.everything()).not.toContain('MARK'); };
+// Long on purpose: what's encrypted looks random, and a four-letter word turns up in it by chance.
+const nothing = async (d: Device) => { expect(await d.everything()).not.toContain('PRIVATEMARK'); };
 const person = async (d: Device, n: string) => (await d.db.employees.toArray()).find((p) => p.name === n)!;
 const JPG = (t: string) => `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, ...Buffer.from(t)]).toString('base64')}`;
 /** An app everybody has: two linked boards, a photo, a comment, a form that's been agreed and one that's waiting, time and automations. */
@@ -103,7 +104,7 @@ async function old(scope = 'company') {
 }
 const group = async () => { const g = await jo.group('Heads', 'Sam'); await settle(jo, sam, rae); await jo.on(() => jo.rules.knowGroups()); return SCOPE(g); };
 const all = (d: Device) => d.on(async () => ({ apps: await d.db.workApps.toArray(), boards: await d.db.workBoards.toArray(), items: await d.db.workItems.toArray(), comments: await d.db.workComments.toArray(), forms: await d.db.teamForms.toArray(), asked: await d.db.approvals.toArray(), pics: await d.db.boardPics.toArray(), rules: (await d.db.settings.get('biscuit_board_rules'))?.value as any[] ?? [] }));
-const run = (id: string, scope: string, o: any = {}) => jo.on((me) => jo.copy.copyPrivate(me, id, { name: 'MARKHR', scope, ...o }));
+const run = (id: string, scope: string, o: any = {}) => jo.on((me) => jo.copy.copyPrivate(me, id, { name: 'PRIVATEMARKHR', scope, ...o }));
 
 describe('a private copy', () => {
   it('has everything in it, pointing at itself, and the group gets it', async () => {
@@ -115,8 +116,8 @@ describe('a private copy', () => {
     expect(r.check).toEqual(['Report: Rae agrees this, but isn’t in the group. Choose someone who is']);
     await settle(jo, sam, rae);
     for (const d of [jo, sam]) {
-      const x = await all(d), app = x.apps.find((a) => a.name === 'MARKHR')!, boards = x.boards.filter((b) => b.scope === scope), cases = boards.find((b) => b.name === 'Cases (private)')!, people = boards.find((b) => b.name === 'People (private)')!;
-      expect([app.scope, app.boards, (app.front as any)[0].figure.boardId, boards.length, cases.app]).toEqual([scope, [people.id, cases.id], cases.id, 2, 'MARKHR']);
+      const x = await all(d), app = x.apps.find((a) => a.name === 'PRIVATEMARKHR')!, boards = x.boards.filter((b) => b.scope === scope), cases = boards.find((b) => b.name === 'Cases (private)')!, people = boards.find((b) => b.name === 'People (private)')!;
+      expect([app.scope, app.boards, (app.front as any)[0].figure.boardId, boards.length, cases.app]).toEqual([scope, [people.id, cases.id], cases.id, 2, 'PRIVATEMARKHR']);
       expect((cases.fields as any).find((f: any) => f.id === 'who-1').boardId).toBe(people.id);
       const items = x.items.filter((i) => i.locked === scope), one = items.find((i) => i.name === 'One')!, kim = items.find((i) => i.name === 'Kim')!;
       expect([items.length, one.boardId, (one.values as any)['who-1'].id]).toEqual([4, cases.id, kim.id]);
@@ -136,10 +137,10 @@ describe('a private copy', () => {
   });
   it('nobody else has a word of it', async () => {
     const o = await old(), scope = await group(); await run(o.app.id, scope);
-    await jo.on(async (me) => { const b = (await jo.db.workBoards.toArray()).find((x) => x.scope === scope)!; await jo.wb.addItem(me, b.id, 'MARKNEW'); });
+    await jo.on(async (me) => { const b = (await jo.db.workBoards.toArray()).find((x) => x.scope === scope)!; await jo.wb.addItem(me, b.id, 'PRIVATEMARKNEW'); });
     await settle(jo, sam, rae, jo, sam);
-    await nothing(rae); expect(folder()).not.toContain('MARK'); expect(folder()).not.toContain('(private)');
-    expect((await sam.on(() => sam.everything()))).toContain('MARKNEW');
+    await nothing(rae); expect(folder()).not.toContain('PRIVATEMARK'); expect(folder()).not.toContain('(private)');
+    expect((await sam.on(() => sam.everything()))).toContain('PRIVATEMARKNEW');
   });
   it('a photo in it has its own key, and stays when the old app’s boards are deleted', async () => {
     const o = await old(), scope = await group(); await run(o.app.id, scope);
