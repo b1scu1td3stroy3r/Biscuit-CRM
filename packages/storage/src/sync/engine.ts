@@ -295,18 +295,18 @@ export class SyncEngine {
 
   // ---- local edits ----
 
-  put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[]; basedOn?: string } = {}): SyncedRecord {
+  put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[]; basedOn?: string | null } = {}): SyncedRecord {
     this.check(spaceId, entityType);
     const current = this.state.records[id];
     // Building on a version also settles any others that say exactly the same.
-    const settled = [...(opts.resolves ?? []), ...(current && !opts.basedOn ? current.conflicts.filter((c) => agree(c, current)).map((c) => c.version) : [])];
+    const settled = [...(opts.resolves ?? []), ...(current && opts.basedOn === undefined ? current.conflicts.filter((c) => agree(c, current)).map((c) => c.version) : [])];
     const change: RecordChange = {
       mutationId: newRecordId(),
       entityType,
       id,
       op: 'put',
-      // basedOn: what the person was looking at, if a colleague's change has arrived since.
-      baseVersion: opts.basedOn ?? current?.version ?? null,
+      // basedOn: what the person was looking at, if a colleague's change has arrived since. Null if they'd seen nothing.
+      baseVersion: opts.basedOn === undefined ? current?.version ?? null : opts.basedOn,
       version: this.tick(),
       data: clone(this.clean ? this.clean(entityType, data) : data),
       ...(settled.length ? { resolves: settled } : {}),

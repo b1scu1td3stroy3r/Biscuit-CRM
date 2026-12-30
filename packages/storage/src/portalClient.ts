@@ -106,10 +106,10 @@ export async function connectPortal(url: string, token: string, fetchImpl: typeo
 
 export const settings = () => { const s = loadPortal(); if (!s) throw new Error('Connect your portal first.'); return s; };
 /** An old copy of the books mustn't replace a colleague's newer one. */
-const caughtUp = () => { const s = loadTeamSyncSettings(), t = teamSyncStatus(); return !s?.enabled || (!!t.lastRunAt && !t.error); };
-const BEHIND = 'Team sync hasn’t caught up yet, so what’s here may be out of date. Try again once it has.';
+export const caughtUp = () => { const s = loadTeamSyncSettings(), t = teamSyncStatus(); return !s?.enabled || (!!t.lastRunAt && !t.error); };
+export const BEHIND = 'Team sync hasn’t caught up yet, so what’s here may be out of date. Try again once it has.';
 export const sameEmail = (a: unknown, b: unknown) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-const stamp = () => new Date().toISOString();
+export const stamp = () => new Date().toISOString();
 
 /** Whose access this is. */
 export const whoseAccess = (a: Pick<PortalAccess, 'contactId' | 'vendorId'>): Who | undefined => a.vendorId ?? a.contactId;

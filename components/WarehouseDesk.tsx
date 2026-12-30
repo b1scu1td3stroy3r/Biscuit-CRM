@@ -14,6 +14,8 @@ import { Make, wentInto } from '../packages/storage/src/making';
 import { countAt, moveTo, retirePlace, savePlace, setBarcode } from '../packages/storage/src/warehouseStore';
 import { printHtml } from '../lib/printWindow';
 import BarcodeCamera from './BarcodeCamera';
+import type { GoodsBack } from '../packages/storage/src/goodsBack';
+import { PickRound, PickShelf, SentBack, Suggested, ToDo } from './WarehouseRounds';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -46,13 +48,13 @@ export function ScanBox({ onScan, hint, auto }: { onScan: (s: Scan) => void; hin
   );
 }
 
-interface Data { items: InventoryItem[]; moves: StockMovement[]; places: StockPlace[]; orders: any[]; jobs: { number?: string; customerName?: string }[]; makes: Make[] }
+export interface Data { items: InventoryItem[]; moves: StockMovement[]; places: StockPlace[]; orders: any[]; pos: any[]; back: GoodsBack[]; jobs: { number?: string; customerName?: string }[]; makes: Make[] }
 function useWarehouse(): Data | null | 'error' {
   const [d, setD] = useState<Data | null | 'error'>(null);
   useEffect(() => {
     const s = liveQuery(async () => {
-      const [items, moves, places, orders, jobs, makes] = await Promise.all([db.inventory.toArray(), db.stockMovements.toArray(), db.stockPlaces.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray(), db.makes.toArray()]);
-      return { items, moves, orders, jobs, makes, places: places.filter((p) => typeof p.name === 'string' && typeof p.site === 'string' && typeof p.barcode === 'string').sort((a, b) => placeName(a).localeCompare(placeName(b), undefined, { numeric: true })) };
+      const [items, moves, places, orders, jobs, makes, pos, back] = await Promise.all([db.inventory.toArray(), db.stockMovements.toArray(), db.stockPlaces.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray(), db.makes.toArray(), db.table('purchaseOrders').toArray(), db.goodsBack.toArray()]);
+      return { items, moves, orders, jobs, makes, pos, back, places: places.filter((p) => typeof p.name === 'string' && typeof p.site === 'string' && typeof p.barcode === 'string').sort((a, b) => placeName(a).localeCompare(placeName(b), undefined, { numeric: true })) };
     }).subscribe({ next: setD, error: () => setD('error') });
     return () => s.unsubscribe();
   }, []);
@@ -60,20 +62,23 @@ function useWarehouse(): Data | null | 'error' {
 }
 const spot = (h: Pick<Held, 'place' | 'batch'>, d: Data, i: InventoryItem) => [h.place ? placeName(d.places.find((p) => p.id === h.place)) : 'Not on a shelf', h.batch && `${i.tracks === 'serial' ? 'serial' : 'batch'} ${h.batch}`].filter(Boolean).join(' · ');
 
-type Tab = 'scan' | 'batches' | 'places';
+type Tab = 'scan' | 'todo' | 'round' | 'back' | 'batches' | 'places';
 export default function WarehouseDesk({ by }: { by: string }) {
   const d = useWarehouse();
   const [tab, setTab] = useState<Tab>('scan');
   if (d === 'error') return <p role="alert" className="text-sm text-rose-300">The warehouse couldn’t be loaded. Reload the page to try again.</p>;
   if (!d) return <p className="text-sm text-slate-400">Loading the warehouse…</p>;
-  const soon = expiring(d.items, d.moves, today(), addDays(today(), 30)).length;
+  const soon = expiring(d.items, d.moves, today(), addDays(today(), 30)).length, waiting = d.back.filter((g) => g.status === 'waiting').length;
   return (
     <section aria-label="Warehouse" className="max-w-4xl space-y-4">
       <div><h1 className="text-xl font-bold">Warehouse</h1><p className="text-xs text-slate-400">Where everything is, and which batch it came from.</p></div>
-      <div className="flex gap-4 border-b border-slate-800 text-sm">
-        {([['scan', 'Find, move and count'], ['batches', `Batches and dates${soon ? ` (${soon})` : ''}`], ['places', 'Shelves']] as [Tab, string][]).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-1 py-2 ${tab === k ? 'border-amber-400 text-white' : 'border-transparent text-slate-400'}`}>{l}</button>)}
+      <div className="flex flex-wrap gap-x-4 border-b border-slate-800 text-sm">
+        {([['scan', 'Find, move and count'], ['todo', 'To do'], ['round', 'Pick a round'], ['back', `Sent back${waiting ? ` (${waiting})` : ''}`], ['batches', `Batches and dates${soon ? ` (${soon})` : ''}`], ['places', 'Shelves']] as [Tab, string][]).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-1 py-2 ${tab === k ? 'border-amber-400 text-white' : 'border-transparent text-slate-400'}`}>{l}</button>)}
       </div>
       {tab === 'scan' && <Find d={d} by={by} onPlaces={() => setTab('places')} />}
+      {tab === 'todo' && <ToDo d={d} by={by} />}
+      {tab === 'round' && <PickRound d={d} />}
+      {tab === 'back' && <SentBack d={d} by={by} />}
       {tab === 'batches' && <Batches d={d} />}
       {tab === 'places' && <Places d={d} />}
     </section>
@@ -113,7 +118,8 @@ function Find({ d, by, onPlaces }: { d: Data; by: string; onPlaces: () => void }
           {spare !== 0 && <li className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 flex-1 basis-48 text-slate-300">{spare > 0 ? 'Not put away' : `More here than in stock: used without saying which ${item.tracks === 'serial' ? 'serial number' : item.tracks ? 'batch' : 'shelf'}, or put away twice. Count them.`}</span><b className={spare < 0 ? 'text-amber-300' : ''}>{Math.abs(spare)}</b>{spare > 0 && (shelves.length ? <button onClick={() => start('move', 'loose')} className={main}>Put away</button> : <button onClick={onPlaces} className={quiet}>Add a shelf first</button>)}</li>}
           {!held.length && !spare && <li className="py-2 text-slate-400">None in stock.</li>}
         </ul>
-        {act?.kind === 'move' && <Move key={JSON.stringify(act.from)} item={item} from={act.from} most={act.from === 'loose' ? spare : act.from.qty} shelves={shelves} to={to} setTo={setTo} scan={on?.scan} by={by} onScan={(s) => { const hit = findScan(s, d.items, d.places); setError(''); if (hit.place) setTo(hit.place.id); else setError(hit.item ? `That’s ${hit.item.name}, not a shelf.` : `No shelf here has ${s.text}. Choose it from the list, or add it under Shelves.`); }} onClose={() => setAct(null)} onDone={done} />}
+        {!act && <PickShelf key={item.id} item={item} places={d.places} />}
+        {act?.kind === 'move' && <Move key={JSON.stringify(act.from)} d={d} item={item} from={act.from} most={act.from === 'loose' ? spare : act.from.qty} shelves={shelves} to={to} setTo={setTo} scan={on?.scan} by={by} onScan={(s) => { const hit = findScan(s, d.items, d.places); setError(''); if (hit.place) setTo(hit.place.id); else setError(hit.item ? `That’s ${hit.item.name}, not a shelf.` : `No shelf here has ${s.text}. Choose it from the list, or add it under Shelves.`); }} onClose={() => setAct(null)} onDone={done} />}
         {act?.kind === 'count' && act.from !== 'loose' && <Count key={JSON.stringify(act.from)} item={item} at={act.from} where={spot(act.from, d, item)} by={by} onClose={() => setAct(null)} onDone={done} />}
       </div>}
     </div>
@@ -132,13 +138,14 @@ function Unknown({ scan, d, onDone }: { scan: Scan; d: Data; onDone: (sku: strin
   );
 }
 
-function Move({ item, from, most, shelves, to, setTo, scan, by, onScan, onClose, onDone }: { item: InventoryItem; from: Held | 'loose'; most: number; shelves: StockPlace[]; to: string; setTo: (s: string) => void; scan?: Scan; by: string; onScan: (s: Scan) => void; onClose: () => void; onDone: (t: string) => void }) {
+function Move({ d, item, from, most, shelves, to, setTo, scan, by, onScan, onClose, onDone }: { d: Data; item: InventoryItem; from: Held | 'loose'; most: number; shelves: StockPlace[]; to: string; setTo: (s: string) => void; scan?: Scan; by: string; onScan: (s: Scan) => void; onClose: () => void; onDone: (t: string) => void }) {
   const serial = item.tracks === 'serial';
   const [qty, setQty] = useState(String(serial ? 1 : most)), [batch, setBatch] = useState((serial ? scan?.serial : scan?.batch) ?? ''), [expires, setExpires] = useState(scan?.expires ?? ''), [error, setError] = useState('');
   const save = async () => { try { await moveTo({ sku: item.sku, from, to, qty: Number(qty), batch, expires: expires || undefined, by }); onDone(`${qty} × ${item.name} is now at ${placeName(shelves.find((s) => s.id === to))}.`); } catch (e) { setError(why(e)); } };
   return (
     <div role="group" aria-label="Move stock" className="space-y-3 border-t border-slate-800 pt-3">
       <ScanBox onScan={onScan} hint="Scan the shelf it’s going to" />
+      {from === 'loose' && <Suggested item={item} d={d} batch={batch} onPick={setTo} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>How many (up to {most})<input type="number" min="1" max={most} disabled={serial} className={input} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
         <label className={label}>To<select className={input} value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose…</option>{shelves.filter((s) => from === 'loose' || s.id !== from.place).map((s) => <option key={s.id} value={s.id}>{placeName(s)}</option>)}</select></label>
@@ -230,7 +237,7 @@ export function PickStock({ sku, need, orderId, lineId, onPicked, onClose }: { s
   const others: StockPart[] = d.orders.filter((o) => o.status !== 'Dispatched' && o.status !== 'Cancelled').flatMap((o) => (o.items || []).filter((l: any) => l.sku === sku && !(o.id === orderId && l.id === lineId)).flatMap((l: any) => l.picks || []));
   const all = holdings(movesOf(item, d.moves)), held = lessPicks(all, others), spare = Math.max(0, loose(item.onHand, all)), t = today();
   const key = (h: Pick<Held, 'place' | 'batch'>) => JSON.stringify([h.place ?? '', h.batch ?? '']);
-  const start = () => { const s = suggest(held, spare, need, t, item.tracks); return Object.fromEntries([...s.parts.map((p) => [key(p), String(p.qty)]), ['loose', String(s.fromLoose)]]) as Record<string, string>; };
+  const start = () => { const s = suggest(held, spare, need, t, item.tracks, item.pickPlace); return Object.fromEntries([...s.parts.map((p) => [key(p), String(p.qty)]), ['loose', String(s.fromLoose)]]) as Record<string, string>; };
   // Serial numbers start empty: the one in your hand is the one that counts.
   const now = got ?? (item.tracks === 'serial' ? {} : start());
   const total = Object.values(now).reduce((x, v) => x + (Number(v) || 0), 0);

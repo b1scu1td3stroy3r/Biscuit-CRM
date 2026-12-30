@@ -1,6 +1,6 @@
 # Courses and a members' area for customers: design
 
-**Status, 30 December 2026: agreed, all seven decisions as suggested. Part 1, the locks, is built: [the program](../workers/members-area/README.md) lets people in and decides what they can open. Biscuit CRM can't put courses there yet, so it's no use to a business until part 2.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
+**Status, 30 December 2026: agreed, all seven decisions as suggested. Parts 1 and 2 are built: [the program](../workers/members-area/README.md) that lets people in, and [writing courses, adding people and seeing how far they've got](courses-for-customers.md). Selling them, and pictures and files in lessons, aren't built yet.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
 
 A business writes a course in Biscuit CRM and sells it, or gives it to customers. They read it on a private page of their own, tick off lessons and pick up where they left off. A **members' area** is the same page, with everything one person can open: courses, guides and files.
 

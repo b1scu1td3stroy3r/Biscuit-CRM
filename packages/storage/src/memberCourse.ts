@@ -38,7 +38,7 @@ export function cleanCourse(raw: unknown): { course: CustomerCourse; problems: s
     return l;
   });
   const course = { business: line(r.business, 120), title: line(r.title, 140), about: long(r.about, 1500), inOrder: r.inOrder === true, place: cleanPlace(r.place), lessons };
-  if (!course.business) problems.push('Add your business name, so people know whose course it is.');
+  if (!course.business) problems.push('Add your business name in Finance → Invoices → Settings, so people know whose course it is.');
   if (!course.title) problems.push('Give the course a title.');
   if (!lessons.length) problems.push('Add a lesson.');
   if (all.length > MAX_LESSONS) problems.push(`A course can have ${MAX_LESSONS} lessons. Split it into two.`);
@@ -72,5 +72,5 @@ export function courseHtml(id: string, c: { about: string; inOrder: boolean; les
 export function lessonHtml(id: string, c: { title: string; lessons: Listed[] }, l: CustomerLesson, done: string[], token: string): string {
   const at = c.lessons.findIndex((x) => x.id === l.id), next = c.lessons[at + 1], ok = done.includes(l.id);
   const link = l.link ? `<p><a href="${esc(l.link)}" target="_blank" rel="noopener noreferrer">Open ${esc(new URL(l.link).hostname.replace(/^www\./, ''))}</a> (in a new tab)</p>` : '';
-  return `<p><a href="/c/${id}">${esc(c.title)}</a>, lesson ${at + 1} of ${c.lessons.length}</p>${renderBody(l.body)}${link}${ok ? `<p>You’ve finished this one.${next ? ` <a href="/c/${id}/${next.id}">Next: ${esc(next.title)}</a>` : ''}</p>` : `<form method="post"><input type="hidden" name="token" value="${token}"><button>I’ve finished this lesson</button></form>`}`;
+  return `<p><a href="/c/${id}">${esc(c.title)}</a>, lesson ${at + 1} of ${c.lessons.length}</p><div class="words">${renderBody(l.body)}</div>${link}${ok ? `<p>You’ve finished this one.${next ? ` <a href="/c/${id}/${next.id}">Next: ${esc(next.title)}</a>` : ''}</p>` : `<form method="post"><input type="hidden" name="token" value="${token}"><button>I’ve finished this lesson</button></form>`}`;
 }

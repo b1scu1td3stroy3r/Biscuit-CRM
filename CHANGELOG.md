@@ -6,6 +6,20 @@
 - Signing in with Google no longer brings back permissions Biscuit CRM has stopped asking for, such as the whole of your Google Drive. If you connected Google before 28 December, disconnect it and connect again.
 - After disconnecting Google, or on a new computer, press Allow email sending again if you send email from Biscuit CRM.
 
+**Fixes from an end-to-end test on two accounts** (30 December 2026)
+- Two people who import the same suppliers before sharing no longer get every supplier twice. Ones already listed twice stay until you sort them out.
+- Restoring a backup says when it has switched your automations and messages to other apps off, so you know to switch them back on.
+- Amounts below zero in Finance read -£183.28, not £-183.28.
+- The month-end check no longer sends a team that doesn’t share its accounts to another computer, where it wouldn’t run either.
+- The list of backups shows a new one straight away.
+
+**Courses for customers** (30 December 2026, experimental)
+- Marketing → **Courses**: write a course or a guide, choose which customers can open it and for how long, and see which lessons they've finished. ([guide](docs/courses-for-customers.md))
+- Customers read it on a private page and sign in with a link you email them, so there's no password.
+- You can start from a course written for staff.
+- It says so if what's online isn't what you published.
+- It needs a members' area on your own free Cloudflare account. You can't charge for a course yet.
+
 **“Ask about your money” understands “can I cover my bills”** (29 December 2026)
 - Questions like can I cover my bills, can we afford the wages, or can I pay my suppliers now get the cash-flow answer, instead of being turned away.
 
@@ -32,6 +46,12 @@
 - Marketing → **Funnels** joins pages into steps: an offer, one of your forms, then a page to pay or book. ([guide](docs/marketing.md#funnels))
 - See how many people reach each page and which one loses the most, with no cookies.
 - **Deploy your relay again** to use them.
+
+**Warehouse: rounds, counts and returns** (30 December 2026)
+- **Pick a round** walks you round once for several orders, shelf by shelf, with how many go to each. ([guide](docs/warehouse.md#pick-a-round))
+- **To do** lists a few items to count, picking shelves to top up, and what could run out before more arrives.
+- **Sent back** keeps returns out of stock until somebody has checked them. The credit note afterwards won't put them in twice.
+- Putting something away suggests a shelf.
 
 **Kit, access and security** (30 December 2026)
 - IT Helpdesk has a list of the business's kit, its software and who can get into it, backups made elsewhere, changes to agree, and security incidents. ([guide](docs/it-register.md))

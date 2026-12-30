@@ -5,6 +5,7 @@
 import { dayHere, monthFirst } from './country';
 import { db, EmployeeProfile } from './db';
 import { ParseResult, parseCSV } from './importUtils';
+import { sha256Hex } from './apiRelay';
 import { addRecord, listRecords } from './recordTables';
 import { newRecordId } from './contract/ids';
 import { Quote, QuoteLine, QuoteStatus } from './quoting';
@@ -70,12 +71,17 @@ export function parseSuppliersCSV(text: string): ParseResult<SupplierRow> {
 
 /** Adds suppliers that aren't already there (matched by name). */
 export async function importSuppliers(rows: SupplierRow[]): Promise<{ added: number; skipped: string[] }> {
-  const existing = new Set((await listRecords<{ name: string }>('procurementVendors')).map((v) => v.name.trim().toLowerCase()));
+  const all = await listRecords<{ id: string; name: string; syncId?: string }>('procurementVendors');
+  const existing = new Set(all.map((v) => v.name.trim().toLowerCase())), taken = new Set(all.flatMap((v) => [v.id, v.syncId]));
   const skipped: string[] = []; let added = 0;
   for (const r of rows) {
     const key = r.name.trim().toLowerCase();
     if (existing.has(key)) { skipped.push(r.name); continue; }
-    await addRecord('procurementVendors', { id: `ven-${newRecordId()}`, ...r });
+    // The same on every computer, so two people importing one list before they share it don't get everybody twice.
+    // Somebody renamed since still has theirs, so a new one with the old name can't take it.
+    const same = `ven-${(await sha256Hex(key)).slice(0, 32)}`, id = taken.has(same) ? `ven-${newRecordId()}` : same;
+    await addRecord('procurementVendors', { ...r, id, syncId: id });
+    taken.add(id);
     existing.add(key); added++;
   }
   return { added, skipped };
