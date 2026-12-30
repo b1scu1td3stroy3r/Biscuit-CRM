@@ -495,6 +495,8 @@ export interface Contact {
   /** Where the lead came from: a campaign code or a source such as Website. */
   leadSource?: string;
   leadCampaignId?: string;
+  /** The last time somebody got in touch because they might leave (customerHealth.ts). */
+  checkedIn?: { at: string; by: string; note: string };
   /** Competitors you're up against for this customer now (competitors.ts). */
   rivals?: string[];
   /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
@@ -670,6 +672,8 @@ export class BiscuitDB extends Dexie {
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   invoices!: Table<import('./invoicing').Invoice, string>;
+  /** Part of people's pay, so never shared by team sync. */
+  commission!: Table<import('./commission').CommissionRow, string>;
   faults!: Table<import('./faults').Fault, string>;
   goodsBack!: Table<import('./goodsBack').GoodsBack, string>;
   itItems!: Table<import('./itRegister').ItItem, string>;
@@ -728,6 +732,7 @@ export class BiscuitDB extends Dexie {
   customerCourses!: Table<import('./memberClient').OwnCourse, string>;
   courseAccess!: Table<import('./memberClient').CourseAccess, string>;
   courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  courseSales!: Table<import('./courseMoney').SoldCourse, string>;
   courseAsks!: Table<import('./memberClient').CourseAsk, string>;
   funnels!: Table<import('./funnels').Funnel, string>;
   reviewPlaces!: Table<import('./reviews').ReviewPlace, string>;
@@ -1142,6 +1147,14 @@ export class BiscuitDB extends Dexie {
     // What's gone wrong, why, and whether the fix worked (faults.ts).
     this.version(69).stores({
       faults: 'id, state'
+    });
+    // Courses people have bought (courseMoney.ts).
+    this.version(70).stores({
+      courseSales: 'id, contactId, courseId'
+    });
+    // Commission: rates, splits and agreed months. Only on this computer (commission.ts).
+    this.version(71).stores({
+      commission: 'id, kind'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

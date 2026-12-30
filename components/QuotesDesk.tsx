@@ -25,6 +25,7 @@ import { rank } from '../packages/storage/src/progression';
 import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
 import AskSales from './AskSales';
+import CustomerHealth from './CustomerHealth';
 import { NewLeads } from './LeadSharing';
 import { LostReason, WonAndLostPanel } from './Competitors';
 import { CustomerSaid } from './CustomerPortal';
@@ -289,6 +290,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
         );
       })()}
 
+      {!editing && !view && <CustomerHealth contacts={contacts} money={money} by={me?.name || 'Someone'} onOpen={onOpenContact} />}
       {!editing && !view && <AskSales me={me} money={money} contacts={contacts} onOpen={onOpenContact} />}
       {!editing && !view && !simple && onOpenContact && <NewLeads me={me} contacts={contacts} onOpen={onOpenContact} />}
       {!editing && !view && <SalesForecast money={money} />}

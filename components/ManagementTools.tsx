@@ -12,7 +12,7 @@ import { fillFromStock } from '../packages/storage/src/costs';
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { normaliseSku } from '../packages/storage/src/stock';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, LifeBuoy, Lock, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { Coins, AlertTriangle, Award, LifeBuoy, Lock, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
@@ -40,6 +40,7 @@ import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape,
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
+import CommissionDesk from './CommissionDesk';
 import AppraisalsDesk from './AppraisalsDesk';
 import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
@@ -47,7 +48,7 @@ import { useOpenRecord } from './openRecord';
 import { TargetsForm } from './TicketTargets';
 import { home, homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
-type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
+type Tab = 'team' | 'commission' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
@@ -106,6 +107,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
     { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
     { id: 'see', label: 'Who can see what', icon: <Lock className="w-3.5 h-3.5" /> },
     ...(kpis ? [{ id: 'kpis' as Tab, label: 'KPIs & targets', icon: <Award className="w-3.5 h-3.5" /> }] : []),
+    ...(isDirector ? [{ id: 'commission' as Tab, label: 'Commission', icon: <Coins className="w-3.5 h-3.5" /> }] : []),
     ...(isDirector ? [{ id: 'setup' as Tab, label: 'Business set-up', icon: <Building2 className="w-3.5 h-3.5" /> }] : []),
     ...(support ? [{ id: 'support' as Tab, label: 'Help and support', icon: <LifeBuoy className="w-3.5 h-3.5" /> }] : []),
   ];
@@ -184,6 +186,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
       )}
 
       {tab === 'announce' && <AnnounceTab me={me} mine={mine} run={run} />}
+      {tab === 'commission' && isDirector && me && <CommissionDesk me={me} />}
       {tab === 'kpis' && kpis}
       {tab === 'setup' && isDirector && <SetupTab run={run} />}
       {tab === 'support' && support}

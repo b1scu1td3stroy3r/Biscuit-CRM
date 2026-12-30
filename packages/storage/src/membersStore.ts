@@ -12,7 +12,9 @@
 // made on first write and not when the object starts.
 
 import { DEVICE_IDLE, DEVICE_LIFE, LINK_LIFE, MAX_ACCESS, type PortalStorage } from './portalStore';
+import { ORDER_LIFE, canAskBack, type CoursePaid, type MyOrder } from './courseSale';
 import type { CustomerCourse, CustomerLesson } from './memberCourse';
+import type { Locked } from './portalKeys';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** Kept this long after they can't open anything any more, in case they come back. */
@@ -21,9 +23,20 @@ export const MEMBER_KEEP = 90 * DAY;
 export const MAX_GRANTS = 50;
 export const MAX_COURSES = 50;
 
+/** Unpaid orders are kept this long, in case the money turns up late. */
+const ORDER_KEEP = 3 * DAY, MAX_ORDERS = 20;
+
 export interface MemberAccess { id: string; made: number; entered: number | null; seen: number | null }
 /** `until` is null for good. */
 export interface Grant { course: string; until: number | null; done: string[] }
+
+/** An order as it's made. `who` is the buyer's name and email, locked for Biscuit. */
+export type NewOrder = Pick<MyOrder, 'id' | 'course' | 'title' | 'business' | 'price' | 'currency' | 'vat' | 'days' | 'place' | 'pay'> & { test: boolean; agreed: string; who: Locked };
+/** What Biscuit is told about one that's been paid for. */
+export interface SoldOrder { id: string; course: string; title: string; price: number; currency: string; vat: boolean; days: number | null; agreed: string; who: Locked | null; made: number; paid: CoursePaid; sent: number | null; refund: number | null; refunded: boolean; twice: boolean }
+/** Things Biscuit has done about an order. `taken`: it has the buyer's name, which goes from here. `seen`: it knows they want their money back. */
+export type OrderMark = 'taken' | 'sent' | 'seen' | 'refunded';
+export const ORDER_MARKS: readonly OrderMark[] = ['taken', 'sent', 'seen', 'refunded'];
 
 const LIVE = '((entered IS NULL AND made > ?) OR (entered IS NOT NULL AND entered > ? AND seen > ?))';
 
@@ -101,12 +114,68 @@ export class MemberStore {
   /** For the business, with ones that have ended. */
   grants(): Grant[] { return this.used() ? this.run('SELECT course, until FROM grants ORDER BY course').map((r) => ({ course: String(r.course), until: r.until === null ? null : Number(r.until), done: this.doneIn(String(r.course)) })) : []; }
 
+  // ---- buying ----
+
+  private hasOrders() { return this.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'orders'").length > 0; }
+  /** Puts an order down. It opens nothing. `device` is for somebody new, who's signed in on the browser they're buying with. */
+  async order(check: string, device: string | null, o: NewOrder): Promise<'made' | 'have' | 'signed out' | 'full'> {
+    if (device === null) {
+      if (!this.device(check)) return 'signed out';
+      if (this.run('SELECT course FROM grants WHERE course = ? AND until IS NULL', o.course).length) return 'have';
+    } else if (this.used()) return 'signed out'; // a new person's storage is always empty
+    await this.begin();
+    this.run('CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, course TEXT NOT NULL, about TEXT NOT NULL, who TEXT, made INTEGER NOT NULL, session TEXT UNIQUE, paid TEXT, taken INTEGER, sent INTEGER, seen INTEGER, refund INTEGER, refunded INTEGER, twice INTEGER)');
+    this.run('DELETE FROM orders WHERE session IS NULL AND made <= ?', this.now() - ORDER_KEEP);
+    if (Number(this.run('SELECT COUNT(*) AS n FROM orders WHERE session IS NULL')[0].n) >= MAX_ORDERS) return 'full';
+    if (device !== null) this.run('INSERT INTO access (id, secret, made, entered, seen) VALUES (?, ?, ?, ?, ?)', device, check, this.now(), this.now(), this.now());
+    const { id, course, who, ...about } = o;
+    this.run('INSERT INTO orders (id, course, about, who, made) VALUES (?, ?, ?, ?, ?)', id, course, JSON.stringify(about), JSON.stringify(who), this.now());
+    return 'made';
+  }
+  /** Stripe says it's been paid. The order says what for, and nothing in the message can change that. Nothing here waits between looking and writing. */
+  settle(id: string, course: string, paid: CoursePaid): 'in' | 'had' | 'loose' {
+    if (!this.used() || !this.hasOrders()) return 'loose';
+    const [r] = this.run('SELECT course, about, session FROM orders WHERE id = ?', id);
+    if (r?.session === paid.id) return 'had';
+    const about = r ? (JSON.parse(String(r.about)) as NewOrder) : null;
+    if (!about || r.session || r.course !== course || about.price !== paid.amount || about.currency !== paid.currency || about.test !== paid.test) return 'loose';
+    const [had] = this.run('SELECT until FROM grants WHERE course = ?', course), now = this.now(), forGood = !!had && had.until === null;
+    if (!had && this.run('SELECT course FROM grants').length >= MAX_GRANTS) return 'loose';
+    this.run('UPDATE orders SET session = ?, paid = ?, twice = ? WHERE id = ?', paid.id, JSON.stringify(paid), forGood ? 1 : null, id);
+    // More time goes on the end of what they have.
+    if (!forGood) this.run('INSERT INTO grants (course, until) VALUES (?, ?) ON CONFLICT (course) DO UPDATE SET until = excluded.until', course, about.days === null ? null : Math.max(now, Number(had?.until) || 0) + about.days * DAY);
+    return 'in';
+  }
+  private allOrders() { return this.used() && this.hasOrders() ? this.run('SELECT * FROM orders ORDER BY made, id') : []; }
+  orders(check: string): MyOrder[] | null {
+    if (!this.device(check)) return null;
+    return this.allOrders().filter((r) => r.session || Number(r.made) > this.now() - ORDER_LIFE).map((r) => { const { agreed: _, test: __, ...about } = JSON.parse(String(r.about)); return { ...about, id: String(r.id), course: String(r.course), made: Number(r.made), paid: r.paid ? JSON.parse(String(r.paid)).at : null, sent: r.sent === null ? null : Number(r.sent), refund: r.refund === null ? null : Number(r.refund), refunded: !!r.refunded, twice: !!r.twice }; });
+  }
+  /** They want their money back. False if it's too late, or was never paid. */
+  askBack(check: string, id: string): boolean {
+    const o = this.orders(check)?.find((x) => x.id === id);
+    if (!o || !canAskBack(o, this.now())) return false;
+    this.run('UPDATE orders SET refund = ? WHERE id = ? AND refund IS NULL', this.now(), id);
+    return true;
+  }
+  sold(): SoldOrder[] {
+    return this.allOrders().filter((r) => r.session).map((r) => { const a = JSON.parse(String(r.about)); return { id: String(r.id), course: String(r.course), title: a.title, price: a.price, currency: a.currency, vat: a.vat, days: a.days, agreed: a.agreed, who: r.who ? JSON.parse(String(r.who)) : null, made: Number(r.made), paid: JSON.parse(String(r.paid)), sent: r.sent === null ? null : Number(r.sent), refund: r.refund === null ? null : Number(r.refund), refunded: !!r.refunded, twice: !!r.twice }; });
+  }
+  /** True for whoever does it first. That's how one computer, and only one, sends the email. */
+  mark(id: string, mark: OrderMark): boolean {
+    if (!this.used() || !this.hasOrders()) return false;
+    return this.run(`UPDATE orders SET ${mark} = ?${mark === 'taken' ? ', who = NULL' : ''} WHERE id = ? AND session IS NOT NULL AND ${mark} IS NULL RETURNING id`, this.now(), id).length > 0;
+  }
+
   async removeAll(): Promise<void> { if (this.used()) await this.storage.deleteAll(); }
   /** Runs daily while anything is here. */
   async sweep(): Promise<void> {
     if (!this.used()) return;
     this.run(`DELETE FROM access WHERE NOT ${LIVE}`, ...this.live());
-    const grants = this.grants(), keep = grants.length ? grants.some((g) => g.until === null || g.until > this.now() - MEMBER_KEEP) : this.run('SELECT id FROM access').length > 0;
+    if (this.hasOrders()) this.run('DELETE FROM orders WHERE session IS NULL AND made <= ?', this.now() - ORDER_KEEP);
+    // Somebody who never paid isn't kept. A sale Biscuit hasn't heard about always is.
+    const orders = this.allOrders(), owed = orders.some((r) => r.session && (!r.taken || (r.refund && !r.refunded))), looked = this.hasOrders() && !orders.length;
+    const grants = this.grants(), keep = owed || (grants.length ? grants.some((g) => g.until === null || g.until > this.now() - MEMBER_KEEP) : !looked && this.run('SELECT id FROM access').length > 0);
     if (keep) await this.storage.setAlarm(this.now() + DAY);
     else await this.storage.deleteAll();
   }

@@ -68,7 +68,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Results:** how often your form and booking pages are opened, where people came from, and what they went on to buy. No cookies.
   - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit CRM has said they're here, or your help articles can answer first, and each chat becomes an enquiry.
   - **Funnels:** pages people go through in order, with where they give up, on the same relay.
-  - **Courses:** write a guide or course, choose which customers can open it, and see how far they've got. It runs on your own free Cloudflare account. Experimental, and you can't charge for one yet.
+  - **Courses:** write a guide or course, choose which customers can open it, and see how far they've got. It runs on your own free Cloudflare account. Experimental, and selling them works only with Stripe's test payments so far.
   - **Reviews:** ask for one on Google, Trustpilot or anywhere else after a job or an order, and keep track of which still need an answer.
   - **Surveys:** a score and a few questions after a job or an order, on the same relay, with low scores flagged for a call.
   - **Meeting booking:** a page where people choose a free time, on the same relay, with your Google or Outlook calendar if you like.
@@ -95,6 +95,8 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Sales steps:** choose what has to happen before a customer moves to each stage, and who can agree to skip it. Biscuit CRM checks what it can see and someone ticks the rest. See [sales-steps.md](docs/sales-steps.md).
 - **Competitors and referrals:** who else a customer is talking to, why quotes were lost and how you do against each competitor, and who sent you each customer and what they're owed for it. See [competitors-and-referrals.md](docs/competitors-and-referrals.md).
 - **Sharing out leads:** by what they asked about, what they're worth, skill or area, in turn or by who has room, with a time to reply in and late ones passed on. See [lead-sharing.md](docs/lead-sharing.md).
+- **Commission:** what each person has earned from paid or sent invoices, with split sales, better rates and bonuses, for a director to agree and give to payroll. Never shared by team sync. See [commission.md](docs/commission.md).
+- **Customers who might leave:** who's gone quiet, complained, scored you low or given notice, and why it thinks so. See [commission.md](docs/commission.md#customers-who-might-leave).
 - **Sales territories:** give postcodes or places to people, and new leads go to whoever covers them. See [territories.md](docs/territories.md).
 - **Contracts:** write them from your own clauses, lock a version, sign on screen, in the customer portal (experimental) or on paper, and be told before one renews. A change made after signing shows. See [contracts.md](docs/contracts.md).
 - **Hiring:** a page to apply on, applications scored side by side, interviews, letters to start from, and a new starter's checklist when you hire. Applications are never shared by team sync, and are deleted when their time is up. See [recruitment.md](docs/recruitment.md).

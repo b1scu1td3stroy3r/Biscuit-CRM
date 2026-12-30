@@ -1,6 +1,6 @@
 # Courses and a members' area for customers: design
 
-**Status, 30 December 2026: agreed, all seven decisions as suggested. Parts 1 and 2 are built: [the program](../workers/members-area/README.md) that lets people in, and [writing courses, adding people and seeing how far they've got](courses-for-customers.md). Selling them, and pictures and files in lessons, aren't built yet.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
+**Status, 30 December 2026: agreed, all seven decisions as suggested. Parts 1 and 2 are built: [the program](../workers/members-area/README.md) that lets people in, and [writing courses, adding people and seeing how far they've got](courses-for-customers.md). Part 3, selling them, is built and [switched off for real money](#before-real-money). Pictures and files in lessons aren't built yet.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
 
 A business writes a course in Biscuit CRM and sells it, or gives it to customers. They read it on a private page of their own, tick off lessons and pick up where they left off. A **members' area** is the same page, with everything one person can open: courses, guides and files.
 
@@ -119,6 +119,19 @@ File storage would be a good addition later, for a business that chooses to pay.
 - **Certificates** say what somebody finished, and that it isn't a qualification.
 
 **To be checked by somebody qualified before anyone sells with it:** the tick box, the confirmation and the refund wording.
+
+## Before real money
+
+`LIVE_SALES` in `packages/storage/src/courseSale.ts` is off. While it is, Biscuit CRM won't make a live payment page, and the members' area won't publish a course that has one. Both have to be deployed again to change it.
+
+| Who | What to check | Where |
+| :--- | :--- | :--- |
+| Somebody legally qualified | The tick box, the refund promise, what's shown before paying, and the confirmation email | `agreement`, `refundWords` and `buyHtml` in `courseSale.ts`; `confirmationFor` and `sayAskedBack` in `courseMoney.ts` |
+| An accountant | Counting the whole price on the day it's paid, for access that lasts a year, and how VAT is taken out of it | `cardSale` in `ticketStore.ts` |
+| Somebody outside the project | Getting a course without paying | [The attacks below](#attacks-and-whats-left) |
+| Anybody | A whole purchase and refund on a real phone, in Stripe's test mode, on real Cloudflare | [The guide](courses-for-customers.md#selling-a-course) |
+
+**The 14 days run from the confirmation, not the payment.** If the confirmation goes late, or never, buyers don't lose out. That's more than the law asks.
 
 ## Tax
 

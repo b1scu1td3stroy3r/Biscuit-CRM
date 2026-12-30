@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanCourse, coursePrint, lessonOpens } from '../packages/storage/src/memberCourse';
 import { handleMembersRequest, MEMBERS_COOKIE, ROUTES, runCommand, type Command, type MembersDesk, type RouteName } from '../packages/storage/src/members';
 import { MAX_COURSES, MAX_GRANTS, MEMBER_KEEP, MemberStore, SHELF, ShelfStore } from '../packages/storage/src/membersStore';
+import { saleRef } from '../packages/storage/src/courseSale';
+import { signPayload } from '../packages/storage/src/edgeWorkerRelay';
 import { formToken, linkAddress, newPortalId, newPortalSecret, openAsk, secretCheck } from '../packages/storage/src/portalKeys';
 import { ASKS_EACH, DEVICE_IDLE, DEVICE_LIFE, INBOX, InboxStore, LINK_LIFE, MAX_ACCESS, type PortalStorage } from '../packages/storage/src/portalStore';
 import { sqlite } from './portalObjects';
 
+const WHSEC = 'whsec_for_tests_0123456789';
 const HOST = 'https://members.test', TOKEN = 'publishing-token-for-tests-0123456789', DAY = 86_400_000;
 
 describe.skipIf(!sqlite)('the members’ area', () => {
@@ -34,7 +37,7 @@ describe.skipIf(!sqlite)('the members’ area', () => {
     if (init.cookie) headers.cookie = `${MEMBERS_COOKIE}=${init.cookie}`;
     if (init.token) headers.authorization = `Bearer ${init.token}`;
     // Through JSON both ways, as it is between a Worker and its storage.
-    return handleMembersRequest(new Request(HOST + path, { method: init.method, headers, body: init.body }), { PUBLISH_TOKEN: TOKEN }, async (name, c) => {
+    return handleMembersRequest(new Request(HOST + path, { method: init.method, headers, body: init.body }), { PUBLISH_TOKEN: TOKEN, STRIPE_WEBHOOK_SECRET: WHSEC }, async (name, c) => {
       asked.push([name, c.do]);
       if (broken) throw new Error('over the limit');
       return JSON.parse(JSON.stringify((await runCommand(JSON.parse(JSON.stringify(c)), of(name))) ?? null));
@@ -117,6 +120,20 @@ describe.skipIf(!sqlite)('the members’ area', () => {
       () => call(path(plumbing.id, l), { token: TOKEN }), () => call(path(plumbing.id, l), { method: 'PUT', cookie: pat.cookie, token: TOKEN }), get(`${path(plumbing.id, l)}/`, pat.cookie), get(`/${path(plumbing.id, l)}`, pat.cookie),
     ];
   };
+  // A course that's for sale is public, so nothing in this one says it's secret, apart from what's in the lessons.
+  const SALE = { price: 2000, currency: 'gbp', days: 30, vat: true, seller: { address: '1 High Street', email: 'shop@example.com', phone: '' }, privacyUrl: '', pay: 'https://buy.stripe.com/test_abcdef123456' };
+  async function onSale(over = {}) {
+    const id = newPortalId(), course = cleanCourse({ business: 'The Shop', title: 'Knots', about: 'How to tie them.', inOrder: false, sale: { ...SALE, ...over }, lessons: [{ id: newPortalId(), title: 'One', body: 'Marker words' }] }).course;
+    expect((await biscuit('PUT', `courses/${id}`, course)).status).toBe(200);
+    return { id, form: { name: 'Lee', email: 'lee@example.com', home: '1', start: '1', shown: await saleRef(course as any) } };
+  }
+  async function order() {
+    const { id: course, form } = await onSale(), r = await call(`/buy/${course}`, { method: 'POST', body: new URLSearchParams(form).toString() }), cookie = /^__Host-members=([^;]+)/.exec(r.headers.get('set-cookie') || '')![1], id = r.headers.get('location')!.slice(5), member = cookie.split('.')[0];
+    return { id, course, cookie, member, ref: member + id };
+  }
+  const stripeSays = (o: { ref: string; course: string }, over = {}) => ({ type: 'checkout.session.completed', created: Math.floor(Date.now() / 1000), data: { object: { id: `cs_test_${newPortalId().replace(/[-_]/g, 'a')}`, payment_status: 'paid', payment_intent: 'pi_abcdefgh12', amount_total: 2000, currency: 'gbp', client_reference_id: o.ref, metadata: { course: o.course }, ...over } } });
+  const handle = (r: Request) => handleMembersRequest(r, { PUBLISH_TOKEN: TOKEN, STRIPE_WEBHOOK_SECRET: WHSEC }, async (name, c) => { asked.push([name, c.do]); return JSON.parse(JSON.stringify((await runCommand(JSON.parse(JSON.stringify(c)), of(name))) ?? null)); });
+  const paidFor = async (o: { ref: string; course: string }) => { const body = JSON.stringify(stripeSays(o)); return (await (await handle(new Request(`${HOST}/stripe`, { method: 'POST', body, headers: { 'stripe-signature': await signPayload(WHSEC, body) } }))).json()).settled; };
   const ATTACKS: Record<RouteName, () => Promise<Attack[]>> = {
     home: async () => [...Object.values(swaps()), (await exes())[2], (await exes())[3]].map((cookie) => () => call('/', { cookie })),
     course: () => into((c) => `/c/${c}`),
@@ -146,6 +163,32 @@ describe.skipIf(!sqlite)('the members’ area', () => {
       const fresh = await invite(pat.id);
       return [...[pat.link, `/in/${sam.id}.${fresh.linkSecret}`, `/in/${sam.cookie}`, `/in/${newPortalId()}.${newPortalSecret()}`, '/in/x'].map((p) => () => call(p, { method: 'POST' })), ...origins.map((origin) => () => call(fresh.link, { method: 'POST', origin }))];
     },
+    buy: async () => [plastering.id, plumbing.id, newPortalId(), 'x', SHELF, '..%2f..'].map((id) => () => call(`/buy/${id}`, { cookie: pat.cookie })),
+    order: async () => {
+      const { id, form } = await onSale(), send = (over: Record<string, string>, o: { origin?: string | null; to?: string } = {}): Attack => () => call(`/buy/${o.to ?? id}`, { method: 'POST', origin: o.origin, body: new URLSearchParams({ ...form, ...over }).toString() });
+      return [...origins.map((origin) => send({}, { origin })), ...[plastering.id, newPortalId(), 'x'].map((to) => send({}, { to })), send({ name: '' }), send({ name: 'x'.repeat(101) }), send({ email: 'pat' }), send({ home: '' }), send({ start: '' }), send({ shown: '' }), send({ shown: newPortalId() }), send({ pad: 'x'.repeat(5000) })];
+    },
+    bought: async () => ['PUT', 'DELETE', 'PATCH'].map((method) => () => call('/bought', { method, cookie: pat.cookie })),
+    pay: async () => {
+      const mine = await order(), other = await order();
+      return [...[...Object.values(swaps()), pat.cookie, other.cookie].map((cookie) => () => call(`/pay/${mine.id}`, { cookie })), ...[newPortalId(), 'x', other.id, plumbing.id].map((id) => () => call(`/pay/${id}`, { cookie: mine.cookie }))];
+    },
+    askBack: async () => {
+      const mine = await order(), other = await order(), unpaid = await order(), late = await order();
+      for (const o of [mine, other, late]) expect(await paidFor(o)).toBe('in');
+      const at = (o: { id: string; cookie: string }, x: { cookie?: string; token?: string; origin?: string | null } = {}): Attack => async () => call(`/refund/${o.id}`, { method: 'POST', cookie: 'cookie' in x ? x.cookie : mine.cookie, origin: x.origin, body: new URLSearchParams({ token: x.token ?? (await formToken(mine.cookie.split('.')[1], `refund|${o.id}`)) }).toString() });
+      return [...[...Object.values(swaps()), other.cookie, pat.cookie].map((cookie) => at(mine, { cookie })), ...['', 'x', await formToken(mine.cookie.split('.')[1], 'sign-out')].map((token) => at(mine, { token })), ...origins.map((origin) => at(mine, { origin })), at(other), at({ id: newPortalId(), cookie: '' }),
+        at(unpaid, { cookie: unpaid.cookie, token: await formToken(unpaid.cookie.split('.')[1], `refund|${unpaid.id}`) })];
+    },
+    stripe: async () => {
+      const o = await order(), body = JSON.stringify(stripeSays(o)), now = Math.floor(Date.now() / 1000), send = (b: string, sig?: string): Attack => () => handle(new Request(`${HOST}/stripe`, { method: 'POST', body: b, headers: sig ? { 'stripe-signature': sig } : {} }));
+      return [send(body), send(body, 'x'), send(body, await signPayload('whsec_someone_elses_0123', body)), send(body, 't=1,v1='), send(body, await signPayload(WHSEC, body, now - 3600)), send(body.replace('2000', '1'), await signPayload(WHSEC, body)), send(body, `t=${now},v1=${TOKEN}`), send('x'.repeat(300_000), await signPayload(WHSEC, 'x')), send('{', await signPayload(WHSEC, '{')), () => call('/stripe', { method: 'POST', cookie: pat.cookie, token: TOKEN, body })];
+    },
+    ready: async () => api('GET', 'stripe'),
+    tellPaid: async () => { const o = await order(), paid = { id: 'cs_test_abcdefgh1', pi: '', amount: 2000, currency: 'gbp', at: 1 }, ok = { ref: o.ref, course: o.course, paid }; return [...api('PUT', 'paid', ok), ...[null, {}, { ...ok, course: 'x' }, { ...ok, paid: { ...paid, amount: -1 } }, { ...ok, paid: { ...paid, amount: 1.5 } }, { ...ok, paid: { ...paid, id: 'x' } }, { ...ok, paid: { ...paid, currency: 'gbp; ' } }].map((b) => () => biscuit('PUT', 'paid', b))]; },
+    markOrder: async () => { const o = await order(); await paidFor(o); const path = `members/${o.member}/orders/${o.id}`; return [...api('PUT', path, { mark: 'taken' }), ...badIds('PUT', (id) => `members/${id}/orders/${o.id}`, { mark: 'taken' }), ...['who', 'session', 'paid', '', null, 'taken = 1, who'].map((mark) => () => biscuit('PUT', path, { mark }))]; },
+    sales: async () => api('GET', 'sales'),
+    doneSale: async () => [...api('DELETE', `sales/${newPortalId()}`), ...badIds('DELETE', (id) => `sales/${id}`)],
     courses: async () => api('GET', 'courses'),
     putCourse: async () => [...api('PUT', `courses/${plumbing.id}`, words('Forged', [newPortalId()])), ...badIds('PUT', (id) => `courses/${id}`, words('Forged', [newPortalId()])), () => biscuit('PUT', `courses/${plumbing.id}`, {}), () => call(`/api/courses/${plumbing.id}`, { method: 'PUT', token: TOKEN, body: '{' }), () => call(`/api/courses/${plumbing.id}`, { method: 'PUT', token: TOKEN, body: 'x'.repeat(2 * 1024 * 1024 + 1) })],
     dropCourse: async () => [...api('DELETE', `courses/${plumbing.id}`), ...badIds('DELETE', (id) => `courses/${id}`)],
