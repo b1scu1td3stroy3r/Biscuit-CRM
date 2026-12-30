@@ -3,6 +3,7 @@
 // rules (businessStructure.ts). Leave has its own approvals (leave.ts) and is
 // shown alongside these in the management approvals inbox.
 
+import { inGroup } from './privateApps';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { ApprovalNeed, approversFor, normaliseStructure, BusinessStructure } from './businessStructure';
@@ -45,6 +46,8 @@ export interface ApprovalRequest {
   asked?: string[];
   sum?: string;
   outcome?: { field: string; yes: string; no: string };
+  /** About something in a private app: who it's locked for (privateApps.ts). */
+  locked?: string;
 }
 
 export const STRUCTURE_KEY = 'biscuit_business_structure';
@@ -60,9 +63,11 @@ export async function saveStructure(s: BusinessStructure) {
   await db.settings.put({ key: STRUCTURE_KEY, value: s, updatedAt: new Date(Math.max(Date.now(), was + 1)).toISOString() } as any);
 }
 
-/** Can this person decide this request? Named approvers, or anyone at least as senior who outranks the requester. */
+/** Can this person decide this request? Somebody in the group, if it's in a private app. Named approvers, or anyone at least as senior who outranks the requester. */
 export function canDecideApproval(me: Pick<EmployeeProfile, 'id' | 'tier'>, r: ApprovalRequest): boolean {
   if (r.status !== 'pending' || me.id == null || me.id === r.requestedById) return false;
+  // Being a director doesn't count for something in a private app.
+  if (r.locked && !inGroup(r.locked, me)) return false;
   if (r.approverIds.includes(me.id)) return true;
   return rank(me.tier) >= Math.max(r.needRank, 3);
 }

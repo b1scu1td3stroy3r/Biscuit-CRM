@@ -16,8 +16,9 @@ import type { SyncEngine } from './engine';
 import { Computer, openWith, PrivateRoom, sealFor } from './privateChannels';
 
 export const SEALED_ROW = 'sealedRow';
-export type RowKind = 'app' | 'board' | 'item' | 'comment';
-const KINDS: RowKind[] = ['app', 'board', 'item', 'comment'];
+export type RowKind = 'app' | 'board' | 'item' | 'comment' | 'form' | 'approval' | 'time';
+/** One from a newer version is left alone. */
+const KINDS: RowKind[] = ['app', 'board', 'item', 'comment', 'form', 'approval', 'time'];
 export const MAX_SEALED = 400_000;
 
 export type Plain = Record<string, unknown>;
@@ -65,6 +66,10 @@ export async function readRows(engine: SyncEngine, spaceId: string, groups: Priv
 const words = (d: Plain) => JSON.stringify(Object.keys(d).filter((k) => k !== 'updatedAt' && k !== 'updatedBy' && d[k] !== undefined).sort().map((k) => [k, d[k]]));
 export const sameWords = (a: Plain, b: Plain) => words(a) === words(b);
 
+/** Decided at the same moment on two computers: a no counts over a yes, so nothing goes ahead that somebody turned down. */
+const FIRMNESS: Record<string, number> = { declined: 3, withdrawn: 2, approved: 1 };
+const firmness = (v: Version) => FIRMNESS[String(v.d?.status)] ?? 0;
+
 /** The version that counts. A change made without knowing about a deletion wins over it, or somebody's work would vanish. */
 export function choose(all: Version[]): Picked {
   const list = [...new Map(all.map((v) => [v.n, v])).values()].sort((a, b) => b.n.localeCompare(a.n)), seen = list[0].n;
@@ -72,6 +77,7 @@ export function choose(all: Version[]): Picked {
   if (!top.d) top = list.find((v) => v.d && v.n > list[0].b) ?? top;
   const { c: carried, ...rest } = top;
   if (!top.d) return { ...rest, seen };
+  if (top.t === 'approval') { const { c: _c, ...firm } = list.filter((v) => v.d && (v === top || v.n > top.b)).sort((a, b) => firmness(b) - firmness(a) || b.n.localeCompare(a.n))[0]; return { ...firm, seen }; }
   const other = top === list[0] ? list.find((v) => v !== top && v.d && v.n > top.b && !sameWords(v.d, top.d!)) : undefined;
   const c = other ? { n: other.n, d: other.d! } : carried;
   return { ...rest, ...(c ? { c } : {}), seen };

@@ -2,6 +2,8 @@
 
 Van checks, purchase requests, accident reports: anything people fill in the same way each time. Each form belongs to a [board](boards-and-workload.md), and each one sent becomes an item there. **Forms** is under Tools & Analytics, or **More** in the simple view, and works well on a phone.
 
+In a [private app](private-apps.md), only its group can fill in a form, be asked to agree it, or see that it's there.
+
 ## Making one
 
 Open the board and press **Forms**, then **New form**. Whoever made the board can, and anyone who manages people.

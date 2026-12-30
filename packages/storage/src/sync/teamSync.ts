@@ -88,7 +88,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   // Claims and receipts are shared once they're sent for approval, never while they're being written.
   { entityType: 'expenseClaim', table: 'expenseClaims', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (c) => c.status === 'draft' },
   { entityType: 'expenseReceipt', table: 'expenseReceipts', key: 'text', isPrivate: (r) => !r.sent },
-  { entityType: 'timeEntry', table: 'timeEntries', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
+  { entityType: 'timeEntry', table: 'timeEntries', key: 'text', isPrivate: (e) => e.locked !== undefined, refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
   { entityType: 'job', table: 'jobs', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
   { entityType: 'jobPhoto', table: 'jobPhotos', key: 'text' },
   { entityType: 'equipment', table: 'equipment', key: 'text', refs: { contactId: { entityType: 'contact' } } },
@@ -174,7 +174,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'callExample', table: 'callExamples', key: 'text' },
   { entityType: 'callSetup', table: 'callSetup', key: 'text' },
   { entityType: 'quote', table: 'quotes', key: 'text', refs: { contactId: { entityType: 'contact' }, createdById: { entityType: 'employee' } } },
-  { entityType: 'approval', table: 'approvals', key: 'text', refs: { contactId: { entityType: 'contact' }, requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true }, decidedById: { entityType: 'employee' } } },
+  { entityType: 'approval', table: 'approvals', key: 'text', isPrivate: (a) => a.locked !== undefined, refs: { contactId: { entityType: 'contact' }, requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true }, decidedById: { entityType: 'employee' } } },
   // Who, when and the decision, so it reaches the approver. The type of leave and any notes can be about someone's health or family, so they stay private.
   { entityType: 'leaveRequest', table: 'leaveRequests', key: 'auto', refs: { employeeId: { entityType: 'employee' }, approverId: { entityType: 'employee' } },
     only: ['employeeName', 'employeeId', 'department', 'startDate', 'endDate', 'halfStart', 'halfEnd', 'days', 'status', 'approverId', 'approverName', 'reviewedBy', 'reviewedAt', 'createdAt'] },
@@ -189,7 +189,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   // Personal boards stay on the computer they were made on.
   { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') || isLocked(b.scope) },
   { entityType: 'workApp', table: 'workApps', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (a) => String(a.scope).startsWith('personal:') || isLocked(a.scope) },
-  { entityType: 'teamForm', table: 'teamForms', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
+  { entityType: 'teamForm', table: 'teamForms', key: 'text', isPrivate: (f) => isLocked(f.scope), refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
   { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true || i.locked !== undefined },
   { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true || c.locked !== undefined },
   // Words in a private channel are encrypted before they're stored, so what's shared is already sealed (privateChannels.ts).

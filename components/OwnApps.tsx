@@ -193,7 +193,7 @@ export function WhoFor({ me, people, groups, scope, choose, onChange }: { me: Em
   return (
     <div className="space-y-1">
       <label className={label}>Who it’s for<select className={input} value={scope} onChange={(e) => onChange(e.target.value)}>{choose && <option value="">Choose…</option>}{groups.map((s) => <option key={s} value={s}>{scopeLabel(s, people)}</option>)}</select></label>
-      <div className="text-xs text-slate-400">{isLocked(scope) ? <><WhoReads scope={scope} /> New, so don’t rely on it yet for anything that would do real harm if it got out. Forms and recorded time don’t work in it.</> : !canApprove(me) ? 'Someone who manages people can make one for others.' : scope && !scope.startsWith('personal:') ? 'This isn’t a lock. With team sync on, everyone in your shared space receives the records. To keep it to a few people, make a group first, under Management, Who can see what. In the simple view, More, then Show everything, brings up Management.' : ''}</div>
+      <div className="text-xs text-slate-400">{isLocked(scope) ? <><WhoReads scope={scope} /> New, so don’t rely on it yet for anything that would do real harm if it got out.</> : !canApprove(me) ? 'Someone who manages people can make one for others.' : scope && !scope.startsWith('personal:') ? 'This isn’t a lock. With team sync on, everyone in your shared space receives the records. To keep it to a few people, make a group first, under Management, Who can see what. In the simple view, More, then Show everything, brings up Management.' : ''}</div>
     </div>
   );
 }

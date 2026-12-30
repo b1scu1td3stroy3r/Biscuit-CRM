@@ -9,6 +9,13 @@
 - **Benefits:** what you offer, for everybody to read, and who has what, which only stays on your computer.
 - **Staff surveys:** one link for everybody, no names or times kept, and no results until it's closed and 5 people have answered. **Deploy your relay again** to use them. ([guide](docs/staff-surveys.md))
 
+**Forms, approvals and time in private apps** (29 December 2026, experimental)
+- Boards in a private app can have forms. Only its group can fill them in, agree them or see that they're there. ([guide](docs/private-apps.md))
+- Requests to agree something, with the answers, are encrypted for the group. Directors outside it aren't asked.
+- If two people decide at the same moment and one says no, it counts as turned down.
+- You can record time on a private item. Only the group sees it, and it can't be billed or put against a customer.
+- Everyone in the group needs this version to see forms, requests and time.
+
 **Project costs, and "what if"** (30 December 2026)
 - Money → **Project costs**: add up the jobs, bills, expenses and time on a whole project, and see what's left of its price. ([guide](docs/project-costs-and-what-if.md))
 - It warns you before a project goes over what you expected, and says so if a cost is missing.

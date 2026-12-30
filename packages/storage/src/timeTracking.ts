@@ -25,6 +25,8 @@ export interface TimeEntry {
   invoiceId?: string;
   /** The task or board item it was spent on, to compare with the estimate (estimates.ts). */
   on?: SpentOn;
+  /** On something in a private app: who it's locked for (privateApps.ts). */
+  locked?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -65,16 +67,19 @@ export async function saveTime(e: Omit<TimeEntry, 'id' | 'createdAt' | 'updatedA
   if (problem) throw new Error(problem);
   await db.transaction('rw', db.timeEntries, db.invoices, db.tasks, db.workItems, async () => {
     if (e.on?.kind === 'task' && !(await db.tasks.get(e.on.id))) throw new Error('That task no longer exists.');
+    let locked: string | undefined;
     if (e.on?.kind === 'item') {
       const i = await db.workItems.get(e.on.id);
       if (!i) throw new Error('That item no longer exists.');
       // Time is shared with the team, and a personal board never is.
-      if (i.locked) throw new Error('Time can’t be recorded in a private app yet, because the team can see recorded time.');
+      locked = i.locked;
+      if (locked && (e.billable || e.contactId != null)) throw new Error('Time in a private app can’t be for a customer or billed, because people outside the app would see it. Take the customer off, and untick “Bill the customer”.');
       if (i.personal) throw new Error('Time can’t be recorded on a Just me board, because the team can see recorded time.');
     }
     const was = e.id ? await db.timeEntries.get(e.id) : undefined;
+    if (was && was.locked !== locked) throw new Error('That can’t be moved in or out of a private app. Delete it, and record it again.');
     if (was && isBilled(was, await db.invoices.toArray())) throw new Error('That time is on an invoice, so it can’t be changed.');
-    await db.timeEntries.put({ ...was, ...e, id: e.id ?? newRecordId(), invoiceId: undefined, createdAt: was?.createdAt ?? at, updatedAt: at });
+    await db.timeEntries.put({ ...was, ...e, ...(locked ? { locked } : {}), id: e.id ?? newRecordId(), invoiceId: undefined, createdAt: was?.createdAt ?? at, updatedAt: at });
   });
 }
 export async function deleteTime(id: string): Promise<void> {

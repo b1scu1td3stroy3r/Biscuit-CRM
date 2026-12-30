@@ -62,7 +62,7 @@ export function cleanStep(x: any): Step | null {
 }
 /** A form from a colleague's computer. Null if any step can't be read: a missing step would let something through. */
 export function cleanTeamForm(x: any): TeamForm | null {
-  if (!x || typeof x !== 'object' || !goodId(x.id) || !goodId(x.boardId) || typeof x.scope !== 'string' || x.scope.startsWith('personal:') || isLocked(x.scope)) return null;
+  if (!x || typeof x !== 'object' || !goodId(x.id) || !goodId(x.boardId) || typeof x.scope !== 'string' || x.scope.startsWith('personal:')) return null;
   const raw = Array.isArray(x.steps) ? x.steps : x.steps == null ? [] : null, steps = raw?.map(cleanStep);
   if (!steps || steps.some((s: Step | null) => !s) || steps.length > MAX_STEPS) return null;
   const seen = new Set<string>();
@@ -78,7 +78,7 @@ export const askOf = (q: Question, f: Field) => q.ask || f.name;
 
 /** What has to be put right before it can be used, or null. */
 export function formProblem(form: TeamForm, b: Pick<WorkBoard, 'fields' | 'scope'>): string | null {
-  if (isLocked(b.scope)) return 'A private app can’t have forms yet.';
+  if ((isLocked(b.scope) || isLocked(form.scope)) && form.scope !== b.scope) return isLocked(b.scope) ? 'This app is private, so only its group can fill in its forms.' : 'This form is for a private app’s group, and its board isn’t in one.';
   if (b.scope.startsWith('personal:')) return 'This board is only yours. Share it before you make a form for it.';
   if (!form.name.trim() || form.name === 'Untitled form') return 'Give the form a name.';
   const asked = form.questions.filter((q) => fieldOf(b, q.field));
@@ -177,7 +177,7 @@ export const inWords = (form: TeamForm, b: Pick<WorkBoard, 'fields'>, values: Re
 export const titleFor = (form: TeamForm, typed: string | undefined, who: string, day: string) => (form.title && typed?.trim() ? typed.trim() : `${form.name}, ${who}, ${day.split('-').reverse().join('/')}`).slice(0, 200);
 
 /** The steps before this one, for the same thing sent. */
-export const askedBefore = (r: ApprovalRequest, all: ApprovalRequest[]) => all.filter((x) => x.ref === r.ref && x.id !== r.id && (x.step ?? 0) < (r.step ?? 0));
+export const askedBefore = (r: ApprovalRequest, all: ApprovalRequest[]) => all.filter((x) => x.ref === r.ref && x.locked === r.locked && x.id !== r.id && (x.step ?? 0) < (r.step ?? 0));
 const samePerson = (r: ApprovalRequest, me: EmployeeProfile) => (r.decidedById != null ? r.decidedById === me.id : r.decidedBy === me.name);
 /** Why this person can't decide it yet, or at all. */
 export function inTheWay(r: ApprovalRequest, all: ApprovalRequest[], me: EmployeeProfile): string | null {
