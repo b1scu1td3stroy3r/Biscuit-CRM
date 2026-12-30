@@ -1,1 +1,4 @@
-{ "regions": ["lhr1"] }
+{
+  "regions": ["lhr1"],
+  "git": { "deploymentEnabled": { "main": true, "**": false } }
+}
