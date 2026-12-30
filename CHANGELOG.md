@@ -51,6 +51,11 @@
 - See how many people reach each page and which one loses the most, with no cookies.
 - **Deploy your relay again** to use them.
 
+**Commission, and customers who might leave** (30 December 2026)
+- Management → **Commission** works out what each person has earned, with split sales, better rates and bonuses, for a director to agree and give to payroll. It stays on one computer. ([guide](docs/commission.md))
+- Late payments, refunds and changed splits put themselves right the month after. Agreed months never change.
+- **Quotes** points out customers who might leave, and says why.
+
 **Quality** (30 December 2026)
 - A new screen for what went wrong, why, and what will stop it. A fault only closes once somebody has checked the fix worked. ([guide](docs/quality.md))
 - It suggests faults from failed deliveries, returns and complaints, and shows what keeps happening.
