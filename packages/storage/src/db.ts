@@ -717,6 +717,9 @@ export class BiscuitDB extends Dexie {
   portalAccess!: Table<import('./portalClient').PortalAccess, string>;
   surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
   surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
+  reviewPlaces!: Table<import('./reviews').ReviewPlace, string>;
+  reviewAsks!: Table<import('./reviews').ReviewAsk, string>;
+  publicReviews!: Table<import('./reviews').PublicReview, string>;
   equipment!: Table<import('./equipment').Equipment, string>;
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
@@ -1096,6 +1099,12 @@ export class BiscuitDB extends Dexie {
     // Which version of a private app's records this computer has (privateAppStore.ts).
     this.version(63).stores({
       privateRows: 'id, scope'
+    });
+    // Where customers can leave a public review, who's been asked, and what's been said (reviews.ts).
+    this.version(64).stores({
+      reviewPlaces: 'id',
+      reviewAsks: 'id, contactId',
+      publicReviews: 'id, placeId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

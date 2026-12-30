@@ -137,6 +137,19 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit CRM: 
 - **Replies** come back to Surveys and show on the customer's panel. A score of 1 or 2 is flagged for a call until someone marks it dealt with or opens a ticket.
 - **Keep it to asking how it went.** Adding an offer or a promotion makes it marketing, which needs their consent.
 
+## Reviews
+
+**Marketing → Reviews** asks customers for a public review on Google, Trustpilot or anywhere else with a page for it. It needs no relay and no account with anybody.
+
+- **Set it up:** press **Add a review page** and paste the link where people write one. The email's already written.
+- **Who to ask:** customers with a job finished or an order sent out in the last 30 days, or anyone you pick. Nobody is asked more than once in 90 days, and people who've unsubscribed or asked not to be emailed are left out. You press **Ask**; nothing goes by itself.
+- **Ask everyone.** Google doesn't allow asking only happy customers, or offering anything for a review. So the list takes no notice of what people said in a survey, and you're warned if the email looks as if it does either. It's a check for certain words, so read it yourself too.
+- **What's been said:** Biscuit CRM can't read review sites. Copy a review in when you get one, and it stays on the list until you've answered it or said it doesn't need an answer. You post the answer on the site yourself.
+- **The average** is of the reviews you've added, not your rating on the site.
+- **Is it marketing?** It could be seen that way, because reviews promote your business. If you're unsure, only ask people who've agreed to hear from you, and always stop when someone asks.
+
+The rules: [Google's on reviews](https://support.google.com/contributionpolicy/answer/7400114) and the [CMA's guidance on fake reviews](https://www.gov.uk/government/publications/fake-reviews-cma208).
+
 ## Consent (UK PECR and GDPR)
 
 - Personal addresses (Gmail, Hotmail and so on) only get campaigns with recorded opt-in, or the soft opt-in for existing customers.

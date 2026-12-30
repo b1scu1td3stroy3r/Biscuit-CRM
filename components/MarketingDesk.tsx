@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Share2 } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, MessageSquareQuote, Share2 } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   CONSENT_LABELS, Campaign, Consent, MERGE_FIELDS, Suppression, buildRecipients, campaignCode, campaignResult, newCampaign,
@@ -30,6 +30,7 @@ import ApiKeys from './ApiKeys';
 import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
 import Surveys from './Surveys';
+import Reviews from './Reviews';
 import Happenings from './Happenings';
 import Website from './Website';
 import type { EmployeeProfile } from '../packages/storage/src/db';
@@ -38,6 +39,7 @@ import { isDue, SocialPost } from '../packages/storage/src/socialPosts';
 import { ReferralsPanel } from './Referrals';
 import { LoyaltyTab } from './LoyaltyPanel';
 import { needsCall, SurveyResponse } from '../packages/storage/src/surveyStore';
+import { needsReply, PublicReview } from '../packages/storage/src/reviews';
 import type { Enquiry } from '../packages/storage/src/webFormStore';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
@@ -58,11 +60,12 @@ function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
 export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me, money = false }: { /** Whether they see the money side of Biscuit CRM. */ money?: boolean; me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
   const waiting = (useLive<Enquiry>(() => db.enquiries.where('status').equals('new').toArray()) || []).length;
   const calls = (useLive<SurveyResponse>(() => db.surveyResponses.toArray()) || []).filter(needsCall).length;
+  const toReply = (useLive<PublicReview>(() => db.publicReviews.toArray()) || []).filter(needsReply).length;
   const due = (useLive<SocialPost>(() => db.socialPosts.toArray()) || []).filter((p) => isDue(p, nowHere())).length;
   const campaigns = useLive<Campaign>(() => db.campaigns.toArray());
   const suppressions = useLive<Suppression>(() => db.marketingSuppressions.toArray());
   const invoices = useLive<Invoice>(() => db.invoices.toArray());
-  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'surveys' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'surveys' | 'reviews' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [business, setBusiness] = useState({ name: '', address: '' });
@@ -86,7 +89,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['reviews', toReply ? `Reviews (${toReply} to answer)` : 'Reviews', MessageSquareQuote], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
             <button aria-pressed={tab === id} key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
@@ -114,6 +117,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'social' && <SocialPosts by={by} />}
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
+      {tab === 'reviews' && <Reviews business={business.name} contacts={live} by={by} canSend={mail.canSend} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} contacts={live} />}
       {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
       {tab === 'automations' && <Webhooks />}
