@@ -75,7 +75,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
   ShieldCheck, Zap, Database, Building2, ClipboardList, Hammer, Headphones, Calendar as CalendarIcon, 
   FileText, CheckCircle2, Loader2, FolderCheck, Plus, Search, 
-  RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
+  BadgeCheck, RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
   Cloud, CloudOff, Hash, Users, Download, FileSpreadsheet, AlertTriangle, AlertCircle, Timer,
   Target, RotateCcw, Laptop, Briefcase, HeartHandshake, LifeBuoy, Megaphone, Wrench, PoundSterling, Crown,
@@ -124,6 +124,7 @@ import { migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
 import MakingDesk from '../components/MakingDesk';
+import QualityDesk from '../components/QualityDesk';
 import TeamForms from '../components/TeamForms';
 import ManagementTools from '../components/ManagementTools';
 import QuotesDesk from '../components/QuotesDesk';
@@ -161,7 +162,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'quality' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const SEARCH_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
@@ -185,14 +186,14 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'jobs', 'warehouse', 'making', 'table', 'gantt', 'hub']
+    allowedTabs: ['operations', 'jobs', 'warehouse', 'making', 'quality', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
     icon: Building2,
     color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
     defaultTab: 'procurement',
-    allowedTabs: ['procurement', 'warehouse', 'making', 'table', 'gantt', 'hub']
+    allowedTabs: ['procurement', 'warehouse', 'making', 'quality', 'table', 'gantt', 'hub']
   },
   'Customer Services': {
     label: 'Customer Services & Support',
@@ -1254,6 +1255,7 @@ function Dashboard() {
       more('Orders to send out', 'operations', 'Pick, pack and dispatch'),
       more('Warehouse', 'warehouse', 'Scan, shelves, batches and expiry dates'),
       more('Making', 'making', 'Recipes, what’s being made and what to order'),
+      more('Quality', 'quality', 'What went wrong, why, and whether the fix worked'),
       { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
       more('Full accounts', 'finance', `Ledger, bills, bank and ${taxWord()}`),
     ] },
@@ -1851,6 +1853,15 @@ function Dashboard() {
           </button>
         )}
 
+        {(isMD || allowedTabs.includes('quality')) && (
+          <button
+            onClick={() => setViewMode('quality')} aria-current={viewMode === 'quality' ? 'page' : undefined}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'quality' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <BadgeCheck className="w-3.5 h-3.5 text-indigo-400" /> Quality
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
             onClick={() => setViewMode('warehouse')} aria-current={viewMode === 'warehouse' ? 'page' : undefined}
@@ -2099,6 +2110,7 @@ function Dashboard() {
       )}
 
       {/* Screen: Making */}
+      {viewMode === 'quality' && (isMD || allowedTabs.includes('quality')) && <QualityDesk by={currentProfile?.name || senderName || ''} />}
       {viewMode === 'making' && (isMD || allowedTabs.includes('making')) && <MakingDesk by={currentProfile?.name || senderName || ''} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />}
 
       {/* Screen: Till. For everyone, once it's switched on in Business set-up. */}

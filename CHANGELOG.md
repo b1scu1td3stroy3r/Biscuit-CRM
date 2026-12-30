@@ -36,6 +36,11 @@
 - See how many people reach each page and which one loses the most, with no cookies.
 - **Deploy your relay again** to use them.
 
+**Quality** (30 December 2026)
+- A new screen for what went wrong, why, and what will stop it. A fault only closes once somebody has checked the fix worked. ([guide](docs/quality.md))
+- It suggests faults from failed deliveries, returns and complaints, and shows what keeps happening.
+- Give a purchase order a promised day, and see how often each supplier is late.
+
 **Warehouse: rounds, counts and returns** (30 December 2026)
 - **Pick a round** walks you round once for several orders, shelf by shelf, with how many go to each. ([guide](docs/warehouse.md#pick-a-round))
 - **To do** lists a few items to count, picking shelves to top up, and what could run out before more arrives.

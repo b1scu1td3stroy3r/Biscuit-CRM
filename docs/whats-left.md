@@ -10,7 +10,7 @@ A list of about 130 things other business systems do was checked against the cod
 | :--- | :--- | :--- |
 | 1. IT | *Built:* [kit, access, backups, changes, incidents](it-register.md). Still to come: weaknesses found in systems, which system depends on which, things staff can ask for, and plans for when something goes wrong | IT tickets, documents |
 | 2. Warehouse | *Built:* [counting a few items a day, one round for several orders, where to put stock, topping up picking shelves, goods sent back, what's running out](warehouse.md). Still to come: how quickly people pick, and booking lorries and loading bays | Shelves, scanning, batches |
-| 3. Quality | A fault found, its cause, the fix and a check that it worked. Suppliers' scores for being on time | Delivery checks and how many of each supplier's fail, a quality board, equipment |
+| 3. Quality | *Built:* [faults, why they happened, the fix and whether it worked, and suppliers' late and failed deliveries](quality.md). Still to come: planned inspections of your own work | Delivery checks, a quality board, equipment |
 | 4. Selling | Commission, split deals and approval of what's owed. How each customer is doing, and who might leave | Targets, formulas, groups, contracts |
 | 5. Money | Cost of a whole project against its price, "what if" plans, income spread over the time it's earned, locking a finished month with a sign-off list | Jobs, budgets, the ledger, the month-end check |
 | 6. People | Clocking in and out, swapping shifts, staff surveys without names, planned jobs and their cost, staff benefits | Rota, time, surveys, hiring |

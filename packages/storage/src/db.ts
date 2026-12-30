@@ -670,6 +670,7 @@ export class BiscuitDB extends Dexie {
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   invoices!: Table<import('./invoicing').Invoice, string>;
+  faults!: Table<import('./faults').Fault, string>;
   goodsBack!: Table<import('./goodsBack').GoodsBack, string>;
   itItems!: Table<import('./itRegister').ItItem, string>;
   securityIncidents!: Table<import('./itRegister').Incident, string>;
@@ -1137,6 +1138,10 @@ export class BiscuitDB extends Dexie {
     // Things customers have sent back, until they've been looked at (goodsBack.ts).
     this.version(68).stores({
       goodsBack: 'id, status, orderId'
+    });
+    // What's gone wrong, why, and whether the fix worked (faults.ts).
+    this.version(69).stores({
+      faults: 'id, state'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
