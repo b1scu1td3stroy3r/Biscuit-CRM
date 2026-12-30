@@ -23,7 +23,7 @@ If you say what you expect it to cost, you're told when it's used 90% of that, a
 - Pay from Payroll isn't offered, because time covers it. Till sales aren't either.
 - [All projects](boards-and-workload.md) on your boards is separate. It adds up cost columns you typed on a board.
 
-**Who sees it.** It says what suppliers charge you, so team sync shares it with your books. If you've [kept costs to a group of people](field-permissions.md), everybody else gets the project without its costs, and the screen tells them who to ask. The price isn't hidden.
+**Who sees it.** It says what suppliers charge you, and what an hour of somebody's work costs, so team sync shares it only if your team [shares its accounts](sync-and-access.md#sharing-the-accounts). Otherwise a project stays on the computer it was made on. Before 30 December 2026 it went to everyone in the team either way: once each computer has reloaded, what it sent is taken back, and copies go from the computers of people who aren't the MD or in Finance. If you've [kept costs to a group of people](field-permissions.md), everybody else gets the project without its costs, and the screen tells them who to ask. The price isn't hidden.
 
 ## What if
 

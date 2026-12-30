@@ -6,6 +6,13 @@
 - Employee Hub → **My goals**: goals for the company and each team, with people's own under the ones they help with. ([guide](docs/goals.md))
 - Employee Hub → **How work flows**: write the steps and who does them, and Biscuit CRM draws it, with how long it takes. ([guide](docs/how-work-flows.md))
 - Employee Hub → **Rooms and kit**: see what's free and book it, once or every week. ([guide](docs/rooms-and-kit.md))
+**Two people working on the same thing** (30 December 2026)
+- An order that's been sent stays sent, even if somebody else was still picking it when they last shared. It could go back to Picked, be sent again, and take the stock twice.
+- Project costs are only shared if your team shares its accounts. They went to everyone in the team, with what an hour of work costs you. Once each computer has reloaded, what it sent is taken back.
+- If two people check the same return and you choose between their answers, the stock count now follows.
+- Set-ups to reuse points out customers' company names in your writing, not only people's names.
+- Half a penny in project costs is rounded up.
+- **Everyone needs to reload Biscuit CRM** for the first two.
 
 **Quizzes, calculators, partners, points and levels** (30 December 2026)
 - Marketing → Website forms: **New quiz** gives people a result, and **New calculator** gives them an estimate. Both bring in leads. **Deploy your relay again** to use them. ([guide](docs/marketing.md#quizzes-and-calculators))

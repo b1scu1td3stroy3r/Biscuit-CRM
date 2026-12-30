@@ -346,3 +346,24 @@ describe('a file somebody’s changed', () => {
     expect(toCheck(readSetup(m.text).parts).length).toBeGreaterThan(0);
   });
 });
+
+describe('customers’ names left in the writing', () => {
+  const found = (body: string, companies: string[], people: string[] = []) => toCheck({ groups: [], templates: [{ title: 'T', body }], actions: [], lists: [], automations: [], forms: [], funnels: [], surveys: [], articles: [], courses: [], pages: [] } as any, new Set(people), companies).filter((l) => l.kind === 'person').map((l) => l.text);
+  it('finds a company, however it’s written', () => {
+    for (const body of ['We did this for Harbour Joinery.', 'HARBOUR JOINERY loved it', 'Ask Harbour Joinery Ltd', 'Harbour & Joinery', 'Harbour Joinery’s kitchen']) expect([body, found(body.replace('’s', ''), ['Harbour Joinery Ltd'])]).toEqual([body, ['Harbour Joinery Ltd']]);
+    expect(found('We did this for E2E Harbour Joinery.', ['E2E Harbour Joinery'])).toEqual(['E2E Harbour Joinery']);
+    expect(found('Ann Lee said so', [], ['ann lee'])).toEqual(['Ann Lee']);
+  });
+  it('doesn’t take ordinary words for one', () => {
+    expect(found('We fit kitchens near the harbour, and do joinery', ['Harbour Joinery'])).toEqual([]);
+    expect(found('Our garden team', ['Garden'])).toEqual([]);
+    expect(found('We did it for Garden last year', ['Garden'])).toEqual(['Garden']);
+    expect(found('Ask Bob', ['Bob', '', 'Ltd'])).toEqual([]);
+  });
+  it('comes up when somebody makes a file, but not for their own name', async () => {
+    await oak();
+    await db.contacts.bulkAdd([{ name: 'Nina', company: 'Harbour Joinery' }, { name: 'Us', company: 'Oak Plumbing' }] as any);
+    await db.templates.add({ category: 'x', title: 'Follow up', subject: '', body: 'As we did for Harbour Joinery. From Oak Plumbing' });
+    expect((await make()).look.filter((l) => l.kind === 'person').map((l) => l.text)).toEqual(['Harbour Joinery']);
+  });
+});

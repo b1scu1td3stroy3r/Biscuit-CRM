@@ -9,7 +9,7 @@
 1. Open the company you've set up. [Your companies](several-companies.md) shows which is open.
 2. Go to **More → Set-ups to reuse → Save this one**, and give it a name.
 3. Untick anything you don't want. Some things need others: a funnel brings its forms.
-4. Press **See what's in it**. Biscuit CRM lists any email addresses, phone numbers, links and customers' names it finds in the writing. Change those first if they shouldn't go to another business.
+4. Press **See what's in it**. Biscuit CRM lists any email addresses, phone numbers, links and customers' names, people and companies, it finds in the writing. Change those first if they shouldn't go to another business.
 5. Press **Save the file**.
 
 It can't spot everything, so read your templates before you share the file. Anyone who has it can read it.

@@ -204,12 +204,15 @@ export class SyncEngine {
   /** The last thing each device said about a record of a kind in KEEPS_SAID. */
   said(id: string): { version: string; data: Record<string, unknown> }[] { return clone(Object.values(this.state.said?.[id] ?? {})); }
 
-  /** Who the storage says wrote the first version of a record there's any trace of. */
-  firstAuthor(id: string): string {
+  /** The first version of a record there's any trace of. It ends with the ID of the device that wrote it. */
+  firstVersion(id: string): string | undefined {
     const r = this.state.records[id];
-    if (!r) return '';
-    const first = [r.version, ...r.conflicts.map((c) => c.version), ...Object.keys(this.state.superseded[id] ?? {})].filter((v) => parseVersion(v)).sort()[0];
-    return first ? this.authorOf({ spaceId: r.spaceId, version: first }) : '';
+    return r && [r.version, ...r.conflicts.map((c) => c.version), ...Object.keys(this.state.superseded[id] ?? {})].filter((v) => parseVersion(v)).sort()[0];
+  }
+  /** Who the storage says wrote it. */
+  firstAuthor(id: string): string {
+    const r = this.state.records[id], first = this.firstVersion(id);
+    return r && first ? this.authorOf({ spaceId: r.spaceId, version: first }) : '';
   }
 
   /** When each device last changed something in a space, by its own clock, and who the storage says it is. */

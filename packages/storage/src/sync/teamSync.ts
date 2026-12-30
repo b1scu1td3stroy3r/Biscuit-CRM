@@ -21,6 +21,7 @@ import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
 import { loadIdentity } from '../identity';
 import { asSignedIn, samePersonByName } from '../selfProfile';
+import { settleBack } from '../goodsBack';
 import { isSample, usedByAnotherCompany, workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
@@ -33,6 +34,8 @@ import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { mergePurchaseOrder } from './purchaseMerge';
+import { mergeOrder } from './orderMerge';
+import { takeBackProjects } from './projectSharing';
 import { takeBackWages } from './wages';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, fingerprint, keyOf, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, syncableData, TableSpec, withdrawPrivate } from './tableBridge';
@@ -85,7 +88,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // What people are paid stays on the device that recorded it: a space is open to every department in it.
   { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
-  { entityType: 'projectCost', table: 'projectCosts', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  // Only while the team shares its books (projectSharing.ts).
+  { entityType: 'projectCost', table: 'projectCosts', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
   // Claims and receipts are shared once they're sent for approval, never while they're being written.
   { entityType: 'expenseClaim', table: 'expenseClaims', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (c) => c.status === 'draft' },
   { entityType: 'expenseReceipt', table: 'expenseReceipts', key: 'text', isPrivate: (r) => !r.sent },
@@ -233,15 +237,16 @@ export async function loadRefIndex(): Promise<RefIndex> {
   return buildRefIndex(rows);
 }
 
-/** The ones a rule can't get right. */
-const ODD: Record<string, string> = {
-  'Place work is done': 'places work is done', 'Project’s costs': 'projects’ costs', 'Picture or file for a course': 'pictures and files for courses', 'Picture for a post': 'pictures for posts', 'Way into a course': 'links into courses', 'Somebody’s course': 'people’s courses', 'Request for a course link': 'requests for course links',
-  'Goods sent back': 'goods sent back', 'Points spent': 'points spent', 'What a partner’s owed': 'what partners are owed', 'How a goal’s going': 'how goals are going', 'How work flows': 'how work flows', 'Room or kit': 'rooms and kit', 'Room or kit booking': 'room and kit bookings',
-  'Ring-back settings': 'ring-back settings', 'Person to ring': 'people to ring', 'Part of a document': 'parts of documents', 'Handbook page read': 'handbook pages read', 'Locked details': 'locked details', 'Group’s key': 'groups’ keys',
+/** Names that don't take an s on the end. */
+const SEVERAL: Record<string, string> = {
+  'Goods sent back': 'goods sent back', 'Project’s costs': 'project costs', 'Ring-back settings': 'ring-back settings', 'Person to ring': 'people to ring',
+  'Way into a course': 'who can open courses', 'Somebody’s course': 'who has which course', 'Picture or file for a course': 'pictures and files for courses', 'Request for a course link': 'requests for course links',
+  'Place work is done': 'places work is done', 'Picture for a post': 'pictures for posts', 'Points spent': 'points spent', 'What a partner’s owed': 'what partners are owed', 'How a goal’s going': 'how goals are going', 'How work flows': 'how work flows',
+  'Room or kit': 'rooms and kit', 'Room or kit booking': 'room and kit bookings', 'Part of a document': 'parts of documents', 'Handbook page read': 'handbook pages read', 'Locked details': 'locked details', 'Group’s key': 'groups’ keys',
 };
 /** More than one of them, in the middle of a sentence. */
 export function several(label: string): string {
-  if (ODD[label]) return ODD[label];
+  if (Object.hasOwn(SEVERAL, label)) return SEVERAL[label];
   const s = label.toLowerCase().replace(/^it /, 'IT ').replace(/^gift aid/, 'Gift Aid').replace(/^xp /, 'XP ').replace(/^1:1$/, '1:1');
   const [, first, rest] = /^(.+?)( (?:being|for|work|from|of|set-up) .*| set-up| for bank details)?$/.exec(s)!;
   if (/(equipment|history|staff|messages)$/.test(first)) return s;
@@ -809,9 +814,13 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         await prepareLedger();
         for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(money.engine, dexieTable(spec.table), spec, money.place.spaceId, money.saved.meta, ix);
       }
+      // In the folder everyone uses, projects go with the books. The books' own folder is only for people who can see them.
+      const withBooks = (spec: TableSpec, shared: boolean) => spec.entityType !== 'projectCost' || !money || money !== everyone || shared;
+      if (money && money === everyone && ready(money) && !newHere && !saved.doubt && !ledgerSharing(money.engine, money.place.spaceId)?.on && !shareLedger) recorded += await takeBackProjects(money.engine, money.place.spaceId, money.saved.meta, seesPay);
       for (const spec of tables) {
         const side = sideOf(spec), { engine, place, saved } = side;
         if (!ready(side)) continue; // noted once it's been read
+        if (!withBooks(spec, shareLedger)) continue;
         if (spec.entityType === 'transaction') recorded += await takeBackWages(engine, place.spaceId);
         recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
@@ -847,7 +856,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const x of sides) if (canWrite(x)) {
         let missing = 0;
-        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) if (sideOf(spec) === x) missing += await shareMissing(x.engine, dexieTable(spec.table), spec, x.place.spaceId, x.saved.meta, ix);
+        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) if (sideOf(spec) === x && withBooks(spec, shareLedger)) missing += await shareMissing(x.engine, dexieTable(spec.table), spec, x.place.spaceId, x.saved.meta, ix);
         if (missing) {
           recorded += missing;
           await pushMore(x);
@@ -883,7 +892,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       if (money) await followBankVotes(money.engine, money.place.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
+      const booksOn = !!money && follows && !!ledgerSharing(money.engine, money.place.spaceId)?.on;
       for (const spec of tables) {
+        if (!withBooks(spec, booksOn)) continue;
         const { engine, place, saved } = sideOf(spec);
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, ix);
         applied.added += a.added;
@@ -911,6 +922,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           await settleLedger(new Set(sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).map((c) => c.id)));
         }
       } else scheme = undefined;
+      // A return two people checked apart: once one answer's been chosen, the count follows it.
+      if (arrived(everyone) && canWrite(everyone)) await settleBack(new Set(conflictsFor(engine, s.spaceId).map((c) => c.id)));
       const recounted = await recountStock();
       try {
         if (await followChat(engine, s.spaceId, canWrite(everyone))) await pushMore(everyone);
@@ -1043,7 +1056,7 @@ export function sameContents(versions: { deleted: boolean; data: Record<string, 
 /**
  * Settles what needs nobody's opinion: invoices where two people each recorded
  * a payment (both are kept), customers where they changed different details, purchase
- * orders where one booked in a delivery, tax rates, and
+ * orders where one booked in a delivery, orders one of them has sent, tax rates, and
  * records both people left the same. Skipped
  * for people who can only view.
  */
@@ -1057,7 +1070,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
     // Two people can each have added a supplier from the same list, at different times.
-    const data = sameContents(versions, r.entityType === 'vendor' ? ['updatedAt', 'recordedAt'] : undefined) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions, r.entityType === 'vendor' ? ['updatedAt', 'recordedAt'] : undefined) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : r.entityType === 'dispatchOrder' ? mergeOrder(versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

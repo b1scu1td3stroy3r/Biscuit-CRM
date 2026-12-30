@@ -299,8 +299,15 @@ export const detailsFor = (d: Pick<Details, 'name' | 'address' | 'email' | 'phon
 
 export interface Look { kind: 'email' | 'phone' | 'link' | 'person'; text: string; part: Part; where: string }
 const EMAIL = /[^\s@<>"'(),;:{}[\]]+@[^\s@<>"'(),;:{}[\]]+\.[a-z]{2,}/gi, PHONE = /(?<![\w£$€.])(?:\+|00|0)\d(?:[\s()-]?\d){8,13}(?!\w)/g, LINK = /(?:https?:\/\/|www\.)[^\s<>"')\]]+/gi, NAME = /\p{L}[\p{L}'’-]+/gu;
-/** Email addresses, phone numbers, web links and customers' names left in the writing. `people` are the customers' names, in small letters. */
-export function toCheck(p: SetupParts, people: Set<string> = new Set()): Look[] {
+const plainWords = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+/** A company's name as people write it: without Ltd or its like on the end. */
+const shortName = (s: string) => { const w = plainWords(s).replace(/( (ltd|limited|llp|plc|inc|llc|cic|co))+ $/, ' '); return w.trim() ? w : plainWords(s); };
+/** Written with a capital, so it's more likely to be the company than the word. */
+const asName = (s: string, word: string) => (s.replace(/[’']/g, '').match(/[\p{L}\p{N}]+/gu) ?? []).some((w) => w.toLowerCase() === word && w[0] !== w[0].toLowerCase());
+/** Email addresses, phone numbers, web links and customers' names left in the writing. `people` are the customers' names, in small letters, and `companies` their companies'. */
+export function toCheck(p: SetupParts, people: Set<string> = new Set(), companies: Iterable<string> = []): Look[] {
+  // One short word is too likely to be an ordinary one.
+  const firms = new Map([...companies].map((c) => [shortName(c), c.trim()] as const).filter(([k]) => k.trim().includes(' ') || k.trim().length > 3));
   const out: Look[] = [], seen = new Set<string>(), firstTwo = new Set([...people].map((n) => (n.match(NAME) ?? []).slice(0, 2).join(' ')).filter((n) => n.includes(' ')));
   const add = (l: Look) => { const k = `${l.kind}|${l.text.toLowerCase()}|${l.part}|${l.where}`; if (!seen.has(k)) { seen.add(k); out.push(l); } };
   const look = (part: Part, where: string, v: unknown) => each(v, (s) => {
@@ -309,6 +316,7 @@ export function toCheck(p: SetupParts, people: Set<string> = new Set()): Look[] 
     for (const m of rest.matchAll(EMAIL)) add({ kind: 'email', text: m[0], part, where });
     for (const m of rest.matchAll(PHONE)) add({ kind: 'phone', text: m[0].trim(), part, where });
     if (firstTwo.size) { const w = rest.match(NAME) ?? []; for (let i = 0; i + 1 < w.length; i++) if (firstTwo.has(`${w[i]} ${w[i + 1]}`.toLowerCase())) add({ kind: 'person', text: `${w[i]} ${w[i + 1]}`, part, where }); }
+    if (firms.size) { const w = plainWords(rest); for (const [k, name] of firms) if (w.includes(k) && (k.trim().includes(' ') || asName(rest, k.trim()))) add({ kind: 'person', text: name, part, where }); }
     return s;
   });
   if (p.settings) look('settings', 'Business set-up', p.settings);
