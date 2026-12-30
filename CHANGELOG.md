@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Company goals, how work flows, and booking rooms and kit** (30 December 2026)
+- Employee Hub → **My goals**: goals for the company and each team, with people's own under the ones they help with. ([guide](docs/goals.md))
+- Employee Hub → **How work flows**: write the steps and who does them, and Biscuit CRM draws it, with how long it takes. ([guide](docs/how-work-flows.md))
+- Employee Hub → **Rooms and kit**: see what's free and book it, once or every week. ([guide](docs/rooms-and-kit.md))
+
 **Quizzes, calculators, partners, points and levels** (30 December 2026)
 - Marketing → Website forms: **New quiz** gives people a result, and **New calculator** gives them an estimate. Both bring in leads. **Deploy your relay again** to use them. ([guide](docs/marketing.md#quizzes-and-calculators))
 - Marketing → **Partners**: people you pay a share of what the customers they send go on to pay. Each has a link of their own, and a director agrees each month. ([guide](docs/marketing.md#partners))

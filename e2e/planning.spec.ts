@@ -1,0 +1,104 @@
+import { expect, Page, test } from '@playwright/test';
+import { ownBusiness, rows, watch } from './help';
+
+const seed = (page: Page) => page.evaluate(async () => {
+  const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const at = new Date().toISOString();
+  for (const d of await indexedDB.databases()) {
+    if (!d.name?.startsWith('biscuit_crm_db')) continue;
+    const db = await done(indexedDB.open(d.name)), t = db.transaction(['employees', 'goals', 'spaces', 'spaceBookings'], 'readwrite');
+    await done(t.objectStore('employees').put({ id: 50, name: 'Ann <b>Fitter</b>', role: 'Fitter', department: 'Operations', tier: 'Staff', status: 'Active', xp: 0, level: 1, dealsClosed: 0, handoverActive: false }));
+    const me: any = (await done(t.objectStore('employees').getAll())).find((p: any) => p.name === 'Robin Test');
+    await done(t.objectStore('goals').put({ id: 'own', employeeId: me.id, title: 'Ring ten builders', progress: 30, status: 'active', setBy: 'Robin Test', createdAt: at, updatedAt: at }));
+    await done(t.objectStore('spaces').put({ id: 'van', name: 'White van', kind: 'vehicle', ask: true, createdAt: at, updatedAt: at }));
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10), b = { spaceId: 'van', spaceName: 'White van', what: 'Moving <i>desks</i>', from: `${day}T09:00`, to: `${day}T12:00`, updatedAt: at };
+    await done(t.objectStore('spaceBookings').put({ ...b, id: 'b1', byId: 50, byName: 'Ann <b>Fitter</b>', state: 'asked', createdAt: '2026-01-01T00:00:00Z' }));
+    await done(t.objectStore('spaceBookings').put({ ...b, id: 'b2', byId: me.id, byName: me.name, state: 'booked', what: 'Tip run', createdAt: '2026-01-02T00:00:00Z' }));
+    db.close();
+  }
+});
+
+test('company goals, how work flows, and booking a room', async ({ page }) => {
+  const faults = watch(page), shot = (n: string) => (process.env.SHOT ? page.screenshot({ path: process.env.SHOT.replace('.png', `${n}.png`), fullPage: true }) : null);
+  await ownBusiness(page);
+  await seed(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: /Employee Hub/ }).click();
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click();
+
+  await go('My goals');
+  const goals = page.getByRole('region', { name: 'Company and team goals' });
+  await goals.getByRole('button', { name: 'Add a goal' }).click();
+  const form = goals.getByRole('form', { name: 'New goal' });
+  await form.getByLabel('The goal', { exact: true }).fill('Win 40 new customers');
+  await form.getByLabel('What’s being counted').fill('customers');
+  await form.getByLabel('To', { exact: true }).fill('40');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await page.getByLabel('Helps with').selectOption({ label: 'Win 40 new customers (the company)' });
+  await expect(goals.getByText('Robin Test: Ring ten builders, 30%')).toBeVisible();
+  await goals.getByRole('button', { name: 'Add a team’s goal under Win 40 new customers' }).click();
+  await form.getByLabel('Whose it is').selectOption('Operations');
+  await form.getByLabel('The goal', { exact: true }).fill('Answer in a day');
+  await form.getByLabel('To', { exact: true }).fill('24');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await goals.getByRole('button', { name: 'Say how it’s going: Win 40 new customers' }).click();
+  const say = goals.getByRole('form', { name: 'How it’s going' });
+  await say.getByLabel(/^Where it is now/).fill('10');
+  await say.getByLabel('How it feels').selectOption('stuck');
+  await say.getByRole('button', { name: 'Save' }).click();
+  await expect(goals.getByRole('alert')).toContainText('in the way');
+  await say.getByLabel('What’s in the way').fill('No van');
+  await say.getByRole('button', { name: 'Save' }).click();
+  await expect(goals.getByText(/^25% of the way there/)).toBeVisible();
+  await expect(goals.getByText('Stuck: No van')).toBeVisible();
+  await shot('goals');
+
+  await go('How work flows');
+  await page.getByRole('button', { name: 'Draw one' }).click();
+  await page.getByLabel('What it is').fill('A new order');
+  const step = (n: number) => page.getByRole('group', { name: `Step ${n}`, exact: true });
+  await step(1).getByLabel('What happens').fill('Take the order');
+  await step(1).getByLabel('Who does it').fill('Sales');
+  await step(1).getByLabel('Minutes it takes').fill('10');
+  await step(1).getByRole('button', { name: 'Add a step after step 1' }).click();
+  await step(2).getByLabel('Kind of step').selectOption('choice');
+  await step(2).getByLabel('The question').fill('Is it in stock?');
+  await step(2).getByLabel('Who does it').fill('Stores');
+  await step(2).getByRole('button', { name: 'Add a step after step 2' }).click();
+  await step(3).getByLabel('What happens').fill('Pack and send it');
+  await expect(page.getByText('is a choice, so it needs at least two ways')).toBeVisible();
+  await step(2).getByLabel('Where answer 2 to step 2 goes').selectOption({ label: '1. Take the order' });
+  await step(3).getByLabel('Hours it then waits').fill('24');
+  await expect(page.getByText('Still to do')).toHaveCount(0);
+  await shot('editor');
+  await page.getByRole('region', { name: 'Draw how something works' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(/It takes 1 day 10 min, and 1 day of that is waiting/)).toBeVisible();
+  await expect(page.getByRole('img', { name: /^A new order/ })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Yes: go to 3. No: go to 1.' })).toBeVisible();
+  await shot('flow');
+
+  await go('Rooms and kit');
+  const desk = page.getByRole('region', { name: 'Rooms and kit' });
+  await expect(desk.getByText(/Robin Test for “Tip run”, but Ann <b>Fitter<\/b> booked it first/)).toBeVisible();
+  await desk.getByRole('button', { name: 'Add something to book' }).click();
+  await desk.getByLabel('What it is').fill('Big room');
+  await desk.getByLabel('How many people fit').fill('6');
+  await desk.getByRole('button', { name: 'Save' }).click();
+  await shot('rooms');
+  await desk.getByRole('button', { name: /^Cancel Robin Test’s White van/ }).click();
+  await expect(desk.getByText('Booked twice')).toHaveCount(0);
+  await desk.getByRole('button', { name: /^Yes: Ann/ }).click();
+  const book = desk.getByRole('form', { name: 'Book something' });
+  await book.getByLabel('What to book').selectOption({ label: 'Big room (up to 6)' });
+  await book.getByLabel('What it’s for').fill('Stand-up');
+  await book.getByLabel('Weeks running').fill('3');
+  await book.getByRole('button', { name: 'Book it' }).click();
+  await expect(desk.getByText(/^Booked: Big room, .*and 2 more/)).toBeVisible();
+  await book.getByLabel('What it’s for').fill('Again');
+  await book.getByRole('button', { name: 'Book it' }).click();
+  await expect(book.getByRole('alert')).toContainText('Nothing’s been booked, because it’s taken');
+  await shot('booked');
+  expect((await rows(page, 'spaceBookings')).filter((b) => b.state === 'booked')).toHaveLength(4);
+  expect(faults).toEqual([]);
+});

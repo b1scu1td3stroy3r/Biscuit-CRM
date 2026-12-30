@@ -15,7 +15,7 @@ A list of about 130 things other business systems do was checked against the cod
 | 5. Money | *Built:* [cost of a whole project against its price, and "what if" plans](project-costs-and-what-if.md). Still to come, once an accountant has answered some questions: income spread over the time it's earned, and locking a finished month with a sign-off list | Jobs, budgets, the ledger, the month-end check |
 | 6. People | *Built:* [clocking in, swapping shifts](rota.md), [planned jobs and their cost, staff benefits](planned-jobs-and-benefits.md), [staff surveys without names](staff-surveys.md). Still to come: one shared screen to clock in on, and people saying when they're free | Rota, time, surveys, hiring |
 | 7. Marketing | *Built:* [quizzes and calculators that bring in leads, partners paid for sales](marketing.md#quizzes-and-calculators), [points and levels for customers](loyalty.md#points), and [what adverts cost against what they brought in](marketing.md#adverts) | Results, forms |
-| 8. Planning | Goals that run from the company to a team to a person, drawing how work flows, booking kit and rooms as well as people | Goals, whiteboard, workload |
+| 8. Planning | *Built:* [goals that run from the company to a team to a person](goals.md), [drawing how work flows](how-work-flows.md), [booking kit and rooms](rooms-and-kit.md) | Goals, whiteboard, workload |
 | 9. Groups | Accounts for a group of companies, with sales between them taken out | [Head office](head-office.md). Needs an accountant's answers first |
 | 10. Works with no connection from the start | Biscuit CRM keeps working when the connection drops, but the page itself needs one to open | Everything's already stored on the computer |
 
