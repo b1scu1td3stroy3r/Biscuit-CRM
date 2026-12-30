@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const WORKERS = join(__dirname, '../workers');
 const EXAMPLE = readFileSync(join(WORKERS, 'webhook-relay/wrangler.toml.example'), 'utf8');
-const PORTAL = readFileSync(join(WORKERS, 'customer-portal/wrangler.toml.example'), 'utf8');
 const WITHOUT = EXAMPLE.slice(0, EXAMPLE.indexOf("# Keep this. Cloudflare's logs"));
 let dir = '';
 afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); dir = ''; });
@@ -48,12 +47,14 @@ describe('setting up a relay', () => {
   });
 });
 
-describe('setting up a portal', () => {
-  const portal = (toml: string, npx?: string) => setUp(toml, 'customer-portal', 'biscuit-portal-key.txt', npx);
+// The members' area is set up the same way.
+describe.each([['a portal', 'customer-portal', 'biscuit-portal-key.txt'], ['a members’ area', 'members-area', 'biscuit-members-key.txt']])('setting up %s', (_, worker, key) => {
+  const PORTAL = readFileSync(join(WORKERS, worker, 'wrangler.toml.example'), 'utf8');
+  const portal = (toml: string, npx?: string) => setUp(toml, worker, key, npx);
   it('works from the example, without showing the token', () => {
     const r = portal(PORTAL);
     expect([r.ok, r.keys]).toEqual([true, true]);
-    const token = readFileSync(join(dir, 'biscuit-portal-key.txt'), 'utf8').split('\n')[1];
+    const token = readFileSync(join(dir, key), 'utf8').split('\n')[1];
     expect(token).toMatch(/^[0-9a-f]{64}$/);
     expect(r.out).not.toContain(token);
   });

@@ -4,15 +4,15 @@
 
 **Documents** is under **Tools & Analytics**, or **More** in the simple view. It's one list of what the business has: insurance, certificates, drawings, forms.
 
-- **Add a file or a link.** Small files, up to 1.5 MB, are kept in Biscuit. For bigger ones, or anything you already keep in Google Drive, OneDrive or SharePoint, paste a link to it. Biscuit doesn't move or copy what's there.
-- **Look at it again by** is for things that run out. From 30 days before, it's at the top of the list and in **What needs your attention** on Dashboards. Biscuit doesn't email a reminder.
+- **Add a file or a link.** Small files, up to 1.5 MB, are kept in Biscuit CRM. For bigger ones, or anything you already keep in Google Drive, OneDrive or SharePoint, paste a link to it. Biscuit CRM doesn't move or copy what's there.
+- **Look at it again by** is for things that run out. From 30 days before, it's at the top of the list and in **What needs your attention** on Dashboards. Biscuit CRM doesn't email a reminder.
 - **Who it's about:** choose a customer or supplier. A customer's documents show on their record too.
 - **New versions** go on top. The last five are kept.
 - **Finding one** looks at names, folders, customers, notes and file names, but not the words inside a file.
 
 ### What it keeps
 
-PDFs, pictures, Word, Excel, PowerPoint, OpenDocument, CSV and plain text. Biscuit checks what's inside a file rather than trusting its name, and refuses programs, web pages, SVG pictures and documents with macros. It checks again before opening one that came from a colleague. It isn't a virus scanner: a PDF or Word file can still have something nasty in it, so only open what you were expecting.
+PDFs, pictures, Word, Excel, PowerPoint, OpenDocument, CSV and plain text. Biscuit CRM checks what's inside a file rather than trusting its name, and refuses programs, web pages, SVG pictures and documents with macros. It checks again before opening one that came from a colleague. It isn't a virus scanner: a PDF or Word file can still have something nasty in it, so only open what you were expecting.
 
 ### Who can see them
 
@@ -21,7 +21,7 @@ PDFs, pictures, Word, Excel, PowerPoint, OpenDocument, CSV and plain text. Biscu
 - A link only works for people who have access to it where it's kept. Don't use one that opens for anyone who has it.
 - A manager, or whoever added it, can delete one. Copies stay in older backups and in the shared space's history.
 
-Every file goes to everyone on the team and into every backup, so link to big ones. The bottom of the list shows how much Biscuit is keeping.
+Every file goes to everyone on the team and into every backup, so link to big ones. The bottom of the list shows how much Biscuit CRM is keeping.
 
 **Not yet:** searching inside files, permissions for each folder, or two people editing one at once. Use Google Docs or Microsoft 365 for that, and link to it.
 

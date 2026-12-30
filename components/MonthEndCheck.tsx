@@ -48,7 +48,7 @@ export default function MonthEndCheck() {
   const ok = !!from && !!to && from <= to, says = typed(statement), out = says === undefined || !m ? 0 : (pence(says) - pence(m.bank.statement)) / 100;
   const run = async () => {
     setBusy(true); setNote('');
-    try { const r = await loadMonthEnd(from, to); setM(r); if (!r) setNote('Your team doesn’t share its accounts, so this computer only has some of them. Do this on the computer the books are kept on, or share the accounts in Team sync.'); } catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
+    try { const r = await loadMonthEnd(from, to); setM(r); if (!r) setNote('Your team doesn’t share its accounts, so each computer only has some of them and the check can’t run on any. Share the accounts in Team sync, then come back.'); } catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
   };
   const change = (a: string, b: string) => { setDates([a, b]); setM(null); };
@@ -80,16 +80,16 @@ export default function MonthEndCheck() {
             <h4 className="font-bold">{says === undefined ? 'Bank' : <Tick ok={!out}>Bank: {out ? `${money(Math.abs(out))} ${out > 0 ? 'more' : 'less'} on the statement` : 'agrees'}</Tick>}</h4>
             <dl className="space-y-1"><Row what="In the ledger" amount={m.bank.ledger} /><Row what={`Not ticked off yet (${m.bank.unticked})`} amount={(pence(m.bank.statement) - pence(m.bank.ledger)) / 100} /><Row what="So your statement should say" amount={m.bank.statement} strong /></dl>
             <label className="block space-y-1 text-xs text-slate-300"><span className="block">What does it say on {ukDate(m.to)}?</span><input inputMode="decimal" className={`${input} w-full`} value={statement} onChange={(e) => setStatement(e.target.value)} placeholder="0.00" /></label>
-            {out !== 0 && <p className="text-xs text-amber-200">Look for a payment that isn’t in Biscuit, one that’s in twice, or a starting balance that was never put in.</p>}
+            {out !== 0 && <p className="text-xs text-amber-200">Look for a payment that isn’t in Biscuit CRM, one that’s in twice, or a starting balance that was never put in.</p>}
           </section>
         </div>
         <ul aria-label="Checks" className="space-y-2 text-sm">{m.findings.map((f) => <li key={f.what}><Tick ok={f.ok}>{f.what}{f.detail?.length ? <ul className="mt-1 space-y-0.5 text-xs text-slate-300">{f.detail.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}</Tick></li>)}</ul>
         <details className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
           <summary className="cursor-pointer text-sm font-bold">Still using another system? Compare its figures</summary>
           <p className="mt-2 text-xs text-slate-400">Type what it says for the same dates. {ukTax() ? 'Use the same VAT scheme in both, or sales and VAT will differ for good reason.' : ''}</p>
-          <div className="mt-3 overflow-x-auto"><table className="stack-on-phone w-full text-left text-sm tabular-nums"><thead className="text-xs text-slate-400"><tr><th className="py-1.5 pr-3">Figure</th><th className="px-3 text-right">Biscuit</th><th className="px-3 text-right">The other system</th><th className="pl-3 text-right">Difference</th></tr></thead>
+          <div className="mt-3 overflow-x-auto"><table className="stack-on-phone w-full text-left text-sm tabular-nums"><thead className="text-xs text-slate-400"><tr><th className="py-1.5 pr-3">Figure</th><th className="px-3 text-right">Biscuit CRM</th><th className="px-3 text-right">The other system</th><th className="pl-3 text-right">Difference</th></tr></thead>
             <tbody className="divide-y divide-slate-800">{m.figures.map((f) => { const t = typed(theirs[f.key]), d = t === undefined ? undefined : (pence(f.value) - pence(t)) / 100; return (
-              <tr key={f.key}><td className="py-2 pr-3">{f.label}</td><td data-label="Biscuit" className="px-3 text-right">{money(f.value)}</td><td data-label="The other system" className="px-3 py-1.5 text-right"><input inputMode="decimal" aria-label={`${f.label} in the other system`} className={`${input} w-32 text-right`} value={theirs[f.key] ?? ''} onChange={(e) => setTheirs({ ...theirs, [f.key]: e.target.value })} /></td><td data-label="Difference" className={`pl-3 text-right font-semibold ${d ? 'text-amber-200' : 'text-emerald-300'}`}>{d === undefined ? '' : d ? money(d) : 'Same'}</td></tr>); })}</tbody></table></div>
+              <tr key={f.key}><td className="py-2 pr-3">{f.label}</td><td data-label="Biscuit CRM" className="px-3 text-right">{money(f.value)}</td><td data-label="The other system" className="px-3 py-1.5 text-right"><input inputMode="decimal" aria-label={`${f.label} in the other system`} className={`${input} w-32 text-right`} value={theirs[f.key] ?? ''} onChange={(e) => setTheirs({ ...theirs, [f.key]: e.target.value })} /></td><td data-label="Difference" className={`pl-3 text-right font-semibold ${d ? 'text-amber-200' : 'text-emerald-300'}`}>{d === undefined ? '' : d ? money(d) : 'Same'}</td></tr>); })}</tbody></table></div>
         </details>
       </>}
     </section>

@@ -64,12 +64,12 @@ export const heldAt = (held: Held[], at: Pick<Held, 'place' | 'batch'>) => held.
 export const lessPicks = (held: Held[], picks: StockPart[]) => held.map((h) => ({ ...h, qty: tidy(h.qty - picks.filter((p) => sameSpot(p, h)).reduce((t, p) => t + p.qty, 0)) })).filter((h) => h.qty > 0);
 
 /** What to take: soonest to expire first, never anything that already has. Things without a batch come from what isn't put away first. */
-export function suggest(held: Held[], notPutAway: number, need: number, today: string, tracks?: Tracks): { parts: StockPart[]; fromLoose: number; short: number } {
+export function suggest(held: Held[], notPutAway: number, need: number, today: string, tracks?: Tracks, /** The shelf to pick from first, if the dates are the same. */ first?: string): { parts: StockPart[]; fromLoose: number; short: number } {
   let left = need;
   const parts: StockPart[] = [];
   const take = (n: number) => { const q = Math.max(0, Math.min(left, n)); left = tidy(left - q); return q; };
   let fromLoose = tracks ? 0 : take(notPutAway);
-  for (const h of held.filter((x) => x.qty > 0 && !(x.expires && x.expires < today)).sort((a, b) => (a.expires ?? '9').localeCompare(b.expires ?? '9') || a.qty - b.qty || (a.batch ?? '').localeCompare(b.batch ?? ''))) {
+  for (const h of held.filter((x) => x.qty > 0 && !(x.expires && x.expires < today)).sort((a, b) => (a.expires ?? '9').localeCompare(b.expires ?? '9') || Number(!!first && b.place === first) - Number(!!first && a.place === first) || a.qty - b.qty || (a.batch ?? '').localeCompare(b.batch ?? ''))) {
     const q = take(h.qty);
     if (q) parts.push({ place: h.place, batch: h.batch, expires: h.expires, qty: q });
   }

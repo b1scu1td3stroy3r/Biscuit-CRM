@@ -38,7 +38,7 @@ export default function CustomerGroups({ contacts, campaigns, sources, onOpenCon
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-xs text-slate-400">Save the kind of customer you want to reach, such as people who haven’t bought for a while. Biscuit works out who’s in a group each time you look, so it’s always up to date.</p>
+        <p className="max-w-2xl text-xs text-slate-400">Save the kind of customer you want to reach, such as people who haven’t bought for a while. Biscuit CRM works out who’s in a group each time you look, so it’s always up to date.</p>
         <button onClick={() => setEditing(newGroup())} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><Plus className="w-3.5 h-3.5" /> New group</button>
       </div>
 
@@ -140,6 +140,6 @@ function RuleFields({ r, fields, stages, sources, onChange }: { r: Rule; fields:
     case 'added': return <>Added{yes(r, 'in the last', 'more than')}<input aria-label="Days" type="number" min={1} max={3650} className={`${box} w-20`} value={shown(r.days)} onChange={e => onChange({ ...r, days: num(e.target.value) })} /> days{r.is ? '' : ' ago'}</>;
     case 'survey': return <Pick label="What they said" value={r.said} options={[['unhappy', 'Gave you 1 or 2 in their last survey'], ['happy', 'Gave you 4 or 5 in their last survey']]} onChange={v => onChange({ ...r, said: v as 'happy' })} />;
     case 'own': return <OwnTestPick t={r} fields={fields} className={box} onChange={t => onChange({ kind: 'own', ...t })} />;
-    default: return <>A rule this version of Biscuit doesn’t know</>;
+    default: return <>A rule this version of Biscuit CRM doesn’t know</>;
   }
 }

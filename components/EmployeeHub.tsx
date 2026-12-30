@@ -12,7 +12,8 @@ import { CalendarClock,
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
   Sparkles, Check, AlertCircle, Send, CalendarCheck2, Mail, ExternalLink,
   XCircle, Crown, X, Users,
-  ClipboardCheck, Target, ReceiptText, Timer } from 'lucide-react';
+  ClipboardCheck, Target, ReceiptText, Timer, DoorOpen, Workflow
+} from 'lucide-react';
 import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
@@ -24,7 +25,13 @@ import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
 import ExpensesDesk from './ExpensesDesk';
 import TimeDesk from './TimeDesk';
+import { isDirector } from '../packages/storage/src/commission';
 import RotaDesk from './RotaDesk';
+import ClockDesk from './ClockDesk';
+import OrgGoals from './OrgGoals';
+import ProcessesDesk from './ProcessesDesk';
+import SpacesDesk from './SpacesDesk';
+import { OurBenefits } from './Benefits';
 import Handbook, { HandbookCount } from './Handbook';
 import HubRequests from './HubRequests';
 import { randomRef } from '../packages/storage/src/refs';
@@ -79,7 +86,7 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time' | 'rota' | 'handbook'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time' | 'rota' | 'clock' | 'spaces' | 'flows' | 'handbook'>('profile');
   useWanted('page', () => setActiveTab('handbook'));
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [leaveRule, setLeaveRule] = useState(DEFAULT_STRUCTURE.leave);
@@ -533,6 +540,30 @@ export default function EmployeeHub({
         >
           <ReceiptText className="w-4 h-4" /> Expenses
         </button>
+        <button aria-pressed={activeTab === 'clock'}
+          onClick={() => setActiveTab('clock')}
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
+            activeTab === 'clock' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Clock className="w-4 h-4" /> Clock in
+        </button>
+        <button aria-pressed={activeTab === 'spaces'}
+          onClick={() => setActiveTab('spaces')}
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
+            activeTab === 'spaces' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <DoorOpen className="w-4 h-4" /> Rooms and kit
+        </button>
+        <button aria-pressed={activeTab === 'flows'}
+          onClick={() => setActiveTab('flows')}
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
+            activeTab === 'flows' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Workflow className="w-4 h-4" /> How work flows
+        </button>
         <button aria-pressed={activeTab === 'time'}
           onClick={() => setActiveTab('time')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
@@ -740,10 +771,11 @@ export default function EmployeeHub({
       {/* Tab: Org chart */}
       {activeTab === 'expenses' && profile.id != null && <ExpensesDesk me={profile} />}
       {activeTab === 'time' && profile.id != null && <TimeDesk me={profile} />}
-      {activeTab === 'handbook' && profile.id != null && <Handbook me={profile} />}
+      {activeTab === 'handbook' && profile.id != null && <><Handbook me={profile} /><OurBenefits /></>}
       {activeTab === 'rota' && profile.id != null && <RotaDesk me={profile} />}
+      {activeTab === 'clock' && profile.id != null && <ClockDesk me={profile} />}
       {activeTab === 'orgchart' && <OrgChart />}
-      {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} canHire={canManageUsers(profile)} canContract={canAccessManagerHub(profile) || profile.department === 'Finance'} />}
+      {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} canHire={canManageUsers(profile)} seesPay={canManageUsers(profile) && profile.department !== 'IT' || isDirector(profile)} canContract={canAccessManagerHub(profile) || profile.department === 'Finance'} />}
 
       {/* Tab: Support Requests (IT & HR) */}
       {activeTab === 'support' && (
@@ -976,7 +1008,9 @@ export default function EmployeeHub({
 
       {activeTab === 'profile' && profile.id != null && <XpPanel me={profile} />}
 
-      {activeTab === 'goals' && profile.id != null && <><MyTargets me={profile} /><MyGoals me={profile} /></>}
+      {activeTab === 'goals' && profile.id != null && <><OrgGoals me={profile} /><MyTargets me={profile} /><MyGoals me={profile} /></>}
+      {activeTab === 'spaces' && profile.id != null && <SpacesDesk me={profile} />}
+      {activeTab === 'flows' && profile.id != null && <ProcessesDesk me={profile} />}
 
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

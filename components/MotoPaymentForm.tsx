@@ -97,7 +97,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
           if (data.code !== 'RETRY' && data.code !== 'CHECK_STRIPE') attempt.current = null;
           throw new Error(data.error || 'Could not start the payment.');
         }
-        if (!moto && home() !== 'GBP' && data.currency !== home().toLowerCase()) { attempt.current = null; throw new Error('Stripe didn’t say which currency this is in, so nothing was charged. Reload Biscuit and try again.'); }
+        if (!moto && home() !== 'GBP' && data.currency !== home().toLowerCase()) { attempt.current = null; throw new Error('Stripe didn’t say which currency this is in, so nothing was charged. Reload Biscuit CRM and try again.'); }
         now.clientSecret = data.clientSecret;
         now.stripeId = data.paymentIntentId;
         status = data.status;
@@ -121,7 +121,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
     try {
       await onPaid(amountNumber, now.stripeId ?? '');
     } catch (err: any) {
-      alert(`The card payment went through, but Biscuit couldn't record it: ${err?.message || err} Record it on the Invoices tab.`);
+      alert(`The card payment went through, but Biscuit CRM couldn't record it: ${err?.message || err} Record it on the Invoices tab.`);
     }
   };
 
@@ -129,7 +129,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
     <form onSubmit={handleSubmit} className="space-y-4">
       {testMode && (
         <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
-          Stripe test mode: no real money moves, but Biscuit will still mark the invoice as paid.
+          Stripe test mode: no real money moves, but Biscuit CRM will still mark the invoice as paid.
         </div>
       )}
       {error && (
@@ -177,7 +177,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
           />
         </div>
         <p className="text-[10px] text-slate-500 mt-1">
-          Card data is handled directly by Stripe and never reaches Biscuit servers.
+          Card data is handled directly by Stripe and never reaches Biscuit CRM servers.
         </p>
       </div>
 

@@ -71,7 +71,7 @@ export default function AppLock({ children, onSignOut: signOut }: { children: Re
       <div aria-hidden={locked} inert={locked ? true : undefined} style={locked ? { filter: 'blur(12px)', pointerEvents: 'none', userSelect: 'none' } : undefined}>{children}</div>
       {soon && !locked && (
         <div role="alert" className="fixed inset-x-4 top-4 z-[95] mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400 bg-slate-900 p-4 text-sm text-slate-100 shadow-2xl">
-          <span>Biscuit will {soon === 'lock' ? 'lock' : 'sign you out'} in less than a minute. Press any key to stay.</span>
+          <span>Biscuit CRM will {soon === 'lock' ? 'lock' : 'sign you out'} in less than a minute. Press any key to stay.</span>
           <button type="button" onClick={() => { last.current = Date.now(); setSoon(null); }} className="rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950">I’m still here</button>
         </div>
       )}
@@ -79,7 +79,7 @@ export default function AppLock({ children, onSignOut: signOut }: { children: Re
         <div role="dialog" aria-modal="true" aria-labelledby="app-lock-h" className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/90">
           <form onSubmit={unlock} className="w-full max-w-xs rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4 text-center">
             <Lock className="w-8 h-8 text-amber-400 mx-auto" />
-            <h2 id="app-lock-h" className="text-sm font-bold text-slate-100">Biscuit is locked</h2>
+            <h2 id="app-lock-h" className="text-sm font-bold text-slate-100">Biscuit CRM is locked</h2>
             <p className="text-[11px] text-slate-400">Enter your passcode to carry on.</p>
             <input autoFocus type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
               aria-label="Passcode" className="w-full text-center tracking-[0.4em] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100" />

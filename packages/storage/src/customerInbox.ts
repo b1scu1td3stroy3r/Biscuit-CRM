@@ -70,7 +70,7 @@ function ofEnquiry(e: Enquiry, contacts: Map<number, Contact>): InboxItem {
     about: e.via ? thread.filter((s) => s.from === 'them').at(-1)?.text || thread.at(-1)?.text || e.formName : e.booking?.cancelledAt ? 'Cancelled their meeting' : says || list(e.chat).filter((l) => l.from === 'them').at(-1)?.text || e.formName,
     owner: e.assignedTo, to: typed,
     // A live chat where we had the last word was answered there and then.
-    answered: latest(...thread.filter((s) => s.from === 'us' && !s.failed).map((s) => s.at)) > at || (list(e.chat).at(-1)?.from === 'us' && !thread.some((s) => s.from === 'them')),
+    answered: latest(...thread.filter((s) => s.from === 'us' && !s.failed).map((s) => s.at)) > at || (list(e.chat).at(-1)?.from === 'us' && !list(e.chat).at(-1)?.auto && !thread.some((s) => s.from === 'them')),
     unsure: !!c && !!typed && !sameAddress(typed, c.email),
   };
 }
@@ -163,7 +163,7 @@ export async function sendReply(i: InboxItem, m: { subject: string; text: string
   if ((await saidSoFar(i)) !== seen) throw new AnsweredAlready();
   const about = await replyingTo(i).catch(() => null);
   await send({ to: [i.to], subject: m.subject.trim(), text: m.text.trim(), ...(about ? { inReplyTo: about.ref } : {}) });
-  try { await recordSent(i, m.text, by); } catch { throw new Error('It’s been sent, but Biscuit couldn’t note it down. Don’t send it again.'); }
+  try { await recordSent(i, m.text, by); } catch { throw new Error('It’s been sent, but Biscuit CRM couldn’t note it down. Don’t send it again.'); }
 }
 /** Something they emailed back, or said, typed in by whoever read it. */
 export async function addTheirs(i: Pick<InboxItem, 'kind' | 'id' | 'name'>, text: string, by: string): Promise<void> {

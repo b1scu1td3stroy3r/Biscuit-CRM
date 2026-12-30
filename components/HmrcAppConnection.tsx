@@ -33,7 +33,7 @@ export default function HmrcAppConnection({ onChanged }: { onChanged: () => void
       if (!r.ok) return setMsg({ ok: false, text: d.error || 'That didn’t work.' });
       setForm({ clientId: '', clientSecret: '', env: form.env });
       setOpen(false);
-      setMsg({ ok: true, text: method === 'POST' ? `HMRC accepted your ${d.app?.env} application. Now connect to HMRC to grant it authority.` : 'Back to Biscuit’s own HMRC application. Connect to HMRC again.' });
+      setMsg({ ok: true, text: method === 'POST' ? `HMRC accepted your ${d.app?.env} application. Now connect to HMRC to grant it authority.` : 'Back to Biscuit CRM’s own HMRC application. Connect to HMRC again.' });
       await load();
       onChanged();
     } finally { setBusy(false); }
@@ -49,16 +49,16 @@ export default function HmrcAppConnection({ onChanged }: { onChanged: () => void
           <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
           {a?.own
             ? <>Using <strong className="text-white">your own HMRC application</strong> ({a.env}, client ID ending {a.clientIdEnding}).</>
-            : a ? <>Using <strong className="text-white">Biscuit’s HMRC application</strong> ({a.env}).</>
+            : a ? <>Using <strong className="text-white">Biscuit CRM’s HMRC application</strong> ({a.env}).</>
             : <>No HMRC application yet. Add your own to submit returns.</>}
         </p>
         <div className="flex gap-2">
-          {a?.own && <button disabled={busy} onClick={() => send('DELETE')} className="px-2.5 py-1 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 font-semibold">{info.sharedAvailable ? 'Use Biscuit’s instead' : 'Remove'}</button>}
+          {a?.own && <button disabled={busy} onClick={() => send('DELETE')} className="px-2.5 py-1 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 font-semibold">{info.sharedAvailable ? 'Use Biscuit CRM’s instead' : 'Remove'}</button>}
           <button onClick={() => { setOpen(!open); setMsg(null); }} className="px-2.5 py-1 rounded-lg border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 font-semibold">{open ? 'Cancel' : a?.own ? 'Change' : 'Use your own HMRC application'}</button>
         </div>
       </div>
       {!a?.own && a?.env === 'sandbox' && (
-        <p className="text-slate-500">Biscuit’s application only reaches HMRC’s test service. To file real returns, register your business’s own application with HMRC and add it here. <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">How to get one</a></p>
+        <p className="text-slate-500">Biscuit CRM’s application only reaches HMRC’s test service. To file real returns, register your business’s own application with HMRC and add it here. <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">How to get one</a></p>
       )}
       {open && (
         <div className="space-y-2 pt-2 border-t border-slate-800">
@@ -73,7 +73,7 @@ export default function HmrcAppConnection({ onChanged }: { onChanged: () => void
               </select>
             </label>
           </div>
-          <p className="text-slate-500">Biscuit checks these with HMRC, then keeps them encrypted in this browser where the page can’t read them. Signing out of Biscuit removes them.</p>
+          <p className="text-slate-500">Biscuit CRM checks these with HMRC, then keeps them encrypted in this browser where the page can’t read them. Signing out of Biscuit CRM removes them.</p>
           <button disabled={busy || !form.clientId || !form.clientSecret} onClick={() => send('POST')} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5">
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Check and save
           </button>

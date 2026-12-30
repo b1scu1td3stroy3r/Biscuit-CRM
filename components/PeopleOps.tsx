@@ -14,6 +14,10 @@ import {
 import { cancelChecklist, deleteCompliance, finishChecklist, saveCompliance, setItemNote, startChecklist, tickItem } from '../packages/storage/src/peopleOpsStore';
 import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/leaveSettings';
 import Recruitment from './Recruitment';
+import PlannedJobs from './PlannedJobs';
+import Benefits from './Benefits';
+import StaffSurveys from './StaffSurveys';
+import { hasAnything, ItItem, whatTheyHave } from '../packages/storage/src/itRegister';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
 const today = () => dayHere();
@@ -23,12 +27,13 @@ const stateStyle: Record<string, string> = {
   ok: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30', no_expiry: 'bg-slate-800 text-slate-300 border-slate-700',
 };
 
-export default function PeopleOps({ me, canHire, canContract }: { me: { name: string }; canHire: boolean; canContract: boolean }) {
+export default function PeopleOps({ me, canHire, canContract, seesPay = false }: { me: { name: string }; canHire: boolean; canContract: boolean; /** Planned jobs and benefits say what people are paid or given. */ seesPay?: boolean }) {
   const [staff, setStaff] = useState<EmployeeProfile[]>([]);
   const [lists, setLists] = useState<PeopleChecklist[]>([]);
   const [records, setRecords] = useState<ComplianceRecord[]>([]);
   const [leave, setLeave] = useState<LeaveRequest[]>([]);
-  const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies'>('checklists');
+  const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies' | 'planned' | 'benefits' | 'surveys'>('checklists');
+  const [items, setItems] = useState<ItItem[]>([]);
   const [error, setError] = useState('');
   const [start, setStart] = useState<{ kind: 'onboarding' | 'offboarding'; employeeId: string; date: string }>({ kind: 'onboarding', employeeId: '', date: addDays(today(), 7) });
   const [form, setForm] = useState<{ id?: string; employeeId: string; kind: ComplianceKind; title: string; completedOn: string; expiresOn: string; note: string }>({ employeeId: '', kind: 'training', title: '', completedOn: today(), expiresOn: '', note: '' });
@@ -37,6 +42,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
 
   useEffect(() => {
     const subs = [
+      liveQuery(() => db.itItems.toArray()).subscribe({ next: setItems, error: () => {} }),
       liveQuery(() => db.employees.toArray()).subscribe({ next: setStaff, error: () => {} }),
       liveQuery(() => db.peopleChecklists.toArray()).subscribe({ next: setLists, error: () => {} }),
       liveQuery(() => db.complianceRecords.toArray()).subscribe({ next: setRecords, error: () => {} }),
@@ -89,11 +95,15 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
         <button aria-pressed={view === 'vacancies'} onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <UserPlus className="w-4 h-4" /> Vacancies
         </button>
+        {seesPay && ([['planned', 'Planned jobs'], ['benefits', 'Benefits'], ['surveys', 'Staff surveys']] as const).map(([id, name]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${view === id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>{name}</button>)}
       </div>
 
+      {view === 'planned' && seesPay && <PlannedJobs by={me.name} onVacancy={() => setView('vacancies')} />}
+      {view === 'benefits' && seesPay && <Benefits />}
+      {view === 'surveys' && seesPay && <StaffSurveys />}
       {view === 'vacancies' && <Recruitment by={me.name} canHire={canHire} canContract={canContract} />}
 
-      {view !== 'vacancies' && due.length > 0 && (
+      {(view === 'checklists' || view === 'compliance') && due.length > 0 && (
         <section aria-label="Needs attention" className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
           <h3 className="text-xs font-bold text-amber-200 flex items-center gap-1.5 mb-2"><AlertTriangle className="w-4 h-4" /> Needs attention ({due.length})</h3>
           <ul className="space-y-1 text-[11px]">
@@ -171,6 +181,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
                         </button>
                         <div className="flex-1 min-w-0">
                           <div className={i.doneAt ? 'text-slate-500 line-through' : 'text-slate-100'}>{i.label}{i.required ? '' : <span className="text-slate-500"> (optional)</span>}</div>
+                          {l.kind === 'offboarding' && (i.key === 'equipment' || i.key === 'access') && <StillHas items={items} personId={l.employeeId} what={i.key} />}
                           {i.help && !i.doneAt && <div className="text-[11px] text-slate-500">{i.help}</div>}
                           <input defaultValue={i.note || ''} onBlur={e => e.target.value !== (i.note || '') && run(() => setItemNote(l.id, i.key, e.target.value))} placeholder="Note"
                             aria-label={`Note for ${i.label}`} className="mt-1 w-full max-w-md bg-transparent border-b border-slate-800 focus:border-slate-600 text-[11px] text-slate-300 outline-hidden" />
@@ -240,7 +251,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
               <input type="date" value={form.expiresOn} onChange={e => setForm({ ...form, expiresOn: e.target.value })} aria-label="Expires" className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-slate-200" />
             </label>
             <button className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">{form.id ? 'Save' : 'Add record'}</button>
-            {form.kind === 'right_to_work' && <p className="col-span-2 md:col-span-6 text-[11px] text-slate-500">Only needed when someone's permission to work is time-limited: set the date their follow-up check is due. Biscuit reminds you 60 days before. Don't record nationality or immigration details here; keep the check itself with your HR records.</p>}
+            {form.kind === 'right_to_work' && <p className="col-span-2 md:col-span-6 text-[11px] text-slate-500">Only needed when someone's permission to work is time-limited: set the date their follow-up check is due. Biscuit CRM reminds you 60 days before. Don't record nationality or immigration details here; keep the check itself with your HR records.</p>}
           </form>
 
           {current.length === 0 ? (
@@ -284,4 +295,11 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
       )}
     </div>
   );
+}
+
+/** What the IT register says a leaver still has, on the step it belongs to. */
+function StillHas({ items, personId, what }: { items: ItItem[]; personId: number; what: 'equipment' | 'access' }) {
+  const h = whatTheyHave(items, personId), names = (what === 'equipment' ? h.devices : h.software).map((x) => x.name);
+  if (!hasAnything(h) || !names.length) return null;
+  return <p className="text-[11px] text-amber-300">{what === 'equipment' ? 'Still has' : 'Can still get into'}: {names.join(', ')}. Take {names.length === 1 ? 'it' : 'them'} off the list in IT Helpdesk → Kit, access and security.</p>;
 }

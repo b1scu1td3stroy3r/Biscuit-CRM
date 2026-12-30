@@ -58,8 +58,8 @@ export { newCode, tidyCode };
 const kindOf = (kind: 'books' | 'reply') => ({ format: FORMAT, version: VERSION, kind });
 export const seal = (kind: 'books' | 'reply', data: Books | Reply, code: string): Promise<string> => sealFile(kindOf(kind), data, code);
 const open = (kind: 'books' | 'reply', text: string, code: string): Promise<any> => openFile(kindOf(kind), text, code, {
-  notOurs: 'That isn’t one of Biscuit’s accountant files.',
-  wrongKind: kind === 'books' ? 'That’s an accountant’s reply. The business opens it in Biscuit, under For your accountant.' : 'That’s the file you send to your accountant. Choose the one they sent back.',
+  notOurs: 'That isn’t one of Biscuit CRM’s accountant files.',
+  wrongKind: kind === 'books' ? 'That’s an accountant’s reply. The business opens it in Biscuit CRM, under For your accountant.' : 'That’s the file you send to your accountant. Choose the one they sent back.',
 });
 
 // ---- reading what's inside ----

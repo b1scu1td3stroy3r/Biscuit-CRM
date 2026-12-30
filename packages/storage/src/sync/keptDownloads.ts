@@ -56,6 +56,7 @@ export class KeptDownloads implements ChangeLogStore {
   // Summaries are few and large, so they aren't kept. Left out if the storage doesn't do them.
   get listSummaries() { return this.store.listSummaries?.bind(this.store); }
   get readSummary() { return this.store.readSummary?.bind(this.store); }
+  get dropBatch() { return this.store.dropBatch?.bind(this.store); }
 
   /**
    * Only ever asked for files the storage has just listed, so one that's been
@@ -91,7 +92,7 @@ export class KeptDownloads implements ChangeLogStore {
   private giveUp(e: unknown): void {
     this.full = true;
     this.waiting = [];
-    console.warn('Biscuit: downloads couldn’t be kept, so an interrupted sync will start again.', e);
+    console.warn('Biscuit CRM: downloads couldn’t be kept, so an interrupted sync will start again.', e);
   }
 
   /** The run failed part way: write down the rest, if there was enough to be worth it. */

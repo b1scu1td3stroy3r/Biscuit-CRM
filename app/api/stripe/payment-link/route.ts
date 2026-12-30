@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (!account) return fail(401, 'Connect your Stripe account first.', 'NOT_CONNECTED');
   const input = await req.json().catch(() => null);
   const currency = cardCurrency(input?.currency);
-  if (!currency) return fail(400, 'Biscuit can’t take card payments in that currency.');
+  if (!currency) return fail(400, 'Biscuit CRM can’t take card payments in that currency.');
 
   // How a link is getting on: any payments made through it.
   if (input?.check !== undefined) {

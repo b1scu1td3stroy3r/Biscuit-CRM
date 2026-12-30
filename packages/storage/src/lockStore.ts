@@ -156,8 +156,8 @@ export async function lockDetail(detail: Detail, groupId: string): Promise<void>
     if (!(await db.lockedValues.where('detail').equals(detail).count())) throw new Error(`Only someone who can see it can move it. Ask ${ownerName(was, await db.employees.toArray())}.`);
   }
   const behind = (await setting(LOCK_BEHIND)) as LockView['behind'];
-  if (!behind) throw new Error('Biscuit hasn’t checked everyone’s version yet. Wait for the next sync, then try again.');
-  if (behind.list.length) throw new Error(`${behind.list.length === 1 ? 'One computer used' : `${behind.list.length} computers used`} in the last 30 days ${behind.list.length === 1 ? 'isn’t' : 'aren’t'} up to date, and could share it again. Open Biscuit there first.`);
+  if (!behind) throw new Error('Biscuit CRM hasn’t checked everyone’s version yet. Wait for the next sync, then try again.');
+  if (behind.list.length) throw new Error(`${behind.list.length === 1 ? 'One computer used' : `${behind.list.length} computers used`} in the last 30 days ${behind.list.length === 1 ? 'isn’t' : 'aren’t'} up to date, and could share it again. Open Biscuit CRM there first.`);
   const uses = await usesOf(detail);
   if (uses.length) throw new Error(`It’s used by ${uses.join(', ')}. Take it out of there first.`);
   await changeBook((b) => assign(b, account, me.name, detail, g.channelId));

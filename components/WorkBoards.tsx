@@ -28,6 +28,7 @@ import { AppFromFile, AppText, OpenAppFile } from './AppFromFile';
 import { isLocked } from '../packages/storage/src/privateApps';
 import { Photos } from './BoardPhotos';
 import { ClashNote, Padlock, Strays } from './PrivateApps';
+import { Copied, CopyMade, PrivateCopy } from './PrivateCopy';
 import { AppEditor, AppPage, AppPic, appScopes, IconPicker, WhoFor } from './OwnApps';
 import { BoardForms, ItemStanding } from './TeamForms';
 import Portfolio from './Portfolio';
@@ -61,7 +62,8 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   /** An item to go to once the app that's open has been left. */
   const next = useRef<{ board: string; item: string } | null>(null);
   const [editing, setEditing] = useState<{ app?: WorkApp; start?: { name: string; boards: string[]; scope: string } } | null>(null);
-  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); if (next.current) { setGoto(next.current.item); setOpen(next.current.board); next.current = null; } }, [appId]);
+  const [copying, setCopying] = useState<WorkApp | null>(null), [copied, setCopied] = useState<Copied | null>(null);
+  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setCopying(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); if (next.current) { setGoto(next.current.item); setOpen(next.current.board); next.current = null; } }, [appId]);
   const [app, setApp] = useState<BoardApp | null>(null);
   /** An app somebody saved, being looked at before it's made. */
   const [file, setFile] = useState<AppText | null>(null);
@@ -86,7 +88,7 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   useOpenRecord('boardItem', (id) => {
     const [board, item] = id.split(':');
     if (appId) { next.current = { board, item }; return onApp(null); }
-    setEditing(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setGoto(item); setOpen(board);
+    setEditing(null); setCopying(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setGoto(item); setOpen(board);
   });
   const act: Act = async (f) => { setError(''); try { await f(); if (me) runBoardRules(me).catch(() => {}); return true; } catch (e) { if (e instanceof NeedsMore) return new Promise<boolean>((done) => setAsk({ need: e, done })); setError(why(e)); return false; } };
 
@@ -103,11 +105,12 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   if (app) return <AppSetup me={me} people={d.people} app={app} dashboards={dashboards} onClose={(r) => { setApp(null); if (r) { setDesign(null); setMade(r); onApp(r.id); } }} />;
   if (file) return <AppFromFile me={me} people={d.people} scopes={scopesFor(me, d.people)} from={file} onClose={(id) => { setFile(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
   if (editing) return <AppEditor me={me} {...editing} apps={d.apps} taken={d.taken} boards={d.boards} people={d.people} scopes={scopesFor(me, d.people)} onClose={(id) => { setEditing(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
+  if (copying) return <PrivateCopy me={me} app={copying} people={d.people} onClose={(c) => { setCopying(null); if (c) { setDesign(null); setMade(null); setCopied(c); onApp(c.id); } }} />;
   const tab = !!here && !!inside?.boards.includes(here.board.id);
   const view = here && <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} back={tab ? null : inside ? inside.name : portfolio ? 'All projects' : 'Apps and boards'} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
   const asking = ask && <Ask key={ask.need.fields.join()} d={d} need={ask.need} onDone={(ok) => { ask.done(ok); setAsk(null); }} onMore={(need) => setAsk({ need, done: ask.done })} />;
-  if (inside && (!here || tab)) return <><AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
-    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })}>{view}</AppPage>{asking}<RowLists rows={d.rows} /></>;
+  if (inside && (!here || tab)) return <><AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={copied?.id === inside.id && !here ? <CopyMade c={copied} onOld={() => onApp(copied.from.id)} /> : made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
+    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })} onCopy={() => setCopying(inside)}>{view}</AppPage>{asking}<RowLists rows={d.rows} /></>;
   if (view) return <>{view}{asking}<RowLists rows={d.rows} /></>;
 
   if (portfolio) return <Portfolio boards={d.boards} people={d.people} onBack={() => setPortfolio(false)} onOpen={(b, i) => { setGoto(i); setOpen(b); }} />;
@@ -227,7 +230,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
         <div className="flex flex-wrap gap-2">
           <button onClick={() => downloadCsv(toRows(board, shown), `${board.name.replace(/[^\w -]/g, '').trim() || 'board'}.csv`)} className={quiet}><Download className="h-3.5 w-3.5" /> Spreadsheet</button>
           {canDesign(board, me) && <button aria-pressed={rules} onClick={() => setRules(!rules)} className={rules ? `${btn} bg-slate-200 text-slate-950` : quiet}><Zap className="h-3.5 w-3.5" /> Automations</button>}
-          {canDesign(board, me) && !isLocked(board.scope) && <button aria-pressed={forms} onClick={() => setForms(!forms)} className={forms ? `${btn} bg-slate-200 text-slate-950` : quiet}><ClipboardList className="h-3.5 w-3.5" /> Forms</button>}
+          {canDesign(board, me) && <button aria-pressed={forms} onClick={() => setForms(!forms)} className={forms ? `${btn} bg-slate-200 text-slate-950` : quiet}><ClipboardList className="h-3.5 w-3.5" /> Forms</button>}
           {canDesign(board, me) && <button onClick={onDesign} className={quiet}><Settings2 className="h-3.5 w-3.5" /> Columns</button>}
           {canDesign(board, me) && <button aria-label="Delete board" onClick={async () => { if (confirm(`Delete “${board.name}” and its ${items.length} ${items.length === 1 ? 'item' : 'items'}${board.scope.startsWith('personal:') ? '' : isLocked(board.scope) ? ', for everyone in the group' : ', for everyone'}? This can’t be undone.`) && await act(() => deleteWorkBoard(me, board.id))) onBack(); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
@@ -437,7 +440,7 @@ function ItemPanel({ wrong, onGo, comments, board, item, d, error, set, act, me,
         {wrong.length > 0 && <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-amber-200">{wrong.map((w) => <li key={w}>{w}</li>)}</ul>}
         {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}{f.calc && !f.broken && <span className="text-slate-500"> ({saySum(f.calc, board, d.boards)})</span>}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}<OpenRow f={f} item={item} d={d} /></div>)}
         {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
-        {!board.scope.startsWith('personal:') && !isLocked(board.scope) && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
+        {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
         <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
         <p className="text-xs text-slate-500">{item.createdBy ? `Added by ${item.createdBy}` : 'Added'} on {item.createdAt.slice(0, 10).split('-').reverse().join('/')}{isDone(board, item) ? '. Finished.' : '.'} Changes save as you go.</p>
         <button onClick={async () => { if (confirm(`Delete “${item.name}”? This can’t be undone.`) && await act(() => deleteItem(me, item.id))) onClose(); }} className={`${quiet} text-rose-300`}><Trash2 className="h-3.5 w-3.5" /> Delete item</button>
@@ -451,14 +454,14 @@ function OpenRow({ f, item, d }: { f: Field; item: WorkItem; d: Data }) {
   const ref = item.values[f.id] as Ref | undefined;
   if (!ref || (f.type !== 'customer' && !isLinkType(f.type))) return null;
   const id = f.type === 'customer' ? findRef(d.contacts, ref)?.id : findRow(d.rows[f.type], ref)?.id, go = id != null ? d.openRow?.(f.type, id) : undefined;
-  return id == null ? <span className="text-xs text-slate-400">No longer in Biscuit, or not on this computer yet.</span> : go ? <button onClick={go} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button> : null;
+  return id == null ? <span className="text-xs text-slate-400">No longer in Biscuit CRM, or not on this computer yet.</span> : go ? <button onClick={go} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button> : null;
 }
 
 /** Time recorded on an item, against its estimate. */
 function TimeSpent({ me, board, item, act }: { me: EmployeeProfile; board: WorkBoard; item: WorkItem; act: Act }) {
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [form, setForm] = useState({ time: '', note: '' });
-  useEffect(() => { const s = liveQuery(() => db.timeEntries.toArray()).subscribe({ next: (all) => setEntries(all.filter((e) => { const on = onOf(e); return on?.kind === 'item' && on.id === item.id; }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))), error: () => {} }); return () => s.unsubscribe(); }, [item.id]);
+  useEffect(() => { const s = liveQuery(() => db.timeEntries.toArray()).subscribe({ next: (all) => setEntries(all.filter((e) => { const on = onOf(e); return on?.kind === 'item' && on.id === item.id && e.locked === item.locked; }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))), error: () => {} }); return () => s.unsubscribe(); }, [item.id, item.locked]);
   const minutes = entries.reduce((t, e) => t + e.minutes, 0), planned = plannedOn(board, item), spent = Math.round((minutes / 60) * 10) / 10, over = planned !== undefined && spent > planned;
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -469,7 +472,7 @@ function TimeSpent({ me, board, item, act }: { me: EmployeeProfile; board: WorkB
       <h3 className="text-sm font-bold">Time spent <span className={`font-normal ${over ? 'text-amber-200' : 'text-slate-400'}`}>({spent} h{planned !== undefined ? ` of ${planned} h estimated${over ? ', over' : ''}` : ', no estimate'})</span></h3>
       {entries.length > 0 && <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-300">{entries.map((e) => <li key={e.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{e.date.split('-').reverse().join('/')}, {e.employeeName}{e.note !== item.name ? `: ${e.note}` : ''}</span><b className="tabular-nums">{showTime(e.minutes)}</b></li>)}</ul>}
       <form onSubmit={add} className="flex gap-2"><input aria-label="Time spent today" className={`${input} !w-24 !py-1.5`} placeholder="1:30" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /><input aria-label="What you did" className={`${input} !py-1.5`} maxLength={200} placeholder="What you did (optional)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /><button disabled={!form.time.trim()} className={quiet}>Add</button></form>
-      <p className="text-xs text-slate-500">Adds to your own time for today, not billed. For another day, or to bill it, use Time in the Employee Hub or Finance.</p>
+      <p className="text-xs text-slate-500">{item.locked ? 'Only the group can see this time, and it can’t be billed. For another day, use Time in the Employee Hub or Finance.' : 'Adds to your own time for today, not billed. For another day, or to bill it, use Time in the Employee Hub or Finance.'}</p>
     </section>
   );
 }

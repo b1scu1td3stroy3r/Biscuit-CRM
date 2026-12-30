@@ -12,6 +12,7 @@ dist/
 workers/webhook-relay/wrangler.toml
 workers/customer-portal/wrangler.toml
 workers/website/wrangler.toml
+workers/members-area/wrangler.toml
 .dev.vars*
 .wrangler/
 

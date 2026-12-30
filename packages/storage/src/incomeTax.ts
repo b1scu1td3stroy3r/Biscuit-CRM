@@ -316,7 +316,7 @@ const total = (rows: { pence: number }[]) => rows.reduce((t, r) => t + r.pence, 
 
 const LEFT_OUT: Record<NotCounted | 'invoiced', string> = {
   car: 'for a car isn’t in these figures. Cars have rules of their own, so ask an accountant.',
-  vehicle: 'for a vehicle isn’t in these figures, because Biscuit doesn’t know whether it’s a car. Say which under Assets: a van counts as a cost, and a car doesn’t.',
+  vehicle: 'for a vehicle isn’t in these figures, because Biscuit CRM doesn’t know whether it’s a car. Say which under Assets: a van counts as a cost, and a car doesn’t.',
   premises: 'spent on a lease or premises isn’t in these figures. Ask an accountant where it goes.',
   unknown: 'of equipment isn’t in these figures, because the list of assets on this computer doesn’t say what it is. Open this on the computer where the asset was added.',
   invoiced: 'of equipment bought to keep isn’t in these figures. When you count money as it’s invoiced, you claim capital allowances on it in your tax return.',
@@ -335,12 +335,12 @@ export function quarterlyUpdate(r: Records, quarter: Quarter, s: IncomeTaxSettin
   const sum = (side: string) => HEADINGS.filter((h) => h.side === side).reduce((t, h) => t + pence(figures[h.id]), 0) / 100 || 0;
   const checks: string[] = [];
   const odd = inside(r.unplaced), unsure = accounts.get('5000'), opening = mine.filter((x) => x.opening), kept = inside(r.equipment), none = [...accounts.values()].filter((a) => a.heading === 'none');
-  if (odd.length) checks.push(`${odd.length === 1 ? 'One payment isn’t' : `${odd.length} payments aren’t`} counted, because Biscuit can’t tell what ${odd.length === 1 ? 'it was' : 'they were'} for: ${odd.slice(0, 5).map((x) => `${x.reference || x.memo || 'no reference'} (${gbp(x.pence)})`).join(', ')}${odd.length > 5 ? ' and more' : ''}.`);
+  if (odd.length) checks.push(`${odd.length === 1 ? 'One payment isn’t' : `${odd.length} payments aren’t`} counted, because Biscuit CRM can’t tell what ${odd.length === 1 ? 'it was' : 'they were'} for: ${odd.slice(0, 5).map((x) => `${x.reference || x.memo || 'no reference'} (${gbp(x.pence)})`).join(', ')}${odd.length > 5 ? ' and more' : ''}.`);
   if (opening.length) checks.push('Figures you brought in from other software are included, on the day you brought them in. Check they only cover this tax year.');
   const bigBuys = [EQUIPMENT, VEHICLES].map((c) => accounts.get(c)).filter((a) => a?.pence && a.heading !== 'none') as { code: string; heading: Heading; pence: number }[], gone = inside(r.sold ?? []);
   if (bigBuys.length) {
     const said = bigBuys.map((a) => `${gbp(a.pence)} of ${a.code === VEHICLES ? 'vans and other vehicles' : 'equipment'} under “${headingLabel(a.heading)}”`).join(', and ');
-    checks.push(`Counted as a cost, because you count money when it’s paid: ${said}. If you use any of it privately, only the business share counts, and Biscuit doesn’t take that off.`);
+    checks.push(`Counted as a cost, because you count money when it’s paid: ${said}. If you use any of it privately, only the business share counts, and Biscuit CRM doesn’t take that off.`);
   }
   if (gone.length) checks.push(`${gbp(total(gone))} from selling equipment is counted as income. If you ever claimed capital allowances on it, ask an accountant first.`);
   for (const why of ['car', 'vehicle', 'premises', 'unknown', undefined] as const) { const k = kept.filter((x) => x.why === why); if (k.length) checks.push(`${gbp(total(k))} ${LEFT_OUT[why ?? 'invoiced']}`); }

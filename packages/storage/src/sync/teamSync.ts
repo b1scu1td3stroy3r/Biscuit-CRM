@@ -21,18 +21,21 @@ import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
 import { loadIdentity } from '../identity';
 import { asSignedIn, samePersonByName } from '../selfProfile';
+import { settleBack } from '../goodsBack';
 import { isSample, usedByAnotherCompany, workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
-import { folderSyncStore, webDavSyncStore } from '../ownStorage';
+import { FOLDER_NEEDS_PERMISSION, folderState, folderSyncStore, webDavSyncStore } from '../ownStorage';
 import type { CanOpen, ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { mergePurchaseOrder } from './purchaseMerge';
+import { mergeOrder } from './orderMerge';
+import { takeBackProjects } from './projectSharing';
 import { takeBackWages } from './wages';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, fingerprint, keyOf, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, syncableData, TableSpec, withdrawPrivate } from './tableBridge';
@@ -54,6 +57,7 @@ import { loadLocks } from '../locks';
 import { stripAll } from '../costs';
 import { isLocked } from '../privateApps';
 import { followPrivateApps } from '../privateAppStore';
+import { followOutsideForms } from '../outsideFormStore';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
 import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
 import { LEGACY_SPACELESS_UNTIL } from './signedFileStore';
@@ -70,21 +74,27 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', matchAlso: samePersonByName, automatic: asSignedIn, refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } },
   { entityType: 'project', table: 'projects', key: 'auto' },
   { entityType: 'itTicket', table: 'itTickets', key: 'auto', refs: { assignedTechId: { entityType: 'employee' } } },
+  { entityType: 'goodsBack', table: 'goodsBack', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'fault', table: 'faults', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  // Security incidents (securityIncidents) are left out on purpose: they stay where they're written.
+  { entityType: 'itItem', table: 'itItems', key: 'text', refs: { holderId: { entityType: 'employee' }, peopleIds: { entityType: 'employee', many: true } } },
   { entityType: 'customerTicket', table: 'customerTickets', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'template', table: 'templates', key: 'auto' },
   { entityType: 'stockItem', table: 'inventory', key: 'auto', localOnly: COUNT_FIELDS },
   { entityType: 'giftAidClaim', table: 'giftAidClaims', key: 'auto' },
-  { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
+  { entityType: 'vendor', table: 'procurementVendors', key: 'text', madeApart: true },
   { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
   { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
   { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', matchBy: 'portalOrderId', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // What people are paid stays on the device that recorded it: a space is open to every department in it.
   { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
+  // Only while the team shares its books (projectSharing.ts).
+  { entityType: 'projectCost', table: 'projectCosts', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
   // Claims and receipts are shared once they're sent for approval, never while they're being written.
   { entityType: 'expenseClaim', table: 'expenseClaims', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (c) => c.status === 'draft' },
   { entityType: 'expenseReceipt', table: 'expenseReceipts', key: 'text', isPrivate: (r) => !r.sent },
-  { entityType: 'timeEntry', table: 'timeEntries', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
+  { entityType: 'timeEntry', table: 'timeEntries', key: 'text', isPrivate: (e) => e.locked !== undefined, refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
   { entityType: 'job', table: 'jobs', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
   { entityType: 'jobPhoto', table: 'jobPhotos', key: 'text' },
   { entityType: 'equipment', table: 'equipment', key: 'text', refs: { contactId: { entityType: 'contact' } } },
@@ -97,6 +107,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
   { entityType: 'invoice', table: 'invoices', key: 'text', localOnly: ['contactId'] },
   { entityType: 'campaign', table: 'campaigns', key: 'text' },
+  { entityType: 'adSpend', table: 'adSpend', key: 'text', matchBy: 'id' },
+  { entityType: 'adLink', table: 'adLinks', key: 'text', matchBy: 'id' },
   { entityType: 'suppression', table: 'marketingSuppressions', key: 'text' },
   { entityType: 'webForm', table: 'webForms', key: 'text' },
   { entityType: 'enquiry', table: 'enquiries', key: 'text', refs: { contactId: { entityType: 'contact' } } },
@@ -109,6 +121,18 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'portalAccess', table: 'portalAccess', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['contactId', 'vendorId', 'portalId', 'publicKey', 'replyTo', 'replyKey', 'email', 'madeAt', 'by', 'ended', 'updatedAt'] },
   // The team sees a shift once it's published, not while the rota is being worked out.
   { entityType: 'shift', table: 'shifts', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (s) => !s.publishedAt },
+  // What somebody would be paid (plannedJobs) and who has which benefit (benefitsHeld) are left out on purpose.
+  { entityType: 'clocking', table: 'clockings', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
+  { entityType: 'shiftSwap', table: 'shiftSwaps', key: 'text', refs: { fromId: { entityType: 'employee' }, toId: { entityType: 'employee' }, takenById: { entityType: 'employee' } } },
+  { entityType: 'benefit', table: 'benefits', key: 'text' },
+  { entityType: 'orgGoal', table: 'orgGoals', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  { entityType: 'goalCheck', table: 'goalChecks', key: 'text' },
+  { entityType: 'process', table: 'processes', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  { entityType: 'space', table: 'spaces', key: 'text' },
+  { entityType: 'spaceBooking', table: 'spaceBookings', key: 'text', refs: { byId: { entityType: 'employee' } } },
+  { entityType: 'partner', table: 'partners', key: 'text' },
+  { entityType: 'partnerPay', table: 'partnerPay', key: 'text', matchBy: 'id' },
+  { entityType: 'pointsUsed', table: 'pointsUsed', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'hireItem', table: 'hireItems', key: 'text' },
   { entityType: 'hire', table: 'hires', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // Ones kept on this computer, and handbook pages that aren't published, stay here.
@@ -121,6 +145,17 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'portalReply', table: 'portalReplies', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'deal', table: 'deals', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
+  { entityType: 'customerCourse', table: 'customerCourses', key: 'text' },
+  // Only these: the rest is what this computer has seen in the members' area.
+  { entityType: 'courseAccess', table: 'courseAccess', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['memberId', 'contactId', 'email', 'madeAt', 'by', 'ended', 'updatedAt'] },
+  { entityType: 'courseGrant', table: 'courseGrants', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['memberId', 'contactId', 'courseId', 'until', 'givenAt', 'by', 'sale', 'was', 'updatedAt'] },
+  { entityType: 'courseFile', table: 'courseFiles', key: 'text' },
+  { entityType: 'courseSale', table: 'courseSales', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'courseAsk', table: 'courseAsks', key: 'text', matchBy: 'id' },
+  { entityType: 'funnel', table: 'funnels', key: 'text' },
+  { entityType: 'reviewPlace', table: 'reviewPlaces', key: 'text' },
+  { entityType: 'reviewAsk', table: 'reviewAsks', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'publicReview', table: 'publicReviews', key: 'text' },
   { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true }, codeFor: { entityType: 'contact' } } },
   { entityType: 'bundle', table: 'bundles', key: 'text' },
   // Your own stay on the computer they were made on. Uses are one row per computer a month, with no names.
@@ -155,7 +190,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'callExample', table: 'callExamples', key: 'text' },
   { entityType: 'callSetup', table: 'callSetup', key: 'text' },
   { entityType: 'quote', table: 'quotes', key: 'text', refs: { contactId: { entityType: 'contact' }, createdById: { entityType: 'employee' } } },
-  { entityType: 'approval', table: 'approvals', key: 'text', refs: { contactId: { entityType: 'contact' }, requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true }, decidedById: { entityType: 'employee' } } },
+  { entityType: 'approval', table: 'approvals', key: 'text', isPrivate: (a) => a.locked !== undefined, refs: { contactId: { entityType: 'contact' }, requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true }, decidedById: { entityType: 'employee' } } },
   // Who, when and the decision, so it reaches the approver. The type of leave and any notes can be about someone's health or family, so they stay private.
   { entityType: 'leaveRequest', table: 'leaveRequests', key: 'auto', refs: { employeeId: { entityType: 'employee' }, approverId: { entityType: 'employee' } },
     only: ['employeeName', 'employeeId', 'department', 'startDate', 'endDate', 'halfStart', 'halfEnd', 'days', 'status', 'approverId', 'approverName', 'reviewedBy', 'reviewedAt', 'createdAt'] },
@@ -170,7 +205,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   // Personal boards stay on the computer they were made on.
   { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') || isLocked(b.scope) },
   { entityType: 'workApp', table: 'workApps', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (a) => String(a.scope).startsWith('personal:') || isLocked(a.scope) },
-  { entityType: 'teamForm', table: 'teamForms', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
+  { entityType: 'teamForm', table: 'teamForms', key: 'text', isPrivate: (f) => isLocked(f.scope), refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
   { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true || i.locked !== undefined },
   { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true || c.locked !== undefined },
   // Words in a private channel are encrypted before they're stored, so what's shared is already sealed (privateChannels.ts).
@@ -203,8 +238,16 @@ export async function loadRefIndex(): Promise<RefIndex> {
   return buildRefIndex(rows);
 }
 
+/** Names that don't take an s on the end. */
+const SEVERAL: Record<string, string> = {
+  'Goods sent back': 'goods sent back', 'Project’s costs': 'project costs', 'Ring-back settings': 'ring-back settings', 'Person to ring': 'people to ring',
+  'Way into a course': 'who can open courses', 'Somebody’s course': 'who has which course', 'Picture or file for a course': 'pictures and files for courses', 'Request for a course link': 'requests for course links',
+  'Place work is done': 'places work is done', 'Picture for a post': 'pictures for posts', 'Points spent': 'points spent', 'What a partner’s owed': 'what partners are owed', 'How a goal’s going': 'how goals are going', 'How work flows': 'how work flows',
+  'Room or kit': 'rooms and kit', 'Room or kit booking': 'room and kit bookings', 'Part of a document': 'parts of documents', 'Handbook page read': 'handbook pages read', 'Locked details': 'locked details', 'Group’s key': 'groups’ keys',
+};
 /** More than one of them, in the middle of a sentence. */
 export function several(label: string): string {
+  if (Object.hasOwn(SEVERAL, label)) return SEVERAL[label];
   const s = label.toLowerCase().replace(/^it /, 'IT ').replace(/^gift aid/, 'Gift Aid').replace(/^xp /, 'XP ').replace(/^1:1$/, '1:1');
   const [, first, rest] = /^(.+?)( (?:being|for|work|from|of|set-up) .*| set-up| for bank details)?$/.exec(s)!;
   if (/(equipment|history|staff|messages)$/.test(first)) return s;
@@ -213,8 +256,10 @@ export function several(label: string): string {
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', socialPost: 'Social media post', socialPic: 'Picture for a post', website: 'Website', webPage: 'Website page', webPic: 'Website picture', happening: 'Event', guest: 'Event guest', tillShift: 'Till', tillSale: 'Till sale', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
-  shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
+  adSpend: 'Advert cost', adLink: 'Advert match',
+  courseSale: 'Course sale', courseFile: 'Picture or file for a course', projectCost: 'Project’s costs',
+  customerCourse: 'Course for customers', courseAccess: 'Way into a course', courseGrant: 'Somebody’s course', courseAsk: 'Request for a course link', funnel: 'Funnel', goodsBack: 'Goods sent back', fault: 'Fault', itItem: 'IT record', reviewPlace: 'Review page', reviewAsk: 'Review request', publicReview: 'Review', creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
+  shift: 'Shift', clocking: 'Clocked time', shiftSwap: 'Shift swap', benefit: 'Staff benefit', orgGoal: 'Company goal', goalCheck: 'How a goal’s going', process: 'How work flows', space: 'Room or kit', spaceBooking: 'Room or kit booking', partner: 'Partner', partnerPay: 'What a partner’s owed', pointsUsed: 'Points spent', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
   employee: 'Staff member', callLog: 'Call log', phoneEvent: 'Incoming call', phoneSetup: 'Ring-back settings', callCampaign: 'Calling campaign', campaignPerson: 'Person to ring', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingPic: 'Training picture', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
   oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workApp: 'App', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
@@ -353,7 +398,7 @@ export async function resolveSharePointSite(siteUrl: string, fetchImpl: typeof f
   const res = await fetchImpl(`https://graph.microsoft.com/v1.0/sites/${u.hostname}:${path || '/'}?$select=id,displayName`, {
     headers: { Authorization: `Bearer ${await getMicrosoftAccessToken()}` },
   });
-  if (res.status === 403) throw new Error('Biscuit does not have access to SharePoint sites yet. An admin needs to grant the Sites permission first.');
+  if (res.status === 403) throw new Error('Biscuit CRM does not have access to SharePoint sites yet. An admin needs to grant the Sites permission first.');
   if (!res.ok) throw new Error(`SharePoint could not find that site (${res.status}).`);
   const d = await res.json();
   return { id: d.id, name: d.displayName };
@@ -585,10 +630,10 @@ export function onTeamSyncStatus(l: (s: TeamSyncStatus) => void): () => void {
 /** What a sync error means for the person looking at it, instead of the provider's own wording. */
 export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provider' | 'spaceName'>): string {
   if (s.provider === 'folder' || s.provider === 'webdav') {
-    return e.kind === 'not_found' ? `Biscuit can't find “${s.spaceName}” any more, so nothing is being sent or received. Check the folder or server is connected and hasn't been moved.` : e.message;
+    return e.kind === 'not_found' ? `Biscuit CRM can't find “${s.spaceName}” any more, so nothing is being sent or received. Check the folder or server is connected and hasn't been moved.` : e.message;
   }
   const where = s.provider === 'google' ? 'Google Drive' : 'SharePoint';
-  if (e.kind === 'quota' && !/\(507\)$/.test(e.message)) return `${where} has asked Biscuit to slow down. Nothing is lost, and it will carry on by itself.`;
+  if (e.kind === 'quota' && !/\(507\)$/.test(e.message)) return `${where} has asked Biscuit CRM to slow down. Nothing is lost, and it will carry on by itself.`;
   if (e.kind === 'not_found') return `You can no longer open “${s.spaceName}”. It was unshared or deleted, so nothing is being sent or received. Ask its owner to share it with you again in ${where}.`;
   if (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message)) return `You can view “${s.spaceName}” but not change it. Your own changes stay on this device until its owner gives you edit access in ${where}.`;
   return e.message;
@@ -624,7 +669,7 @@ export async function storageAnswers(key: string, ask: () => Promise<Result<Spac
   if (got === 'late') return `The shared folder or server isn’t answering. Check it’s connected. ${waiting}`;
   if (got.ok || got.error.kind === 'permission_denied') return null; // the run itself reports a permission problem
   return got.error.kind === 'not_found'
-    ? `Biscuit can’t find the shared space. Check the network drive or server is connected, and that the folder hasn’t been moved or deleted. ${waiting}`
+    ? `Biscuit CRM can’t find the shared space. Check the network drive or server is connected, and that the folder hasn’t been moved or deleted. ${waiting}`
     : `The shared folder or server can’t be reached. Check it’s connected. ${waiting}`;
 }
 
@@ -693,6 +738,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const places = placesOf(s);
       let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
       let unreachable: StorageError | null = null;
+      // Chrome can take the permission back when the page reloads. Reading fails too, so this isn't someone who can only view.
+      if (s.provider === 'folder') {
+        const folder = await folderState('team');
+        if (folder.name && !folder.allowed) throw new Error(FOLDER_NEEDS_PERMISSION);
+      }
       for (const place of places) {
         if (s.provider === 'folder' || s.provider === 'webdav') {
           let gone = false;
@@ -778,9 +828,13 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         await prepareLedger();
         for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(money.engine, dexieTable(spec.table), spec, money.place.spaceId, money.saved.meta, ix);
       }
+      // In the folder everyone uses, projects go with the books. The books' own folder is only for people who can see them.
+      const withBooks = (spec: TableSpec, shared: boolean) => spec.entityType !== 'projectCost' || !money || money !== everyone || shared;
+      if (money && money === everyone && ready(money) && !newHere && !saved.doubt && !ledgerSharing(money.engine, money.place.spaceId)?.on && !shareLedger) recorded += await takeBackProjects(money.engine, money.place.spaceId, money.saved.meta, seesPay);
       for (const spec of tables) {
         const side = sideOf(spec), { engine, place, saved } = side;
         if (!ready(side)) continue; // noted once it's been read
+        if (!withBooks(spec, shareLedger)) continue;
         if (spec.entityType === 'transaction') recorded += await takeBackWages(engine, place.spaceId);
         recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
@@ -816,7 +870,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const x of sides) if (canWrite(x)) {
         let missing = 0;
-        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) if (sideOf(spec) === x) missing += await shareMissing(x.engine, dexieTable(spec.table), spec, x.place.spaceId, x.saved.meta, ix);
+        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) if (sideOf(spec) === x && withBooks(spec, shareLedger)) missing += await shareMissing(x.engine, dexieTable(spec.table), spec, x.place.spaceId, x.saved.meta, ix);
         if (missing) {
           recorded += missing;
           await pushMore(x);
@@ -828,6 +882,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ({ locks } = r);
         tables = shared(withoutLocked(SYNCED_TABLES, locks, r.costs));
         if (await followPrivateApps(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Private apps couldn’t be followed this time:', e); return false; })) r.changed = true;
+        if (await followOutsideForms(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Forms from outside a private app couldn’t be followed this time:', e); return false; })) r.changed = true;
         if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
@@ -851,7 +906,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       if (money) await followBankVotes(money.engine, money.place.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
+      const booksOn = !!money && follows && !!ledgerSharing(money.engine, money.place.spaceId)?.on;
       for (const spec of tables) {
+        if (!withBooks(spec, booksOn)) continue;
         const { engine, place, saved } = sideOf(spec);
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, ix);
         applied.added += a.added;
@@ -879,13 +936,15 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           await settleLedger(new Set(sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).map((c) => c.id)));
         }
       } else scheme = undefined;
+      // A return two people checked apart: once one answer's been chosen, the count follows it.
+      if (arrived(everyone) && canWrite(everyone)) await settleBack(new Set(conflictsFor(engine, s.spaceId).map((c) => c.id)));
       const recounted = await recountStock();
       try {
         if (await followChat(engine, s.spaceId, canWrite(everyone))) await pushMore(everyone);
       } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
       let mended = 0, nowInMoney: string | undefined, removed = false, kept = false, back = false;
       for (const x of sides) if (canWrite(x)) {
-        try { mended += await x.engine.mend(x.place.spaceId); } catch (e) { console.warn('Biscuit: this computer’s own change files couldn’t be checked this time.', e); }
+        try { mended += await x.engine.mend(x.place.spaceId); } catch (e) { console.warn('Biscuit CRM: this computer’s own change files couldn’t be checked this time.', e); }
       }
       const conflicts = sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType) && !isGuarded(c.entityType));
       // Someone who can only view has nothing the team is waiting for.
@@ -928,7 +987,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         }
         if (canWrite(everyone) && !nowInMoney && !sentMoney && !saved.doubt) {
           try { if ((await engine.cleanFiles(s.spaceId, storeFor(s))).done && sayReady(engine, s.spaceId, { clean: true })) await pushMore(everyone); }
-          catch (e) { console.warn('Biscuit: this computer’s old files will be cleaned another time.', e); }
+          catch (e) { console.warn('Biscuit CRM: this computer’s old files will be cleaned another time.', e); }
         }
       }
       if (!move && arrived(everyone) && calledOff(engine, s.spaceId) && (s.inMoney || s.money || saved.split || saved.doubt)) {
@@ -986,7 +1045,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         // Everything is saved and on screen by now, so this can't lose anything.
         try {
           if (await x.engine.summarise(x.place.spaceId, storeFor(s))) await save(x.place, { ...x.saved, engine: x.engine.exportState() });
-        } catch (e) { console.warn('Biscuit: summing up this computer’s changes will be tried again later.', e); }
+        } catch (e) { console.warn('Biscuit CRM: summing up this computer’s changes will be tried again later.', e); }
       }
       return { report: whole, recorded, applied, conflicts };
     } catch (err) {
@@ -1003,16 +1062,16 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
 const versionsOf = (r: SyncedRecord) => [{ version: r.version, deleted: r.deleted, data: r.data }, ...r.conflicts];
 
 /** Nothing for a person to choose between: the versions only differ in when they were saved. */
-export function sameContents(versions: { deleted: boolean; data: Record<string, unknown> }[]): boolean {
+export function sameContents(versions: { deleted: boolean; data: Record<string, unknown> }[], when: string[] = ['updatedAt']): boolean {
   if (versions.some((v) => v.deleted)) return false;
-  const text = (d: Record<string, unknown>) => JSON.stringify(Object.keys(d).filter((k) => k !== 'updatedAt' && d[k] !== undefined).sort().map((k) => [k, d[k]]));
+  const text = (d: Record<string, unknown>) => JSON.stringify(Object.keys(d).filter((k) => !when.includes(k) && d[k] !== undefined).sort().map((k) => [k, d[k]]));
   return new Set(versions.map((v) => text(v.data || {}))).size === 1;
 }
 
 /**
  * Settles what needs nobody's opinion: invoices where two people each recorded
  * a payment (both are kept), customers where they changed different details, purchase
- * orders where one booked in a delivery, tax rates, and
+ * orders where one booked in a delivery, orders one of them has sent, tax rates, and
  * records both people left the same. Skipped
  * for people who can only view.
  */
@@ -1025,7 +1084,8 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
+    // Two people can each have added a supplier from the same list, at different times.
+    const data = sameContents(versions, r.entityType === 'vendor' ? ['updatedAt', 'recordedAt'] : undefined) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : r.entityType === 'dispatchOrder' ? mergeOrder(versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;
@@ -1103,7 +1163,7 @@ export async function shareBankRule(r: { on: boolean; owners: Record<string, str
     await save(place, { ...saved, engine: engine.exportState() });
   });
   const done = await runTeamSyncNow();
-  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
+  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit CRM will keep trying.');
 }
 
 /** The computers writing to this team's folder or server. Empty on Google and SharePoint, which know who people are. */
@@ -1126,7 +1186,7 @@ export async function shareBankVote(c: Cast): Promise<void> {
     await save(place, { ...saved, engine: engine.exportState() });
   });
   const done = await runTeamSyncNow();
-  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
+  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit CRM will keep trying.');
 }
 
 const CLOSE_EVERY_MS = 12_000;
@@ -1239,7 +1299,7 @@ export async function beforeMoving(): Promise<string[]> {
   if (!ledgerSharing(engine, at)?.on) out.push('Share the accounts first, so all of the books are in one place, and let everyone sync.');
   else if (!hasAgreed(saved)) out.push('Somebody’s switched on sharing the accounts, and this computer’s aren’t shared yet. Answer that first, below.');
   const behind = notReady(engine, at, Date.now(), true);
-  if (behind.length) out.push(`These need to open Biscuit again, so they have the new version: ${[...new Set(behind.map((b) => b.who || 'an unnamed computer'))].join(', ')}. An older one would go on sending bills to everyone.`);
+  if (behind.length) out.push(`These need to open Biscuit CRM again, so they have the new version: ${[...new Set(behind.map((b) => b.who || 'an unnamed computer'))].join(', ')}. An older one would go on sending bills to everyone.`);
   const clashes = teamSyncStatus().conflicts.filter((c) => FOLDER_OF.get(c.entityType) === 'money').length;
   if (clashes) out.push(`Settle the ${clashes === 1 ? 'change' : `${clashes} changes`} to the books that two people made differently.`);
   const rule = engine.get('bank-rule'), me = engine.authorOf({ spaceId: at, version: null }).toLowerCase();

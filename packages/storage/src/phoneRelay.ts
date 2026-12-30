@@ -81,7 +81,7 @@ export async function handlePhoneRequest(request: Request, env: PhoneEnv, now = 
     const m = await body(), plan = await readPlan();
     if (!plan?.texts) return json({ error: 'Your number can’t send texts.' }, 409);
     if (!m || !E164.test(m.to) || typeof m.text !== 'string' || !m.text.trim() || m.text.length > 1600 || !/^[\w-]{8,64}$/.test(m.id)) return json({ error: 'Not a text.' }, 400);
-    if (costlyNumber(m.to)) return json({ error: 'Biscuit doesn’t text that kind of number.' }, 400);
+    if (costlyNumber(m.to)) return json({ error: 'Biscuit CRM doesn’t text that kind of number.' }, 400);
     if ((await kv.bump(`phone:tx:${m.id}`, DAY)) > 1) return json({ error: 'That text has already been sent.' }, 409);
     if ((await kv.bump('phone:texts', DAY)) > TEXTS_A_DAY) return json({ error: `That’s ${TEXTS_A_DAY} texts today, which is the limit.` }, 429);
     const r = await twilio('POST', 'Messages.json', { To: m.to, From: plan.number, Body: m.text, StatusCallback: `${url.origin}/phone/sent` });
@@ -91,7 +91,7 @@ export async function handlePhoneRequest(request: Request, env: PhoneEnv, now = 
     const m = await body(), plan = await readPlan();
     if (!plan) return json({ error: 'Save how calls are answered first.' }, 409);
     if (!m || !E164.test(m.to) || !plan.teams.some((t) => t.people.some((p) => p.phone === m.me))) return json({ error: 'Your own phone has to be on one of the teams.' }, 400);
-    if (costlyNumber(m.to)) return json({ error: 'Biscuit doesn’t ring that kind of number, because of what it can cost.' }, 400);
+    if (costlyNumber(m.to)) return json({ error: 'Biscuit CRM doesn’t ring that kind of number, because of what it can cost.' }, 400);
     if ((await kv.bump('phone:calls', DAY)) > CALLS_A_DAY) return json({ error: `That’s ${CALLS_A_DAY} calls today, which is the limit.` }, 429);
     const r = await twilio('POST', 'Calls.json', { To: m.me, From: plan.number, Url: `${url.origin}/phone/out?to=${m.to.slice(1)}`, Method: 'POST', Timeout: '30' });
     return r.ok ? json({ ringing: true }) : json({ error: r.error }, 502);
@@ -100,7 +100,7 @@ export async function handlePhoneRequest(request: Request, env: PhoneEnv, now = 
     if (method === 'DELETE') { const r = await twilio('DELETE', `Recordings/${id}.json`); return r.ok || r.status === 404 ? json({ deleted: true }) : json({ error: r.error }, 502); }
     try {
       const res = await send(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Recordings/${id}.mp3`, { headers: { Authorization: `Basic ${btoa(`${sid}:${token}`)}` }, signal: AbortSignal.timeout(WAIT_MS * 2) });
-      if (!res.ok) return json({ error: res.status === 404 ? 'That message has been deleted, or isn’t ready yet.' : 'Twilio couldn’t give Biscuit that message.' }, res.status === 404 ? 404 : 502);
+      if (!res.ok) return json({ error: res.status === 404 ? 'That message has been deleted, or isn’t ready yet.' : 'Twilio couldn’t give Biscuit CRM that message.' }, res.status === 404 ? 404 : 502);
       return new Response(res.body, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...CORS } });
     } catch { return json({ error: 'Couldn’t reach Twilio. Try again.' }, 502); }
   }

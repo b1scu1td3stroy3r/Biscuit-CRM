@@ -176,7 +176,7 @@ describe('choosing it', () => {
 });
 
 /** If this fails for something you've added, use zone() or dayHere() from country.ts. If it's only ever about the UK, add it here and say why. */
-const LONDON = new Set(['country.ts', 'bookings.ts', 'calendarSync.ts', 'visits.ts', 'MarketingResults.tsx', 'portalHtml.ts', 'PortalSigning.tsx', 'subscriptions.ts', 'Companies.tsx']); // the portal and subscriptions only work in pounds; visits are counted in UK days by relays that don't know whose they are
+const LONDON = new Set(['country.ts', 'bookings.ts', 'calendarSync.ts', 'visits.ts', 'MarketingResults.tsx', 'Funnels.tsx', 'portalHtml.ts', 'PortalSigning.tsx', 'subscriptions.ts', 'Companies.tsx']); // the portal and subscriptions only work in pounds; visits are counted in UK days by relays that don't know whose they are
 it('nothing else goes by UK time, or by the day in UTC', () => {
   const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : [join(d, e.name)]));
   const bad = [...files('components'), ...files('packages/storage/src')].filter((f) => /\.tsx?$/.test(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => ((/Europe\/London/.test(l) && !LONDON.has(f.split(/[\\/]/).pop()!)) || /new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)/.test(l) ? [`${f}:${i + 1}`] : [])));

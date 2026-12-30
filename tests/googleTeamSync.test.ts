@@ -25,6 +25,14 @@ describe('team sync through Google Drive, switched off (the default)', () => {
     expect(scopes).toContain(`${DRIVE}.file`);
     expect(scopes).toContain('https://www.googleapis.com/auth/gmail.send');
   });
+  it('does not ask Google to add back what was agreed to before', async () => {
+    const res = await start(new NextRequest('https://b.example/api/auth/google/start'));
+    expect(new URL(res.headers.get('location')!).searchParams.get('include_granted_scopes')).toBe('false');
+  });
+  it('still asks for email sending when somebody who allowed it signs in again', async () => {
+    const res = await start(new NextRequest('https://b.example/api/auth/google/start', { headers: { cookie: `${extraCookie('mail', 'google')}=1` } }));
+    expect(new URL(res.headers.get('location')!).searchParams.get('scope')).toContain('gmail.send');
+  });
   it('ignores an earlier grant, and leaves Microsoft alone', () => {
     expect(grantedExtras('google', DRIVE).team).toBe(false);
     expect(grantedExtras('microsoft', 'Sites.Selected').team).toBe(true);

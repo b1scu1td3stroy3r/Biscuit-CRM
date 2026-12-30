@@ -35,7 +35,7 @@ export function describeAccount(a: StripeAccount | null) {
 /** Checks the two keys before Stripe is asked. Returns what's wrong, or null. */
 export function keyProblem(secretKey: string, publishableKey: string): string | null {
   if (/^pk_/.test(secretKey) || /^(sk|rk)_/.test(publishableKey)) return 'The two keys are the wrong way round: the publishable key starts with pk_.';
-  if (/^sk_live_/.test(secretKey)) return 'That key has full access to your Stripe account, so Biscuit won’t keep it. Create a limited key (it starts with rk_live_) that can only write Payment Intents.';
+  if (/^sk_live_/.test(secretKey)) return 'That key has full access to your Stripe account, so Biscuit CRM won’t keep it. Create a limited key (it starts with rk_live_) that can only write Payment Intents.';
   if (!/^(rk_live|rk_test|sk_test)_[A-Za-z0-9_]{10,300}$/.test(secretKey)) return 'That doesn’t look like a Stripe key. It should start with rk_live_ or, for testing, rk_test_ or sk_test_.';
   if (!/^pk_(live|test)_[A-Za-z0-9_]{10,300}$/.test(publishableKey)) return 'That doesn’t look like a publishable key. It should start with pk_live_ or pk_test_.';
   if (mode(secretKey) !== mode(publishableKey)) return 'One key is for testing and the other is live. Use two from the same mode.';

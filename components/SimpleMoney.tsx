@@ -18,13 +18,15 @@ import { moneySummary } from '../packages/storage/src/simpleView';
 import { home, ukTax } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
-export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll' | 'tax_rates';
+export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'project_costs' | 'what_if' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll' | 'tax_rates';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
   ['payables', 'Bills to pay', 'What you owe suppliers.'],
   ['expenses', 'Expenses and mileage', 'What you paid for yourself, and business miles.'],
   ['time', 'Time', 'Hours on customers’ work, ready to bill.'],
   ['cash_flow', 'Cash coming up', 'What the bank balance should do over the next 13 weeks.'],
+  ['project_costs', 'Project costs', 'What a whole job or project has cost, against its price.'],
+  ['what_if', 'What if', 'Try a price rise, somebody new or a lost customer before it happens.'],
   ['reports', 'Reports', 'Profit and loss and the balance sheet, month by month or year by year.'],
   ['payroll', 'Wages and PAYE', 'What each payday cost, and what’s still owed to staff, HMRC and the pension.'],
   ['cis', 'Subcontractors and CIS', 'For building work: tax held back from subcontractors, or from you.'],
@@ -73,7 +75,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
         ))}
       </div>
       {inMoney ? <InMoneyNote who={inMoney}>Money in and out, profit, bills and the bank are there. You can still send invoices, take payments and see who owes what.</InMoneyNote>
-        : <p className="text-xs text-slate-400">These only count what’s been recorded in Biscuit. Money in and out includes any {taxWord()}.</p>}
+        : <p className="text-xs text-slate-400">These only count what’s been recorded in Biscuit CRM. Money in and out includes any {taxWord()}.</p>}
       {m.late.length > 0 && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

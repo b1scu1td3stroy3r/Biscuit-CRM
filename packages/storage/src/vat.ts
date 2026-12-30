@@ -310,7 +310,7 @@ export function computeVatReturn(entries: Partial<JournalEntry>[], period: { fro
   if (unclassified) {
     warnings.push(`${unclassified} ledger ${unclassified === 1 ? 'entry has' : 'entries have'} no VAT code, so ${unclassified === 1 ? 'its' : 'their'} VAT may be missing. Check them before filing.`);
   }
-  if (undated) warnings.push(`${undated} ledger ${undated === 1 ? 'entry has' : 'entries have'} a date Biscuit can't read, so ${undated === 1 ? 'it is' : 'they are'} left out. Check ${undated === 1 ? 'it' : 'them'} before filing.`);
+  if (undated) warnings.push(`${undated} ledger ${undated === 1 ? 'entry has' : 'entries have'} a date Biscuit CRM can't read, so ${undated === 1 ? 'it is' : 'they are'} left out. Check ${undated === 1 ? 'it' : 'them'} before filing.`);
   return {
     box1: toPounds(box1),
     box2: 0,

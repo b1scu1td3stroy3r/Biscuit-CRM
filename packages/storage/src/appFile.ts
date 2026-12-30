@@ -81,9 +81,9 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v : '').slice(
 export function openApp(text: string, newId: () => string): Opened {
   if (text.length > MAX_APP_FILE) throw new Error('That file is too big to be an app.');
   let raw: any;
-  try { raw = JSON.parse(text); } catch { throw new Error('That isn’t an app from Biscuit.'); }
-  if (!raw || typeof raw !== 'object' || raw.format !== APP_FORMAT || !raw.app || typeof raw.app !== 'object') throw new Error('That isn’t an app from Biscuit.');
-  if (!Number.isInteger(raw.version) || raw.version > APP_VERSION) throw new Error('That app was made with a newer version of Biscuit. Reload Biscuit to get the latest, then try again.');
+  try { raw = JSON.parse(text); } catch { throw new Error('That isn’t an app from Biscuit CRM.'); }
+  if (!raw || typeof raw !== 'object' || raw.format !== APP_FORMAT || !raw.app || typeof raw.app !== 'object') throw new Error('That isn’t an app from Biscuit CRM.');
+  if (!Number.isInteger(raw.version) || raw.version > APP_VERSION) throw new Error('That app was made with a newer version of Biscuit CRM. Reload Biscuit CRM to get the latest, then try again.');
   // Every ID in the file is replaced, so it can't point at, or write over, anything that's here already.
   const ids = new Map<string, string>(), to = (x: string) => { if (!/^i\d{1,6}$/.test(x)) return undefined; if (!ids.has(x)) ids.set(x, newId()); return ids.get(x); };
   const ours = (x: any) => !!x && typeof x === 'object' && typeof x.id === 'string' && /^i\d{1,6}$/.test(x.id), left: string[] = [], at = new Date().toISOString();
@@ -94,7 +94,7 @@ export function openApp(text: string, newId: () => string): Opened {
     const { id, name, about } = b, checks = Object.fromEntries(Object.entries(b.checks && typeof b.checks === 'object' ? b.checks : {}).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => [k, pick(v, CHECK)])), c = cleanBoard({ ...(swap({ id, name, about, fields, sums, checks }, to) as object), ...stamp });
     if (!c) throw damaged('One of its boards can’t be read.');
     const lost = fields.length - c.fields.length + sums.length - (c.sums?.length ?? 0);
-    if (lost) left.push(`${c.name}: ${lost} ${lost === 1 ? 'column' : 'columns'} this version of Biscuit doesn’t know`);
+    if (lost) left.push(`${c.name}: ${lost} ${lost === 1 ? 'column' : 'columns'} this version of Biscuit CRM doesn’t know`);
     return c;
   });
   if (!boards.length) throw damaged('There are no boards in it.');

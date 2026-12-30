@@ -84,17 +84,17 @@ export async function takeDownSurvey(id: string, fetchImpl: typeof fetch = fetch
 }
 
 /** Why this customer shouldn't be asked, or null. */
-export function askBlock(c: Contact, invites: SurveyInvite[], suppressed: Set<string>, now = Date.now()): string | null {
+export function askBlock(c: Contact, invites: Pick<SurveyInvite, 'contactId' | 'sentAt'>[], suppressed: Set<string>, now = Date.now(), rest = REST_DAYS): string | null {
   const email = String(c.email || '').trim();
   if (!isEmail(email)) return 'No email address';
   if (c.marketingConsent === 'opted_out' || suppressed.has(email.toLowerCase())) return 'Asked not to be emailed';
   const last = invites.filter((i) => i.contactId === c.id).map((i) => Date.parse(i.sentAt)).sort((a, b) => b - a)[0];
-  return last && now - last < REST_DAYS * DAY ? `Asked in the last ${REST_DAYS} days` : null;
+  return last && now - last < rest * DAY ? `Asked in the last ${rest} days` : null;
 }
 
 export interface ToAsk { contact: Contact; about: string; what: string; on: string }
 /** Customers with a job finished or an order sent in the last 30 days who haven't been asked: the latest for each. */
-export function whoToAsk(d: { contacts: Contact[]; jobs: Job[]; orders: { orderNumber: string; contactId?: number; status: string; dispatchedAt?: string }[]; invites: SurveyInvite[]; suppressions: Suppression[] }, now = Date.now()): ToAsk[] {
+export function whoToAsk(d: { contacts: Contact[]; jobs: Job[]; orders: { orderNumber: string; contactId?: number; status: string; dispatchedAt?: string }[]; invites: Pick<SurveyInvite, 'contactId' | 'sentAt' | 'about'>[]; suppressions: Suppression[] }, now = Date.now(), rest = REST_DAYS): ToAsk[] {
   const suppressed = new Set(d.suppressions.map((s) => s.id)), asked = new Set(d.invites.map((i) => i.about)), since = new Date(now - REST_DAYS * DAY).toISOString().slice(0, 10);
   const work = [
     ...d.jobs.filter((j) => j.status === 'done' && j.finishedOn).map((j) => ({ contactId: j.contactId, about: j.number, what: j.title, on: j.finishedOn! })),
@@ -103,7 +103,7 @@ export function whoToAsk(d: { contacts: Contact[]; jobs: Job[]; orders: { orderN
   const seen = new Set<number>(), out: ToAsk[] = [];
   for (const { contactId, ...w } of work) {
     const contact = d.contacts.find((c) => c.id === contactId && !c.isDeleted);
-    if (!contact || seen.has(contact.id!) || askBlock(contact, d.invites, suppressed, now)) continue;
+    if (!contact || seen.has(contact.id!) || askBlock(contact, d.invites, suppressed, now, rest)) continue;
     seen.add(contact.id!);
     out.push({ contact, ...w });
   }

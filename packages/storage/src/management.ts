@@ -25,6 +25,8 @@ export interface Goal {
   employeeId: number;
   title: string;
   measure?: string;
+  /** The team's or company's goal it helps with (orgGoals.ts). */
+  under?: string;
   progress: number;
   dueOn?: string;
   status: 'active' | 'done' | 'dropped';

@@ -14,7 +14,8 @@
 // first, a limit for each address and a limit a day for each form.
 
 import { CORS, EVENT_TTL_SECONDS, hasPullToken, hmacHex, json, newEventId, RelayEnv, RelayKV, sealEvent, SealedEvent, timingSafeEqualStr } from './edgeWorkerRelay';
-import { checkAnswers, cleanForm, FORM_ID, PublicForm, renderForm, renderMessage, Submission, versionB } from './webForms';
+import { checkAnswers, cleanForm, FORM_ID, PublicForm, renderForm, renderMessage, renderResult, Submission, versionB } from './webForms';
+import { RESULT, resultFor, Shown } from './formResult';
 import { allOpenings, countSide, sideFor, VERSION } from './abTest';
 import { allVisits, cleanFrom, countOpening, fromOf } from './visits';
 
@@ -85,7 +86,7 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
       if (problems.length) return json({ error: problems.join(' ') }, 400);
       if (!(await kv.get(`form:${id}`)) && (await kv.list({ prefix: 'form:', limit: MAX_FORMS })).keys.length >= MAX_FORMS) return json({ error: `A relay can hold ${MAX_FORMS} forms. Take one down first.` }, 409);
       await kv.put(`form:${id}`, JSON.stringify(form));
-      return json({ published: true, chat: !!form.chat, booking: !!form.booking, zone: form.booking?.zone, test: !!form.test });
+      return json({ published: true, chat: !!form.chat, answers: !!form.answers, booking: !!form.booking, result: !!form.result, zone: form.booking?.zone, test: !!form.test });
     }
   }
 
@@ -116,24 +117,29 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
   return json({ error: 'Not found.' }, 404);
 }
 
-async function publicForm(request: Request, env: FormEnv, now: number, url: URL, id: string): Promise<Response> {
-  const kv = env.RELAY_KV, embed = url.searchParams.get('embed') === '1', away = url.searchParams.get('away') === '1';
+/** The form as a page in a funnel (funnelRelay.ts): where they came from, and the page after it, if there is one. */
+export interface InFunnel { funnel: string; from: string; next: string | null }
+
+export async function publicForm(request: Request, env: FormEnv, now: number, url: URL, id: string, go?: InFunnel): Promise<Response> {
+  const kv = env.RELAY_KV, embed = !go && url.searchParams.get('embed') === '1', away = !go && url.searchParams.get('away') === '1';
   const saved = FORM_ID.test(id) ? await kv.get(`form:${id}`) : null;
   if (!saved) return html(renderMessage('This form isn’t here any more', 'Please get in touch another way.', undefined, embed), 404, embed);
   const form = JSON.parse(saved) as PublicForm;
   if (request.method === 'GET' || request.method === 'HEAD') {
     // From the chat button, or from the booking page, which has counted them already.
-    const from = away ? 'chat' : cleanFrom(url.searchParams.get('w')) || fromOf(request, url);
-    const counted = !away && !url.searchParams.has('w') && await countOpening(kv, request, id, from, now * 1000);
+    const from = go ? go.from : away ? 'chat' : cleanFrom(url.searchParams.get('w')) || fromOf(request, url);
+    const counted = !away && (!!go || !url.searchParams.has('w')) && await countOpening(kv, request, id, from, now * 1000);
     // Only openings that were counted take part, or one side could have enquiries from openings nobody knows about.
-    const side = counted ? sideFor(form, embed) : null, version = side ? form.test!.id + side : '';
+    // A funnel always shows version A, so its own figures are about one page.
+    const side = counted && !go ? sideFor(form, embed) : null, version = side ? form.test!.id + side : '';
     if (side) await countSide(kv, id, form.test!.id, side).catch(() => {});
     return html(renderForm(side === 'b' ? versionB(form) : form, { embed, away, from, version, token: await newToken(env.STORAGE_KEY, id + version, now) }), 200, embed);
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
 
   const sorry = (title: string, text: string, status: number) => html(renderMessage(title, text, form.colour, embed), status, embed);
-  const thanks = () => sorry('Thank you', form.thanks, 200);
+  let told: Shown | null = null; // a quiz's result, or a calculator's figure
+  const thanks = () => told ? html(renderResult(form, told, embed, go?.next ?? ''), 200, embed) : (go?.next ? new Response(null, { status: 303, headers: { Location: go.next, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } }) : sorry('Thank you', form.thanks, 200));
   if (Number(request.headers.get('content-length') || 0) > MAX_POST) return sorry('That was too long', 'Please go back and shorten your message.', 413);
   const raw = await request.arrayBuffer();
   if (raw.byteLength > MAX_POST) return sorry('That was too long', 'Please go back and shorten your message.', 413);
@@ -152,11 +158,12 @@ async function publicForm(request: Request, env: FormEnv, now: number, url: URL,
     return html(renderForm(shown, { embed, away, from, version: running ? version : '', token: await newToken(env.STORAGE_KEY, id + (running ? version : ''), now), values, marketing: ticked, errors, notice: state !== 'ok' && !Object.keys(errors).length ? 'Please check your answers and press the button once more.' : undefined }), 400, embed);
   }
   if ((await kv.bump(await addressKey(request, env.STORAGE_KEY), PER_ADDRESS_SECONDS)) > PER_ADDRESS) return sorry('Please wait a few minutes', 'We’ve had several messages from you in a short time. Your last one wasn’t sent.', 429);
+  told = resultFor(form, answers);
   // Pressing Send twice sends one.
   if ((await kv.bump(`ftok:${token.slice(-64)}`, TOKEN_MAX_SECONDS)) > 1) return thanks();
   if ((await kv.bump(`fday:${id}`, DAY)) > PER_FORM_DAY) return sorry('We can’t take messages here right now', 'Please get in touch another way, or try again tomorrow.', 503);
 
-  const body: Submission = { form: id, answers, marketing: ticked ? form.marketing : '', ...(from ? { from } : {}), ...(running ? { version } : {}) };
+  const body: Submission = { form: id, answers: told ? [...answers, { key: RESULT, label: form.result!.kind === 'quiz' ? 'Their result' : 'The estimate they were shown', value: told.short }] : answers, marketing: ticked ? form.marketing : '', ...(from ? { from } : {}), ...(running ? { version } : {}), ...(go ? { funnel: go.funnel } : {}) };
   const event = { id: newEventId(Math.max(Date.now(), now * 1000)), source: 'form', receivedAt: new Date(now * 1000).toISOString(), body: JSON.stringify(body) };
   await kv.put(`fm:${event.id}`, JSON.stringify(await sealEvent(env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });
   return thanks();

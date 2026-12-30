@@ -67,13 +67,13 @@ function CashFlowPanel() {
     <section aria-label="Cash flow" className="space-y-5 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Cash flow: the next 13 weeks</h3>
-        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid{ukTax() && ', wages and PAYE recorded in Payroll, CIS tax you’ve held back,'} and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
+        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid{ukTax() && ', wages and PAYE recorded in Payroll, CIS tax you’ve held back,'} and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit CRM.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
           <h4 className="text-sm text-slate-300">In the bank now</h4>
           <p className="text-2xl font-extrabold tabular-nums">{gbp(flow.start)}</p>
-          <p className={`text-xs ${stale ? 'text-amber-300' : 'text-slate-400'}`}>{typed ? <>You typed this in on {ukDate(typed.on)}.{stale ? ' Check it’s still right.' : ''} <button className="underline" onClick={() => save({ items: data.plan.items })}>Use Biscuit’s ledger instead</button></> : 'From Biscuit’s ledger. If your bank says something else, type that in.'}</p>
+          <p className={`text-xs ${stale ? 'text-amber-300' : 'text-slate-400'}`}>{typed ? <>You typed this in on {ukDate(typed.on)}.{stale ? ' Check it’s still right.' : ''} <button className="underline" onClick={() => save({ items: data.plan.items })}>Use Biscuit CRM’s ledger instead</button></> : 'From Biscuit CRM’s ledger. If your bank says something else, type that in.'}</p>
           <form onSubmit={useBalance} className="flex gap-2"><input type="number" step="0.01" aria-label={`What your bank says (${homeUnit()})`} placeholder={`What your bank says (${homeUnit()})`} className={input} value={balance} onChange={(e) => setBalance(e.target.value)} /><button className={`${btn} border border-slate-600`}>Use</button></form>
         </div>
         <div className={`rounded-xl border p-4 ${flow.shortFrom ? 'border-rose-500/50 bg-rose-500/10' : 'border-slate-800 bg-slate-900/60'}`}>

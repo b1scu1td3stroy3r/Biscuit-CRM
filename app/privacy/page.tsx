@@ -6,7 +6,7 @@ export const metadata = pageMetadata('/privacy', 'Privacy Notice | Biscuit CRM',
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy notice" updated="29 December 2026">
+    <LegalPage title="Privacy notice" updated="30 December 2026">
       <p>
         Biscuit CRM is free, open-source business software, built so that your business&apos;s records are never kept by
         Biscuit CRM. This notice says what stays with you, what passes through Biscuit CRM&apos;s servers, and why.
@@ -61,7 +61,7 @@ export default function Privacy() {
           <tbody>
             <tr><td>Signing in</td><td>Your name, email address and account ID. With Microsoft, your job title too</td><td>Knowing who you are, and choosing your department</td></tr>
             <tr><td>Signing in</td><td>Files Biscuit CRM made or you chose (Google), or its own folder (OneDrive)</td><td>Backups, recordings and documents</td></tr>
-            <tr><td>Signing in</td><td>Events in your calendar. With Google, only calendars you own, and Biscuit CRM uses only your main one</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
+            <tr><td>Signing in</td><td>Events in your calendar. With Google, only calendars you own, and Biscuit CRM uses only your main one</td><td>Adding leave and bookings, and checking when you&apos;re busy if you take bookings</td></tr>
             <tr><td>Turning on email</td><td>Sending email as you. This doesn&apos;t let Biscuit CRM read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
             <tr><td>Turning on reading customers&apos; emails (Outlook only)</td><td>Reading your email. Microsoft&apos;s permission covers your whole mailbox. Biscuit CRM is given who each email is to and from, its date and subject, and opens only those with a customer</td><td>Showing customers&apos; emails in the inbox and on their record</td></tr>
             <tr><td>Turning on team sync</td><td>With Microsoft, only the SharePoint site your admin allows. Team sync through Google Drive is switched off, so Biscuit CRM doesn&apos;t ask Google for it</td><td>Reading and writing the shared team folder</td></tr>
@@ -96,7 +96,7 @@ export default function Privacy() {
 
       <h2>Optional webhook relay</h2>
       <p>
-        If your business sets up the optional relay, it runs on your own Cloudflare account, not Biscuit CRM&apos;s. It handles incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, calls and texts to your own number, quicker messages between colleagues and posts from your own programs.
+        If your business sets up the optional relay, it runs on your own Cloudflare account, not Biscuit CRM&apos;s. It handles incoming call pop-ups, payment events, unsubscribe links, website enquiry forms and the pages around them, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, calls and texts to your own number, quicker messages between colleagues and posts from your own programs.
       </p>
       <ul>
         <li><strong>How long things stay:</strong> what it receives is encrypted while waiting, and deleted once your Biscuit CRM collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends.</li>

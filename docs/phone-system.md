@@ -1,15 +1,15 @@
 # Phone system
 
-Biscuit can answer your business's own number. Callers hear a welcome and a menu, and the
+Biscuit CRM can answer your business's own number. Callers hear a welcome and a menu, and the
 right people's phones ring. If nobody's free they can leave a message. Texts to the
 number arrive in the customer inbox.
 
-People answer on the phones they already have. There's no app, and Biscuit doesn't need
+People answer on the phones they already have. There's no app, and Biscuit CRM doesn't need
 to be open.
 
 ## What it costs
 
-Biscuit adds nothing. The number, calls, texts and voicemails go through your own
+Biscuit CRM adds nothing. The number, calls, texts and voicemails go through your own
 [Twilio](https://www.twilio.com) account, and Twilio charges you: monthly for the number, and for each
 minute and text. A call to you that's passed on to a mobile is charged twice, once coming in
 and once going out. See Twilio's prices for
@@ -24,8 +24,8 @@ you a UK number, which can take a few days.
 2. In Twilio, buy a number. Copy the **Account SID** and **Auth Token** from the console's home page.
 3. In `workers/webhook-relay`, run `npx wrangler secret put TWILIO_ACCOUNT_SID` and paste the first,
    then `npx wrangler secret put TWILIO_AUTH_TOKEN` and paste the second. They stay on your relay.
-4. In Biscuit, open **Calls → Phone system → Set it up**. Press **Find my numbers**, choose yours, fill
-   in the rest, and press **Save and use it**. Biscuit points the number at your relay for you.
+4. In Biscuit CRM, open **Calls → Phone system → Set it up**. Press **Find my numbers**, choose yours, fill
+   in the rest, and press **Save and use it**. Biscuit CRM points the number at your relay for you.
 5. Ring the number from another phone.
 
 In Twilio, also turn off countries you don't ring under **Voice → Settings → Geo Permissions**, and set a
@@ -49,7 +49,7 @@ Callers who are holding aren't kept in order: if two are waiting, whichever come
 Outside your hours, and on public holidays, callers go straight to the message. Save the settings again
 each December to bring in the next year's holidays.
 
-While Biscuit is open, calls pop up as before, and the pop-up says which colleague took it.
+While Biscuit CRM is open, calls pop up as before, and the pop-up says which colleague took it.
 
 ## Voicemails
 
@@ -68,7 +68,7 @@ It's for conversations, not marketing. There's no bulk sending.
 ## Ringing out
 
 Under **Calls → Ring**, choose **your business's number** for "Open numbers with", and which phone is yours. When
-you ring a customer your phone rings first. Pick up, press 1, and Biscuit rings them. They see the
+you ring a customer your phone rings first. Pick up, press 1, and Biscuit CRM rings them. They see the
 business's number. It works in campaigns too.
 
 Premium-rate numbers are refused, and there's a limit of 300 calls and 300 texts a day.

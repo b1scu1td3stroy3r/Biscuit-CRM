@@ -27,10 +27,10 @@ async function draw() {
   const isBiscuit = !!url && (/(^|\.)biscuitcrm\.app$/.test(url.hostname) || /biscuit/i.test(tab.title ?? '') || ['localhost', '127.0.0.1'].includes(url.hostname));
   const official = !!url && /(^|\.)biscuitcrm\.app$/.test(url.hostname);
   if (isBiscuit) button(official ? 'Get my quick actions' : `Get my quick actions from ${url!.host}`, true, async () => {
-    say('Asking Biscuit…');
+    say('Asking Biscuit CRM…');
     try {
       const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: askPage });
-      if (!r?.result) return say('Biscuit didn’t answer. Sign in, and unlock it if it’s locked, then try again.', true);
+      if (!r?.result) return say('Biscuit CRM didn’t answer. Sign in, and unlock it if it’s locked, then try again.', true);
       const got = cleanKept(r.result);
       await keep(got);
       await draw();
@@ -39,10 +39,10 @@ async function draw() {
   });
   else if (url?.protocol === 'https:') {
     const origins = [`${url.origin}/*`], on = await chrome.permissions.contains({ origins });
-    line(on ? `Typing / works on ${url.hostname}.` : `Biscuit can’t see ${url.hostname}.`);
+    line(on ? `Typing / works on ${url.hostname}.` : `Biscuit CRM can’t see ${url.hostname}.`);
     button(on ? 'Stop using it here' : 'Use / on this site', !on, async () => { try { await (on ? chrome.permissions.remove({ origins }) : chrome.permissions.request({ origins })); await draw(); if (on) say('Stopped. Reload the page to finish.'); } catch { say('That didn’t work. Try again.', true); } });
-  } else line('Open Biscuit to get your quick actions, or a website to use them on.');
+  } else line('Open Biscuit CRM to get your quick actions, or a website to use them on.');
   if (k.customer) { line(`With you: ${k.customer.name}. Forgotten when the browser closes.`); button(`Forget ${k.customer.name}`, false, async () => { await keep({ ...k, customer: null }); await draw(); }); }
-  line(k.actions.length ? `${k.actions.length} quick actions on this computer.` : 'No quick actions yet. Open Biscuit, then press this button again.', true);
+  line(k.actions.length ? `${k.actions.length} quick actions on this computer.` : 'No quick actions yet. Open Biscuit CRM, then press this button again.', true);
 }
 void draw();

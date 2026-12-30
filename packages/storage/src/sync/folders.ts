@@ -12,18 +12,20 @@ export type Folder = 'everyone' | 'money';
 const MONEY = [
   'journalEntry', 'bankLine', 'ledgerSharing',
   'transaction', 'giftAidClaim',
+  // What's on a project, and what suppliers charged for it.
+  'projectCost',
   // Suppliers' bank details, and who confirmed them.
   'bankRule', 'bankVote', 'booksOnly',
 ];
 
 const EVERYONE = [
   // The business, and the team
-  'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'moneyFolder', 'employee', 'template', 'approval', 'leaveRequest', 'shift',
+  'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'moneyFolder', 'employee', 'template', 'approval', 'leaveRequest', 'shift', 'clocking', 'shiftSwap', 'benefit', 'orgGoal', 'goalCheck', 'process', 'space', 'spaceBooking', 'partner', 'partnerPay', 'pointsUsed',
   'trainingModule', 'trainingPic', 'trainingAssignment', 'staffSkill', 'oneToOne', 'goal', 'target', 'xpEvent', 'handbookPage', 'handbookRead',
   // Locked details, which are sealed before they're sent
-  'deviceCan', 'lockRule', 'lockedValue', 'lockGrant', 'sealedRow',
+  'deviceCan', 'lockRule', 'lockedValue', 'lockGrant', 'sealedRow', 'openForm', 'sentForm',
   // Customers and selling
-  'contact', 'customerGroup', 'deal', 'quote', 'priceRule', 'bundle', 'campaign', 'suppression', 'webForm', 'enquiry', 'survey', 'surveyInvite', 'surveyResponse',
+  'contact', 'customerGroup', 'deal', 'quote', 'priceRule', 'bundle', 'campaign', 'adSpend', 'adLink', 'suppression', 'webForm', 'funnel', 'customerCourse', 'courseAccess', 'courseGrant', 'courseAsk', 'courseSale', 'courseFile', 'enquiry', 'survey', 'surveyInvite', 'surveyResponse', 'reviewPlace', 'reviewAsk', 'publicReview',
   'helpArticle', 'helpSite', 'customerTicket', 'portalAccess', 'portalOrder', 'portalReply', 'contract', 'contractLog', 'contractClause', 'document', 'documentFile',
   'callLog', 'phoneEvent', 'phoneSetup', 'callCampaign', 'campaignPerson', 'callReview', 'callScore', 'callExample', 'callSetup',
   'socialPost', 'socialPic', 'website', 'webPage', 'webPic', 'happening', 'guest',
@@ -33,7 +35,7 @@ const EVERYONE = [
   'expenseClaim', 'expenseReceipt',
   // Work, buying and stock
   'project', 'job', 'jobPhoto', 'timeEntry', 'equipment', 'equipmentLog', 'qualityCheck', 'hireItem', 'hire', 'vendor', 'purchaseOrder', 'vendorQuote', 'dispatchOrder',
-  'shippingCost', 'stockItem', 'stockPlace', 'stockMovement', 'recipe', 'make', 'station', 'itTicket',
+  'shippingCost', 'stockItem', 'stockPlace', 'stockMovement', 'recipe', 'make', 'station', 'goodsBack', 'fault', 'itTicket', 'itItem',
   // Boards and messages
   'board', 'workBoard', 'workApp', 'workItem', 'workComment', 'teamForm', 'task', 'quickAction', 'quickList', 'quickUse',
   'chatChannel', 'chatMessage', 'chatReaction', 'chatDoc', 'chatPart', 'chatSignal', 'chatShared', 'chatKey', 'chatGrant',
@@ -47,6 +49,6 @@ export const ALL_FOLDERS: readonly Folder[] = ['everyone', 'money'];
 /** Throws for a kind that isn't on the list: better that it stops than that it goes to everyone. */
 export function folderOf(entityType: string): Folder {
   const f = FOLDER_OF.get(entityType);
-  if (!f) throw new Error(`“${entityType}” isn’t in sync/folders.ts, so Biscuit can’t tell who should receive it.`);
+  if (!f) throw new Error(`“${entityType}” isn’t in sync/folders.ts, so Biscuit CRM can’t tell who should receive it.`);
   return f;
 }

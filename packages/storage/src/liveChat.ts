@@ -8,7 +8,7 @@
 import type { AgentChat } from './chatRelay';
 import { loadRelaySettings } from './relayClient';
 import { collectEnquiries } from './webFormStore';
-import type { ChatLine } from './webForms';
+import { type ChatLine, needsPerson } from './webForms';
 import { isSample, workspaceIsCurrent } from './workspace';
 
 export type Sending = ChatLine & { chat: string };
@@ -23,8 +23,10 @@ export interface ChatState {
 
 const PING_MS = 30_000, MISSED_MS = 3 * 60_000;
 const HERE = 'biscuit_chat_here';
-export const waiting = (c: Pick<AgentChat, 'lines'>) => c.lines[c.lines.length - 1]?.from === 'them';
-const unanswered = (c: AgentChat) => c.lines.every((l) => l.from === 'them');
+export const waiting = (c: Pick<AgentChat, 'lines'>) => needsPerson(c.lines);
+const unanswered = (c: AgentChat) => waiting(c) && c.lines.every((l) => l.from === 'them' || l.auto);
+/** When they began waiting for a person: from the start, or since an automatic reply stopped being enough. */
+const since = (c: AgentChat) => { const i = c.lines.map((l) => l.auto === 'answer').lastIndexOf(true); return Date.parse(i < 0 ? c.startedAt : c.lines[i + 1]?.at || c.startedAt); };
 
 let state: ChatState = { status: 'off', chats: [], sending: [], problem: '' };
 const listeners = new Set<() => void>();
@@ -96,7 +98,7 @@ async function connect(): Promise<void> {
 function again() {
   clearInterval(ping); clearTimeout(retry);
   ws = null;
-  set({ status: 'connecting', problem: 'Biscuit can’t reach your relay, so visitors can’t see you’re here. Trying again.' });
+  set({ status: 'connecting', problem: 'Biscuit CRM can’t reach your relay, so visitors can’t see you’re here. Trying again.' });
   retry = setTimeout(() => void connect(), pause);
   pause = Math.min(pause * 2, 60_000);
 }
@@ -118,7 +120,7 @@ function open(socket: WebSocket, me: number) {
 
 /** Nobody has picked up: whoever said they were here isn't, so stop telling visitors they are. */
 export function checkMissed(now = Date.now()): void {
-  if (state.chats.some((c) => unanswered(c) && now - Date.parse(c.startedAt) > MISSED_MS)) goAway('Someone waited 3 minutes for a chat and nobody answered, so you’ve been switched off. They’ve been told you’ll reply by email.');
+  if (state.chats.some((c) => unanswered(c) && now - since(c) > MISSED_MS)) goAway('Someone waited 3 minutes for a chat and nobody answered, so you’ve been switched off. They’ve been told you’ll reply by email.');
 }
 
 const post = (l: Sending) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'say', chat: l.chat, id: l.id, text: l.text, name: l.name })); };
@@ -148,7 +150,7 @@ export function hear(data: string): void {
     if (!c || c.lines.some((x) => x.id === l.id)) return;
     set({ sending: state.sending.filter((x) => x.id !== l.id) });
     change(m.chat, (x) => ({ ...x, lines: [...x.lines, l] }));
-    if (l.from === 'them') onNew(c, l.text, false);
+    if (l.from === 'them' || l.auto === 'handover') onNew(c, l.text, l.auto === 'handover');
   }
   if (m.t === 'ended') {
     set({ chats: state.chats.filter((c) => c.id !== m.chat), sending: state.sending.filter((x) => x.chat !== m.chat) });

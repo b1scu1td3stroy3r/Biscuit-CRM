@@ -13,6 +13,9 @@
 // Somebody is "here" only while a Biscuit that's said so is connected. With
 // nobody here, visitors get the enquiry form (formRelay.ts) instead.
 //
+// If the business wants it, its help articles answer first (chatAnswers.ts), and
+// then chat's open even with nobody here. The first word from a person stops that.
+//
 // A chat is kept encrypted while it's going on, so a reload or a dropped
 // connection loses nothing. When it ends it joins the enquiries, and Biscuit
 // collects it like any other, once.
@@ -20,7 +23,9 @@
 import { CORS, EVENT_TTL_SECONDS, hasPullToken, hmacHex, json, newEventId, openEvent, sealEvent, timingSafeEqualStr } from './edgeWorkerRelay';
 import { addressKey, DAY, FormEnv, newToken, PER_ADDRESS, PER_ADDRESS_SECONDS, PER_FORM_DAY, TOKEN_MAX_SECONDS, tokenState } from './formRelay';
 import { renderChat, widgetScript } from './chatPage';
-import { ChatLine, checkAnswers, FORM_ID, line, long, PublicForm, STANDARD_FIELDS, Submission } from './webForms';
+import { AUTO_NAME, autoReply, AutoReply, handover } from './chatAnswers';
+import { Listed, MAX_ARTICLES } from './helpArticles';
+import { ChatLine, checkAnswers, FORM_ID, line, lineText, long, PublicForm, STANDARD_FIELDS, Submission } from './webForms';
 
 export const MAX_OPEN = 30, MAX_LINES = 200, MAX_TEXT = 1000, PER_MINUTE = 20;
 export const GONE_MS = 5 * 60_000, IDLE_MS = 30 * 60_000, TICK_MS = 2 * 60_000;
@@ -47,7 +52,7 @@ export interface Connections {
 }
 
 export interface Who { role: 'agent' | 'visitor'; chat?: string; since: number; from?: number; said?: number }
-export interface Chat { id: string; form: string; name: string; email: string; startedAt: string; lines: ChatLine[]; lastAt: number; goneAt?: number }
+export interface Chat { id: string; form: string; name: string; email: string; startedAt: string; lines: ChatLine[]; lastAt: number; goneAt?: number; /** Automatic replies are still on. */ auto?: boolean; solved?: boolean }
 /** What Biscuit is sent about each chat. */
 export type AgentChat = Pick<Chat, 'id' | 'form' | 'name' | 'email' | 'startedAt' | 'lines'> & { gone: boolean };
 
@@ -77,6 +82,29 @@ export class ChatDesk {
   private async open(): Promise<Chat[]> {
     const { keys } = await this.env.RELAY_KV.list({ prefix: 'ch:', limit: MAX_OPEN });
     return (await Promise.all(keys.map((k) => this.load(k.name.slice(3))))).filter((c): c is Chat => !!c);
+  }
+
+  /** The business's help articles, if this form answers from them. None without the page they're on, because links would go nowhere. */
+  private async articles(form: PublicForm | null, most = MAX_ARTICLES): Promise<Listed[]> {
+    const kv = this.env.RELAY_KV;
+    if (!form?.chat || !form.answers || !(await kv.get('hs:site'))) return [];
+    const { keys } = await kv.list({ prefix: 'ha:', limit: most });
+    return (await Promise.all(keys.map(async ({ name }) => { const v = await kv.get(name); return v ? { ...JSON.parse(v), id: name.slice(3) } as Listed : null; }))).filter((a): a is Listed => !!a);
+  }
+  private async autoFor(c: Chat, asked: string): Promise<AutoReply> {
+    const saved = await this.env.RELAY_KV.get(`form:${c.form}`);
+    return autoReply(await this.articles(saved ? JSON.parse(saved) : null), asked, c.lines.filter((l) => l.auto).length, this.agents().length > 0);
+  }
+  /** Adds an automatic reply. One that passes them on is the last. */
+  private addAuto(c: Chat, r: AutoReply): ChatLine {
+    const l: ChatLine = { id: crypto.randomUUID(), from: 'us', name: AUTO_NAME, at: new Date(this.now()).toISOString(), ...r };
+    c.lines.push(l);
+    if (r.auto === 'handover') delete c.auto;
+    return l;
+  }
+  private sayLine(c: Chat, l: ChatLine) {
+    this.toVisitor(c.id, { t: 'line', line: l, auto: !!c.auto });
+    this.toAgents({ t: 'line', chat: c.id, line: l });
   }
 
   private agents(except?: ChatSocket): ChatSocket[] {
@@ -127,10 +155,10 @@ export class ChatDesk {
 
     const saved = FORM_ID.test(id) ? await kv.get(`form:${id}`) : null;
     const form = saved ? (JSON.parse(saved) as PublicForm) : null;
-    const open = !!form?.chat && this.agents().length > 0, get = request.method === 'GET' || request.method === 'HEAD';
+    const here = !!form?.chat && this.agents().length > 0, auto = !here && (await this.articles(form, 1)).length > 0, open = here || auto, get = request.method === 'GET' || request.method === 'HEAD';
 
     if (what === 'widget.js' && get) {
-      return new Response(form ? widgetScript(form, { id, open, origin: url.origin }) : '/* This form isn’t here any more. */', {
+      return new Response(form ? widgetScript(form, { id, open, auto, origin: url.origin }) : '/* This form isn’t here any more. */', {
         status: form ? 200 : 404,
         headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' },
       });
@@ -140,18 +168,18 @@ export class ChatDesk {
       // Someone in the middle of a chat may come back here after it's been switched off, so the page decides, not this.
       if (!form) return Response.redirect(`${url.origin}/f/${FORM_ID.test(id) ? id : 'gone'}${embed ? '?embed=1' : ''}`, 302);
       const nonce = crypto.randomUUID().replace(/-/g, ''), ws = url.origin.replace(/^http/, 'ws');
-      return new Response(renderChat(form, { id, open, embed, nonce, token: await newToken(this.env.STORAGE_KEY, `chat|${id}`, now) }), {
+      return new Response(renderChat(form, { id, open, auto, embed, nonce, token: await newToken(this.env.STORAGE_KEY, `chat|${id}`, now) }), {
         headers: {
           'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
           'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self' ${ws}; form-action 'none'; base-uri 'none'; frame-ancestors ${embed ? '*' : "'none'"}`,
         },
       });
     }
-    if (what === 'start' && request.method === 'POST') return form?.chat ? this.start(request, id, now) : json({ error: 'Chat isn’t available here any more.' }, 404);
+    if (what === 'start' && request.method === 'POST') return form?.chat ? this.start(request, id, form, now) : json({ error: 'Chat isn’t available here any more.' }, 404);
     return json({ error: 'Not found.' }, 404);
   }
 
-  private async start(request: Request, form: string, now: number): Promise<Response> {
+  private async start(request: Request, form: string, live: PublicForm, now: number): Promise<Response> {
     const kv = this.env.RELAY_KV, key = this.env.STORAGE_KEY;
     if (Number(request.headers.get('content-length') || 0) > 16_384) return json({ error: 'That message is too long.' }, 413);
     const text = await request.text();
@@ -175,7 +203,9 @@ export class ChatDesk {
       const at = new Date(this.now()).toISOString(), [name, email] = ['name', 'email'].map((k) => answers.find((a) => a.key === k)!.value);
       const c: Chat = { id: newEventId(this.now()), form, name, email, startedAt: at, lastAt: this.now(), goneAt: this.now(), lines: [{ id: crypto.randomUUID(), from: 'them', name, text: message, at }] };
       const full = (await kv.list({ prefix: 'ch:', limit: MAX_OPEN })).keys.length >= MAX_OPEN;
-      if (full || !this.agents().length) { await this.toEnquiry(c); return json({ missed: true }); }
+      const auto = !full && (await this.articles(live, 1)).length > 0;
+      if (full || (!this.agents().length && !auto)) { await this.toEnquiry(c); return json({ missed: true }); }
+      if (auto) { c.auto = true; this.addAuto(c, await this.autoFor(c, message)); }
       await this.save(c);
       await this.sockets.wakeBy(this.now() + TICK_MS);
       this.toAgents({ t: 'chat', chat: { ...forAgent(c), gone: false } });
@@ -194,7 +224,7 @@ export class ChatDesk {
       const c = await this.load(who.chat!);
       if (!c) { tell(ws, { t: 'ended' }); return ws.close(1000, 'ended'); }
       if (c.goneAt) { delete c.goneAt; await this.save(c); this.toAgents({ t: 'gone', chat: c.id, gone: false }); }
-      tell(ws, { t: 'all', lines: c.lines, here: this.agents().length > 0 });
+      tell(ws, { t: 'all', lines: c.lines, here: this.agents().length > 0, auto: !!c.auto });
     });
   }
 
@@ -207,6 +237,8 @@ export class ChatDesk {
     const id = agent ? String(m.chat) : who.chat!;
     if (!CHAT_ID.test(id)) return;
     if (m.t === 'end') return this.inTurn(() => this.end(id));
+    // The two buttons under an automatic reply.
+    if (!agent && (m.t === 'person' || m.t === 'solved')) return this.inTurn(() => this.pressed(id, m.t));
     const text = long(m.text, MAX_TEXT);
     if (m.t !== 'say' || !text || !LINE_ID.test(String(m.id))) return;
     if (!agent) {
@@ -219,16 +251,36 @@ export class ChatDesk {
       if (!c) return tell(ws, agent ? { t: 'ended', chat: id } : { t: 'ended' });
       // Sent again after a dropped connection: say it arrived, but don't keep it twice.
       let l = c.lines.find((x) => x.id === m.id);
+      const fresh = !l;
       if (!l) {
+        if (agent) delete c.auto;
         l = { id: m.id, from: agent ? 'us' : 'them', name: agent ? line(m.name, 40) || 'Us' : c.name, text, at: new Date(this.now()).toISOString() };
         c.lines.push(l);
         c.lastAt = this.now();
         await this.save(c);
       }
-      this.toVisitor(id, { t: 'line', line: l });
-      this.toAgents({ t: 'line', chat: id, line: l });
+      this.sayLine(c, l);
+      if (fresh && !agent && c.auto) {
+        const r = this.addAuto(c, await this.autoFor(c, text));
+        await this.save(c);
+        this.sayLine(c, r);
+      }
       if (c.lines.length >= MAX_LINES) await this.end(id);
     });
+  }
+
+  private async pressed(id: string, what: 'person' | 'solved'): Promise<void> {
+    const c = await this.load(id);
+    if (!c?.auto) return;
+    const l: ChatLine = { id: crypto.randomUUID(), from: 'them', name: c.name, text: what === 'person' ? 'I’d like a person, please.' : 'That answered it, thanks.', at: new Date(this.now()).toISOString() };
+    c.lines.push(l);
+    c.lastAt = this.now();
+    if (what === 'solved') c.solved = true;
+    const r = what === 'person' ? this.addAuto(c, handover(this.agents().length > 0)) : null;
+    await this.save(c);
+    this.sayLine(c, l);
+    if (r) this.sayLine(c, r);
+    else await this.end(id);
   }
 
   async left(ws: ChatSocket): Promise<void> {
@@ -259,7 +311,7 @@ export class ChatDesk {
   }
 
   private async toEnquiry(c: Chat): Promise<void> {
-    const body: Submission = { form: c.form, answers: [{ key: 'name', label: 'Name', value: c.name }, { key: 'email', label: 'Email', value: c.email }], marketing: '', chat: c.lines, from: 'chat' };
+    const body: Submission = { form: c.form, answers: [{ key: 'name', label: 'Name', value: c.name }, { key: 'email', label: 'Email', value: c.email }], marketing: '', chat: c.lines.map(({ links: _, ...l }, i) => ({ ...l, text: lineText(c.lines[i]) })), from: 'chat', ...(c.solved ? { solved: true } : {}) };
     // The chat's own ID, so ending it twice is still one enquiry.
     const event = { id: c.id, source: 'chat', receivedAt: c.startedAt, body: JSON.stringify(body) };
     await this.env.RELAY_KV.put(`fm:${c.id}`, JSON.stringify(await sealEvent(this.env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });

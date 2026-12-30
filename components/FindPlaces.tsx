@@ -34,7 +34,7 @@ export default function FindPlaces({ me, onAdded, onOpenContact }: { me: { id?: 
     try {
       const all = spot ? [spot] : await findSpots(where);
       if (mine !== turn.current) return;
-      if (!all.length) return setNote({ ok: false, text: 'Biscuit doesn’t know that place. Try a nearby town, or the first half of a postcode such as WA1. In Northern Ireland, use a postcode.' });
+      if (!all.length) return setNote({ ok: false, text: 'Biscuit CRM doesn’t know that place. Try a nearby town, or the first half of a postcode such as WA1. In Northern Ireland, use a postcode.' });
       if (all.length > 1) return setSpots(all);
       const r = await findNear({ kinds, lat: all[0].lat, lon: all[0].lon, miles }, undefined, { signal: stop.signal, onWait: (s) => { if (mine === turn.current) setBusy(`The map is busy. Trying again in ${s} seconds. This can take a minute or two.`); } });
       if (mine === turn.current) setGot({ at: all[0].label, ...r });
@@ -61,7 +61,7 @@ export default function FindPlaces({ me, onAdded, onOpenContact }: { me: { id?: 
       {spots.length > 0 && <div className="space-y-2"><p className="text-xs text-slate-300">Which one?</p><ul aria-label="Which place" className="flex flex-wrap gap-2">{spots.map((s) => <li key={s.label}><button onClick={() => search(s)} className={`${btn} border border-slate-700 text-slate-200`}>{s.label}</button></li>)}</ul></div>}
       {got && <>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-300">
-          <p role="status" className="mr-auto">{n(list.length)} near {got.at}.{hidden > 0 && ` ${hidden} more hidden by the boxes here.`}{list.length > fresh.length && ` ${list.length - fresh.length} already ${list.length - fresh.length === 1 ? 'a customer' : 'customers'}.`}{got.full && ' There are more than Biscuit can show: try a smaller distance.'}</p>
+          <p role="status" className="mr-auto">{n(list.length)} near {got.at}.{hidden > 0 && ` ${hidden} more hidden by the boxes here.`}{list.length > fresh.length && ` ${list.length - fresh.length} already ${list.length - fresh.length === 1 ? 'a customer' : 'customers'}.`}{got.full && ' There are more than Biscuit CRM can show: try a smaller distance.'}</p>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={reach} onChange={(e) => setReach(e.target.checked)} /> Only with a phone, email or website</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={chains} onChange={(e) => setChains(e.target.checked)} /> Show big chains</label>
         </div>

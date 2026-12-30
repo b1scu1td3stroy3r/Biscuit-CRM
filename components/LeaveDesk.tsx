@@ -122,7 +122,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
     setForm({ ...form, startDate: '', endDate: '', halfStart: false, halfEnd: false, notes: '' });
     if (autoApprove) return setMsg({ kind: 'ok', text: `Booked: ${fmtDays(check.days)}. Nobody above you needs to approve it.` });
     if (!approver) return setMsg({ kind: 'ok', text: 'Asked. This computer doesn’t know who your managers are yet, so nobody has been told. It reaches them through team sync.' });
-    const link = await notify(approver?.email, `Leave request from ${meNow.name}: ${ukDate(form.startDate)} to ${ukDate(form.endDate)}`, `${meNow.name} has asked for ${form.leaveType.toLowerCase()}: ${fmtDays(check.days)}, ${ukDate(form.startDate)} to ${ukDate(form.endDate)}.${form.notes ? `\n\nNote: ${form.notes}` : ''}\n\nApprove or decline it in Biscuit: Employee Hub → Leave.`);
+    const link = await notify(approver?.email, `Leave request from ${meNow.name}: ${ukDate(form.startDate)} to ${ukDate(form.endDate)}`, `${meNow.name} has asked for ${form.leaveType.toLowerCase()}: ${fmtDays(check.days)}, ${ukDate(form.startDate)} to ${ukDate(form.endDate)}.${form.notes ? `\n\nNote: ${form.notes}` : ''}\n\nApprove or decline it in Biscuit CRM: Employee Hub → Leave.`);
     setMsg({ kind: 'ok', text: `Sent to ${approver?.name} for approval${id ? '' : ''}.${link ? ' Let them know:' : approver?.email && mail.canSend ? ' They have been emailed.' : ''}`, mailto: link });
   };
 
@@ -138,7 +138,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
     }
     await db.leaveRequests.update(r.id, { status: approve ? 'Approved' : 'Declined', reviewedBy: meNow.name, reviewedAt: new Date().toISOString(), decisionNote: note || undefined });
     const requester = staff.find(s => isMine(r, s));
-    const link = await notify(requester?.email, `Your leave ${approve ? 'is approved' : 'was declined'}: ${ukDate(r.startDate)} to ${ukDate(r.endDate)}`, `${meNow.name} has ${approve ? 'approved' : 'declined'} your ${String(r.leaveType || 'leave').toLowerCase()} from ${ukDate(r.startDate)} to ${ukDate(r.endDate)} (${fmtDays(r.days)}).${note ? `\n\nNote: ${note}` : ''}${approve ? '\n\nIt will be added to your calendar next time you open Biscuit.' : ''}`);
+    const link = await notify(requester?.email, `Your leave ${approve ? 'is approved' : 'was declined'}: ${ukDate(r.startDate)} to ${ukDate(r.endDate)}`, `${meNow.name} has ${approve ? 'approved' : 'declined'} your ${String(r.leaveType || 'leave').toLowerCase()} from ${ukDate(r.startDate)} to ${ukDate(r.endDate)} (${fmtDays(r.days)}).${note ? `\n\nNote: ${note}` : ''}${approve ? '\n\nIt will be added to your calendar next time you open Biscuit CRM.' : ''}`);
     setMsg({ kind: 'ok', text: `${approve ? 'Approved' : 'Declined'}.${link ? ' Let them know:' : requester?.email && mail.canSend ? ` ${requester.name} has been emailed.` : ''}`, mailto: link });
   };
 
@@ -150,8 +150,8 @@ export default function LeaveDesk({ me, canManage }: Props) {
     const eventId = (await db.leaveRequests.get(r.id))?.calendarEventId;
     if (eventId && !(await removeLeaveEntry(await calendarToken(), eventId))) {
       const entry = `“Out of office: ${meNow.name}” on ${ukDate(r.startDate)}`;
-      if (!confirm(`Biscuit couldn’t take this leave out of your calendar.\n\nCancel the leave anyway? You’d need to delete ${entry} from your calendar yourself.`)) {
-        return setMsg({ kind: 'error', text: 'Not cancelled: Biscuit couldn’t take it out of your calendar. Check you’re online and signed in with the account you booked it with, then try again.' });
+      if (!confirm(`Biscuit CRM couldn’t take this leave out of your calendar.\n\nCancel the leave anyway? You’d need to delete ${entry} from your calendar yourself.`)) {
+        return setMsg({ kind: 'error', text: 'Not cancelled: Biscuit CRM couldn’t take it out of your calendar. Check you’re online and signed in with the account you booked it with, then try again.' });
       }
       await db.leaveRequests.delete(r.id);
       return setMsg({ kind: 'error', text: `Leave cancelled, but it’s still in your calendar. Delete ${entry} there.` });
@@ -270,7 +270,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
                   <div className="text-xs">
                     <div className="text-white font-semibold">{r.employeeName} · {r.leaveType || 'Leave'} · {fmtDays(r.days)}</div>
                     <div className="text-[11px] text-slate-400">{ukDate(r.startDate)} to {ukDate(r.endDate)}{r.notes ? ` · ${r.notes}` : ''}</div>
-                    {typeIsPrivate(r) && <div className="text-[10px] text-slate-400">The type and any note are private to {r.employeeName}. Biscuit checked their allowance when they asked.</div>}
+                    {typeIsPrivate(r) && <div className="text-[10px] text-slate-400">The type and any note are private to {r.employeeName}. Biscuit CRM checked their allowance when they asked.</div>}
                     {b && fromAllowance(r) && <div className={`text-[10px] ${r.days > b.remaining ? 'text-rose-300' : 'text-slate-500'}`}>{fmtDays(b.remaining)} left before this</div>}
                     {clashes.length > 0 && <div className="text-[10px] text-amber-300">Also off then: {clashes.map(c => c.employeeName).join(', ')}</div>}
                   </div>
@@ -350,7 +350,7 @@ function LeaveSettingsModal({ settings, staff, onClose, onSave }: { settings: Le
           <fieldset className="space-y-2 rounded-xl border border-slate-800 p-3 text-xs text-slate-300">
             <legend className="px-1 text-slate-400">Public holidays{country() !== 'XX' && ` in ${here().name}`}</legend>
             {named.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1.5">{named.map(name => <label key={name} className="flex items-center gap-1.5"><input type="checkbox" checked={!s.holidaysWorked?.includes(name)} onChange={e => setS({ ...s, holidaysWorked: e.target.checked ? (s.holidaysWorked || []).filter(x => x !== name) : [...(s.holidaysWorked || []), name] })} /> {name}</label>)}</div>}
-            <p className="text-slate-400">{named.length ? 'Untick any you work. These are the ones the whole country shares, so add your state’s, province’s or region’s below.' : 'Biscuit doesn’t know the holidays where you are, so add them below.'}</p>
+            <p className="text-slate-400">{named.length ? 'Untick any you work. These are the ones the whole country shares, so add your state’s, province’s or region’s below.' : 'Biscuit CRM doesn’t know the holidays where you are, so add them below.'}</p>
             <div className="flex flex-wrap items-end gap-2">
               <label className="space-y-1 text-[11px] text-slate-400">Another day you’re closed<input type="date" className={input} value={closed} onChange={e => setClosed(e.target.value)} /></label>
               <button type="button" disabled={!closed || s.closedOn?.includes(closed)} onClick={() => { setS({ ...s, closedOn: [...(s.closedOn || []), closed].sort() }); setClosed(''); }} className={`${btn} bg-slate-800 text-slate-200 disabled:opacity-50`}>Add</button>
@@ -358,7 +358,7 @@ function LeaveSettingsModal({ settings, staff, onClose, onSave }: { settings: Le
             {!!s.closedOn?.length && <ul className="flex flex-wrap gap-2">{s.closedOn.map(d => <li key={d} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1">{ukDate(d)}<button type="button" aria-label={`Remove ${ukDate(d)}`} onClick={() => setS({ ...s, closedOn: s.closedOn!.filter(x => x !== d) })}><X className="h-3 w-3" /></button></li>)}</ul>}
           </fieldset>
         )}
-        <p className="text-[10px] text-slate-500">{inUk ? 'UK law gives full-time staff at least 5.6 weeks (28 days on a five-day week), which can include bank holidays. Part-time staff get the same pro rata: Biscuit works that out from their working days unless you set a figure.' : 'Biscuit starts with 28 days a year, which is the least in the UK. Set what your own law and contracts say. Part-time staff get the same pro rata, unless you set a figure.'}</p>
+        <p className="text-[10px] text-slate-500">{inUk ? 'UK law gives full-time staff at least 5.6 weeks (28 days on a five-day week), which can include bank holidays. Part-time staff get the same pro rata: Biscuit CRM works that out from their working days unless you set a figure.' : 'Biscuit CRM starts with 28 days a year, which is the least in the UK. Set what your own law and contracts say. Part-time staff get the same pro rata, unless you set a figure.'}</p>
         <div className="overflow-x-auto rounded-xl border border-slate-800 max-h-72">
           <table className="w-full text-left text-xs text-slate-300">
             <thead className="bg-slate-950 text-slate-400 border-b border-slate-800"><tr><th className="py-2 px-3">Person</th><th className="py-2 px-3">Working days</th><th className="py-2 px-3">Days a year</th><th className="py-2 px-3">Carried over</th></tr></thead>

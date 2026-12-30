@@ -64,7 +64,7 @@ describe('what someone without the books does', () => {
     expect(note.refundDue).toBe(36);
     await sam.db.expenseClaims.put({ id: 'c1', number: 'EXP-1', employeeName: 'Al', status: 'submitted', createdAt: '2026-12-01', updatedAt: '2026-12-01', lines: [{ id: 'l1', kind: 'receipt', type: 'travel', date: '2026-12-01', description: 'Train', gross: 24, vat: 0 }] } as any);
     await sam.claims.approveClaim('c1', 'Sam');
-    expect(await sam.held()).toEqual([0, 0, 0, 0]);
+    expect(await sam.held()).toEqual([0, 0, 0, 0, 0]);
     expect((await sam.db.invoices.get('i1'))!.status).toBe('paid');
 
     for (let i = 0; i < 2; i++) { await sam.run(); await jo.run(); }
@@ -74,7 +74,7 @@ describe('what someone without the books does', () => {
     const books = jo.ledger.ledgerStatements(await jo.db.journalEntries.toArray());
     expect(books.revenue).toBe(270); // 100 + 200 - 30, and nothing for the void
     for (let i = 0; i < 2; i++) { await jo.run(); await sam.run(); }
-    expect(await sam.held()).toEqual([0, 0, 0, 0]);
+    expect(await sam.held()).toEqual([0, 0, 0, 0, 0]);
     expect(words('co')).not.toMatch(/"entityType":"(journalEntry|transaction|bankLine|ledgerSharing)"/);
   });
 
@@ -97,7 +97,7 @@ describe('what someone without the books does', () => {
     await expect(sam.team.shareBankRule({ on: true, owners: {}, name: 'Sam' })).rejects.toThrow(/Money.*Ask Jo/);
     // Anything that isn't expected to try is stopped, rather than leaving half a ledger.
     for (const t of sam.money.MONEY_TABLES) { await expect(sam.db.table(t).add({ id: `x-${t}` })).rejects.toThrow(ask); await expect(sam.db.table(t).bulkPut([{ id: `y-${t}` }])).rejects.toThrow(); }
-    expect(await sam.held()).toEqual([0, 0, 0, 0]);
+    expect(await sam.held()).toEqual([0, 0, 0, 0, 0]);
   });
 
   it('isn’t told that things are missing from books it hasn’t got, even with sync paused', async () => {
@@ -110,11 +110,13 @@ describe('what someone without the books does', () => {
   it('restoring a backup from before leaves the books out', async () => {
     const jo = await computer('jo', {});
     await jo.sale('i1'); await jo.pay('i1', 120);
+    await jo.db.projectCosts.add({ id: 'p1', name: 'Kitchen', parts: {}, other: [], createdAt: 'x', updatedAt: 'x' });
     jo.enter(); const snap = await jo.backup.buildSnapshot();
     expect((snap.tables.journalEntries as any[]).length).toBeGreaterThan(0);
+    expect(snap.tables.projectCosts).toHaveLength(1);
     const sam = await computer('sam', WITHOUT);
     await sam.backup.restoreSnapshot(snap);
-    expect([await sam.db.invoices.count(), ...(await sam.held())]).toEqual([1, 0, 0, 0, 0]);
+    expect([await sam.db.invoices.count(), ...(await sam.held())]).toEqual([1, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -151,7 +153,7 @@ describe('figures', () => {
 });
 
 describe('every screen that reads the books', () => {
-  const TABLES = /journalEntries|bankLines|financialTransactions|giftAidClaims/;
+  const TABLES = /journalEntries|bankLines|financialTransactions|giftAidClaims|projectCosts/;
   it('knows what to do without them', () => {
     const screens = readdirSync('components').filter((f) => /\.tsx?$/.test(f)).filter((f) => TABLES.test(readFileSync(join('components', f), 'utf8')));
     expect(screens.length).toBeGreaterThan(15);

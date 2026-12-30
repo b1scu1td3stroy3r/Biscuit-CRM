@@ -1,0 +1,82 @@
+import { expect, Page, test } from '@playwright/test';
+import { ownBusiness, rows, watch } from './help';
+
+/** A customer, what they were invoiced, a bill, some time, and last month's books. */
+const seed = (page: Page) => page.evaluate(async () => {
+  const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const now = new Date(), last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10)).toISOString().slice(0, 10);
+  for (const d of await indexedDB.databases()) {
+    if (!d.name?.startsWith('biscuit_crm_db')) continue;
+    const db = await done(indexedDB.open(d.name)), t = db.transaction(['contacts', 'invoices', 'financialTransactions', 'timeEntries', 'journalEntries'], 'readwrite');
+    await done(t.objectStore('contacts').put({ id: 60, accountNumber: 'A1', name: 'Pat', company: 'Oak <b>Café</b>', email: '', stage: 'Sales' }));
+    await done(t.objectStore('invoices').put({ id: 'inv-1', number: 'NEW-1', contactId: 60, customerName: 'Oak <b>Café</b>', customerEmail: '', issueDate: last, dueDate: last, termsDays: 0, currency: 'GBP', fxRate: 1, status: 'sent', lines: [{ description: 'Kitchen', quantity: 1, unitPrice: 400, vatCode: 'standard' }], payments: [], createdAt: last, updatedAt: last }));
+    await done(t.objectStore('financialTransactions').put({ id: 'bill-1', type: 'outgoing', category: 'Supplier Payable', reference: 'B1', counterparty: 'Timber Ltd', invoiceNumber: 'T-77', invoiceDate: last, grossAmount: 840, vatAmount: 140, netAmount: 700, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: last }));
+    await done(t.objectStore('timeEntries').put({ id: 'time-1', employeeName: 'Ann', contactId: 60, date: last, minutes: 600, note: 'Fitting', billable: false, createdAt: last, updatedAt: last }));
+    for (const [debitAccount, creditAccount, amount] of [['1200 Bank Current Account', '4000 Sales Revenue', 5000], ['5000 Cost of Sales / Expense', '1200 Bank Current Account', 2000], ['7100 Rent and Rates', '1200 Bank Current Account', 1000]] as const) await done(t.objectStore('journalEntries').add({ entryDate: last, reference: 'X', memo: '', debitAccount, creditAccount, amount }));
+    db.close();
+  }
+});
+
+test('a project’s costs are added up, and a decision is tried out first', async ({ page }) => {
+  const faults = watch(page), shot = (n: string) => (process.env.SHOT ? page.screenshot({ path: process.env.SHOT.replace('.png', `${n}.png`), fullPage: true }) : null);
+  await ownBusiness(page);
+  await seed(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  const money = () => page.getByRole('navigation').getByRole('button', { name: 'Money', exact: true }).click();
+  await money();
+  await page.getByRole('button', { name: /^Project costs/ }).click();
+  const list = page.getByRole('region', { name: 'Project costs' });
+  await list.getByRole('button', { name: 'Add a project' }).click();
+  await list.getByLabel('What’s the project?').fill('Café kitchen');
+  await list.getByRole('combobox', { name: 'Customer' }).selectOption({ label: 'Oak <b>Café</b>' });
+  await list.getByLabel(/^Agreed price/).fill('1000');
+  await list.getByLabel(/^What you expect it to cost/).fill('900');
+  await list.getByRole('button', { name: 'Save' }).click();
+  const one = page.getByRole('region', { name: 'Café kitchen' });
+  // Saved first, then shown as ticked.
+  const tick = async (name: RegExp) => { const box = one.getByRole('checkbox', { name }); await box.click(); await expect(box).toBeChecked(); };
+  await tick(/NEW-1/);
+  await one.getByRole('button', { name: 'Suppliers’ bills' }).click();
+  await tick(/T-77/);
+  await one.getByRole('button', { name: 'Time', exact: true }).click();
+  await tick(/Fitting/);
+  // Nobody's said what an hour costs, so it says so instead of calling it nothing.
+  await expect(one.getByText('Some costs are missing')).toBeVisible();
+  await one.getByRole('button', { name: 'Change', exact: true }).click();
+  await one.getByLabel(/^What an hour of work costs you/).fill('25');
+  await one.getByRole('button', { name: 'Save' }).click();
+  await expect(one.getByText('Some costs are missing')).toHaveCount(0);
+  await expect(one.getByText('It’s cost £50.00 more than you expected.')).toBeVisible();
+  await expect(one.getByText('£400.00 invoiced, £600.00 to go')).toBeVisible();
+  await one.getByLabel('What for').fill('Skip');
+  await one.getByLabel(/^Amount, before tax/).fill('100');
+  await one.getByRole('button', { name: 'Add the cost' }).click();
+  await expect(one.getByText('It’s cost £50.00 more than the price.')).toBeVisible();
+  await shot('1');
+  expect(await rows(page, 'projectCosts')).toMatchObject([{ name: 'Café kitchen', contactId: 60, price: 1000, rate: 25, parts: { invoice: ['inv-1'], bill: ['bill-1'], time: ['time-1'] }, other: [{ what: 'Skip', amount: 100 }] }]);
+
+  await money();
+  await page.getByRole('button', { name: /^What if/ }).click();
+  const what = page.getByRole('region', { name: 'What if' });
+  await what.getByLabel('New plan').fill('Take on an apprentice');
+  await what.getByRole('button', { name: 'Add', exact: true }).click();
+  await what.getByRole('combobox', { name: 'What changes?' }).selectOption('person');
+  await what.getByLabel(/^Their pay a year/).fill('24000');
+  await what.getByLabel(/^What you’d pay on top/).fill('3600');
+  await what.getByRole('button', { name: 'Add the change' }).click();
+  const answer = what.getByRole('group', { name: 'The answer' });
+  await expect(answer).toContainText('You’d be £27,600 worse off over 12 months: a loss of £3,600, instead of a profit of £24,000.');
+  await expect(answer).toContainText('The bank would run out in');
+  await what.getByRole('combobox', { name: 'What changes?' }).selectOption('price');
+  await what.getByRole('button', { name: 'Add the change' }).click();
+  await expect(what.getByRole('alert')).toContainText('Say how much');
+  await what.getByLabel(/^By how much/).fill('10');
+  await what.getByRole('button', { name: 'Add the change' }).click();
+  await expect(answer).toContainText('a profit of £2,400');
+  await shot('2');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await shot('3');
+  expect(faults).toEqual([]);
+});

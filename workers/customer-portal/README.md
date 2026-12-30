@@ -20,10 +20,10 @@ npx wrangler dev
 1. Turn on two-factor sign-in for your Cloudflare account. Whoever controls it can change the portal's code, and nothing else here stops that.
 2. `cp wrangler.toml.example wrangler.toml`, then `npx wrangler deploy`.
 3. `bash set-keys.sh`. It makes the publishing token, and stops if Cloudflare's logs aren't turned off.
-4. In Biscuit, go to Customer Services → Customer portal. Paste the portal's address and the token from `biscuit-portal-key.txt`, press **Connect**, then delete that file. Do the same on each computer that should keep pages up to date.
+4. In Biscuit CRM, go to Customer Services → Customer portal. Paste the portal's address and the token from `biscuit-portal-key.txt`, press **Connect**, then delete that file. Do the same on each computer that should keep pages up to date.
 5. Open the Worker's **Observability** page in the dashboard and check nothing appears there after you visit the portal.
 
-If the token gets out, delete `biscuit-portal-key.txt` if it's still there, run `set-keys.sh` again, and connect Biscuit with the new one. The old one stops working, and customers stay signed in.
+If the token gets out, delete `biscuit-portal-key.txt` if it's still there, run `set-keys.sh` again, and connect Biscuit CRM with the new one. The old one stops working, and customers stay signed in.
 
 ## Addresses
 
@@ -38,13 +38,13 @@ If the token gets out, delete `biscuit-portal-key.txt` if it's still there, run 
 | `GET, POST /new-link` | Anyone | Asks for a new link. The answer is the same whoever asks |
 | `GET /in/<link>` | Anyone with an unused link | A page with one button. Opening it uses nothing up |
 | `POST /in/<link>` | Anyone with an unused link | Signs the device in and uses the link up |
-| `GET, DELETE /api/customers/<id>` | Biscuit | Lists links and devices, or removes the customer |
-| `PUT, DELETE /api/customers/<id>/access/<id>` | Biscuit | Adds a link, or removes a link or device |
-| `PUT /api/customers/<id>/access/<id>/copy` | Biscuit | Replaces the locked copy for one link or device |
-| `GET /api/customers/<id>/files`, `GET, PUT, DELETE …/files/<id>` | Biscuit | Puts locked files there, collects the customer's, or removes one |
-| `GET, DELETE /api/customers/<id>/talks…` | Biscuit | Collects what a customer wrote in a conversation |
-| `GET, DELETE /api/customers/<id>/sends…`, `DELETE …/answers/<quote>` | Biscuit | Collects what a customer sent, or lets them answer a quote again |
-| `GET, DELETE /api/customers/<id>/orders…` | Biscuit | Collects orders. Separate, so an older Biscuit can't delete one it doesn't understand |
-| `GET, DELETE /api/inbox…` | Biscuit | Which customers have sent something, and requests for new links |
+| `GET, DELETE /api/customers/<id>` | Biscuit CRM | Lists links and devices, or removes the customer |
+| `PUT, DELETE /api/customers/<id>/access/<id>` | Biscuit CRM | Adds a link, or removes a link or device |
+| `PUT /api/customers/<id>/access/<id>/copy` | Biscuit CRM | Replaces the locked copy for one link or device |
+| `GET /api/customers/<id>/files`, `GET, PUT, DELETE …/files/<id>` | Biscuit CRM | Puts locked files there, collects the customer's, or removes one |
+| `GET, DELETE /api/customers/<id>/talks…` | Biscuit CRM | Collects what a customer wrote in a conversation |
+| `GET, DELETE /api/customers/<id>/sends…`, `DELETE …/answers/<quote>` | Biscuit CRM | Collects what a customer sent, or lets them answer a quote again |
+| `GET, DELETE /api/customers/<id>/orders…` | Biscuit CRM | Collects orders. Separate, so an older Biscuit CRM can't delete one it doesn't understand |
+| `GET, DELETE /api/inbox…` | Biscuit CRM | Which customers have sent something, and requests for new links |
 
-Biscuit's requests carry the publishing token. It can't read a copy or open a link.
+Biscuit CRM's requests carry the publishing token. It can't read a copy or open a link.

@@ -151,7 +151,7 @@ function creditors(d: MonthEndData, live: JournalEntry[], ever: JournalEntry[], 
     if (inBooks !== owed) odd.push({ what: `${ref}, ${b.counterparty}: the bill and the ledger differ`, p: inBooks - owed });
   }
   const opening = -total(live.filter((e) => e.reference === 'OPENING'), at);
-  const explained: Reason[] = opening ? [{ what: 'Owed to suppliers when you moved to Biscuit, which has no bills here', amount: pounds(opening) }] : [];
+  const explained: Reason[] = opening ? [{ what: 'Owed to suppliers when you moved to Biscuit CRM, which has no bills here', amount: pounds(opening) }] : [];
   const refs = new Set(d.money.map((b) => billReference(b)));
   const groups = new Map<string, JournalEntry[]>();
   for (const e of live) if (moves(e, at) && e.reference !== 'OPENING' && !refs.has(e.reference)) groups.set(e.posting || e.reference, [...(groups.get(e.posting || e.reference) ?? []), e]);
@@ -225,7 +225,7 @@ export function monthEndCsv(m: MonthEnd, business: string, theirs: Record<string
     ['Bank'], ['', 'In the ledger', n(m.bank.ledger)], ['', `Not on the bank’s statement yet (${m.bank.unticked})`, n(pounds(pence(m.bank.statement) - pence(m.bank.ledger)))], ['', 'So the statement should say', n(m.bank.statement)],
     ...(statement === undefined ? [] : [['', 'The statement says', n(statement)], ['', 'Difference', n(pounds(pence(statement) - pence(m.bank.statement)))]]), [],
     ['Checks'], ...m.findings.flatMap((f) => [[f.ok ? 'OK' : 'Look at', f.what], ...(f.detail ?? []).map((x) => ['', x])]), [],
-    ['Figures', 'Biscuit', 'Other system', 'Difference'],
+    ['Figures', 'Biscuit CRM', 'Other system', 'Difference'],
     ...m.figures.map((f) => { const t = theirs[f.key]; return [f.label, n(f.value), t === undefined ? '' : n(t), t === undefined ? '' : n(pounds(pence(f.value) - pence(t)))]; }),
   ];
 }

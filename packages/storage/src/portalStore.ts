@@ -196,7 +196,7 @@ export const MAX_ASKS = 100;
 /** From one network address in 10 minutes. */
 export const ASKS_EACH = 5;
 const ASK_WINDOW = 10 * 60_000;
-export interface InboxItem { id: string; kind: 'ring' | 'order' | 'talk' | 'ask'; body: string; at: number }
+export interface InboxItem { id: string; kind: 'ring' | 'order' | 'talk' | 'ask' | 'sold' | 'loose' | 'question'; body: string; at: number }
 
 /**
  * One for the whole portal. Biscuit looks here every minute, instead of at every
@@ -210,11 +210,30 @@ export class InboxStore {
   private run(query: string, ...values: unknown[]) { return this.storage.sql.exec(query, ...values).toArray(); }
   private used() { return this.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'items'").length > 0; }
 
-  private async add(id: string, kind: InboxItem['kind'], body: string) {
+  private async begin() {
     this.run('CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)');
     this.run('CREATE TABLE IF NOT EXISTS hits (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires INTEGER NOT NULL)');
-    this.run('INSERT INTO items (id, kind, body, at) VALUES (?, ?, ?, ?)', id, kind, body, this.now());
     if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm(this.now() + DAY);
+  }
+  private async add(id: string, kind: InboxItem['kind'], body: string) {
+    await this.begin();
+    this.run('INSERT INTO items (id, kind, body, at) VALUES (?, ?, ?, ?)', id, kind, body, this.now());
+  }
+  /** Something about a course that's been paid for: whose, or money that isn't for any order. Heard about twice, it's still one. */
+  async money(id: string, kind: 'sold' | 'loose' | 'question', body: string) {
+    await this.begin();
+    this.run('INSERT OR IGNORE INTO items (id, kind, body, at) VALUES (?, ?, ?, ?)', id, kind, body, this.now());
+  }
+  /** One kind at a time, so a lot of one can't hide another. */
+  only(...kinds: InboxItem['kind'][]): InboxItem[] { return this.used() ? (this.run(`SELECT id, kind, body, at FROM items WHERE kind IN (${kinds.map(() => '?').join()}) ORDER BY at, id LIMIT 200`, ...kinds) as unknown as InboxItem[]) : []; }
+  /** Whether somebody can do something again so soon. `who` is a keyed hash, as below. */
+  async allow(who: string, most: number): Promise<boolean> {
+    const [hit] = this.used() ? this.run('SELECT n FROM hits WHERE key = ? AND expires > ?', who, this.now()) : [], n = Number(hit?.n) || 0;
+    if (n >= most) return false;
+    await this.begin();
+    if (n) this.run('UPDATE hits SET n = ? WHERE key = ?', n + 1, who);
+    else this.run('INSERT INTO hits (key, n, expires) VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET n = 1, expires = excluded.expires', who, this.now() + ASK_WINDOW);
+    return true;
   }
   ring(id: string, customer: string, kind: 'ring' | 'order' | 'talk' = 'ring') { return this.add(id, kind, customer); }
 
@@ -233,7 +252,8 @@ export class InboxStore {
   done(id: string) { if (this.used()) this.run('DELETE FROM items WHERE id = ?', id); }
   async sweep(): Promise<void> {
     if (!this.used()) return;
-    this.run('DELETE FROM items WHERE at <= ?', this.now() - SEND_LIFE);
+    // Money and questions about courses are kept until Biscuit has them, however long that takes.
+    this.run("DELETE FROM items WHERE at <= ? AND kind NOT IN ('sold', 'loose', 'question')", this.now() - SEND_LIFE);
     this.run('DELETE FROM hits WHERE expires <= ?', this.now());
     if (this.run('SELECT id FROM items UNION ALL SELECT key FROM hits').length) await this.storage.setAlarm(this.now() + DAY);
     else await this.storage.deleteAll();

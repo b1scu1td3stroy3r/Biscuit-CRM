@@ -40,6 +40,7 @@ import InvoicesDesk from '../components/InvoicesDesk';
 import { loadViewChoice, saveViewChoice, screenFor, startsSimple } from '../packages/storage/src/simpleView';
 import SampleBanner from '../components/SampleBanner';
 import Companies, { CompanyBadge } from '../components/Companies';
+import Setups from '../components/Setups';
 import { myCompanies } from '../packages/storage/src/companySwitch';
 import { HOME_EVENT } from '../packages/storage/src/homeCurrencyStore';
 import { savedDetails } from '../packages/storage/src/invoiceSettings';
@@ -61,6 +62,7 @@ import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startPortal } from '../packages/storage/src/portalClient';
+import { startMembers } from '../packages/storage/src/memberClient';
 import { startSubs } from '../packages/storage/src/subscriptionStore';
 import { startCharging } from '../packages/storage/src/savedCards';
 import { startAutomations } from '../packages/storage/src/automationRunner';
@@ -74,7 +76,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
   ShieldCheck, Zap, Database, Building2, ClipboardList, Hammer, Headphones, Calendar as CalendarIcon, 
   FileText, CheckCircle2, Loader2, FolderCheck, Plus, Search, 
-  RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
+  BadgeCheck, RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
   Cloud, CloudOff, Hash, Users, Download, FileSpreadsheet, AlertTriangle, AlertCircle, Timer,
   Target, RotateCcw, Laptop, Briefcase, HeartHandshake, LifeBuoy, Megaphone, Wrench, PoundSterling, Crown,
@@ -123,6 +125,7 @@ import { migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
 import MakingDesk from '../components/MakingDesk';
+import QualityDesk from '../components/QualityDesk';
 import TeamForms from '../components/TeamForms';
 import ManagementTools from '../components/ManagementTools';
 import QuotesDesk from '../components/QuotesDesk';
@@ -160,7 +163,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'quality' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const SEARCH_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
@@ -184,14 +187,14 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'jobs', 'warehouse', 'making', 'table', 'gantt', 'hub']
+    allowedTabs: ['operations', 'jobs', 'warehouse', 'making', 'quality', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
     icon: Building2,
     color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
     defaultTab: 'procurement',
-    allowedTabs: ['procurement', 'warehouse', 'making', 'table', 'gantt', 'hub']
+    allowedTabs: ['procurement', 'warehouse', 'making', 'quality', 'table', 'gantt', 'hub']
   },
   'Customer Services': {
     label: 'Customer Services & Support',
@@ -416,6 +419,7 @@ function Dashboard() {
   const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [isStockHUDOpen, setIsStockHUDOpen] = useState(false);
   const [showCompanies, setShowCompanies] = useState(false);
+  const [showSetups, setShowSetups] = useState(false);
   // Joined a team that keeps its books in another currency: labels already on the page need it too.
   useEffect(() => { const again = () => window.setTimeout(() => window.location.reload(), 1500); window.addEventListener(HOME_EVENT, again); return () => window.removeEventListener(HOME_EVENT, again); }, []);
   // After restoring a backup, the name is in the records but not yet in this browser's settings.
@@ -608,7 +612,7 @@ function Dashboard() {
     } catch (wsErr) {
       console.warn('Workspace provisioning fallback:', wsErr);
       provisionedRef.current = false;
-      setSignInError('Signed in with Google, but Biscuit could not set up your workspace. Try again.');
+      setSignInError('Signed in with Google, but Biscuit CRM could not set up your workspace. Try again.');
     } finally {
       setIdentityPending(false);
     }
@@ -654,7 +658,7 @@ function Dashboard() {
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
   useEffect(() => (identity ? startApi() : undefined), [!!identity]);
-  useEffect(() => (identity ? startMailbox(() => loadIdentity()?.name || 'Biscuit') : undefined), [!!identity]);
+  useEffect(() => (identity ? startMailbox(() => loadIdentity()?.name || 'Biscuit CRM') : undefined), [!!identity]);
   useEffect(() => (identity ? startChatServices() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
@@ -662,6 +666,7 @@ function Dashboard() {
 
   // Customers' own pages (Customer Services → Customer portal). Nothing is sent without a portal connected.
   useEffect(() => (identity ? startPortal() : undefined), [!!identity]);
+  useEffect(() => (identity ? startMembers() : undefined), [!!identity]);
 
   const handleChooseRole = (role: DepartmentRole) => {
     if (!identity) return;
@@ -756,7 +761,7 @@ function Dashboard() {
     if (!result) return;
     const messages: Record<string, string> = {
       connected: 'Microsoft 365 is connected. OneDrive backups will now run every ten minutes.',
-      org_approved: 'Biscuit is now approved for your whole organisation. Colleagues can sign in without asking an admin.',
+      org_approved: 'Biscuit CRM is now approved for your whole organisation. Colleagues can sign in without asking an admin.',
       cancelled: 'Microsoft sign-in was cancelled.',
       invalid_state: 'Microsoft sign-in could not be verified. Please try again.',
       not_configured: 'Microsoft sign-in is not set up on this server yet.',
@@ -1240,7 +1245,7 @@ function Dashboard() {
       ...(hasTill ? [more('Till', 'till', 'Sell over the counter, for cash or card')] : []),
       more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
       more('Calls', 'telephony', 'Dial, and log what was said'),
-      { label: 'Biscuit Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
+      { label: 'Call Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
       more('Quick actions', 'templates', 'Type / and a word to write it for you'),
       { label: 'Customer inbox', text: 'Enquiries, chats and tickets in one place', view: 'customer-services', onPick: () => { setTicketsAsked(0); goTo('customer-services'); } },
@@ -1252,6 +1257,7 @@ function Dashboard() {
       more('Orders to send out', 'operations', 'Pick, pack and dispatch'),
       more('Warehouse', 'warehouse', 'Scan, shelves, batches and expiry dates'),
       more('Making', 'making', 'Recipes, what’s being made and what to order'),
+      more('Quality', 'quality', 'What went wrong, why, and whether the fix worked'),
       { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
       more('Full accounts', 'finance', `Ledger, bills, bank and ${taxWord()}`),
     ] },
@@ -1267,6 +1273,7 @@ function Dashboard() {
       more('Add your team', 'roster', 'When you take someone on'),
       more('Rota, leave, handbook and training', 'hub'),
       ...(isSample() ? [] : [{ label: 'Your companies', text: 'Run more than one, kept completely apart', onPick: () => setShowCompanies(true) }]),
+      ...(!isSample() && canAccessManagerHub(currentProfile) ? [{ label: 'Set-ups to reuse', text: 'Save how this one’s set up, and start another from it', onPick: () => setShowSetups(true) }] : []),
       { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
       more('Scam check', 'scam-check', 'Not sure about an email or call?'),
       more('Help and support', 'it_helpdesk'),
@@ -1310,7 +1317,8 @@ function Dashboard() {
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
       <ScreenName name={screenName} />
       <SampleBanner onLeave={handleSignOut} />
-      <Companies open={showCompanies} onClose={() => setShowCompanies(false)} />
+      <Companies open={showCompanies} onClose={() => setShowCompanies(false)} onSetups={isSample() ? undefined : () => { setShowCompanies(false); setShowSetups(true); }} />
+      {showSetups && <Setups onClose={() => setShowSetups(false)} />}
       {simple ? (
         <>
           <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode === 'boards' && ownApp ? `boards:${ownApp}` : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
@@ -1694,7 +1702,7 @@ function Dashboard() {
                       viewMode === 'intelligence' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
                     }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-slate-400" /> Biscuit Intelligence
+                    <Sparkles className="w-3.5 h-3.5 text-slate-400" /> Call Intelligence
                   </button>
                 )}
 
@@ -1849,6 +1857,15 @@ function Dashboard() {
           </button>
         )}
 
+        {(isMD || allowedTabs.includes('quality')) && (
+          <button
+            onClick={() => setViewMode('quality')} aria-current={viewMode === 'quality' ? 'page' : undefined}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'quality' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <BadgeCheck className="w-3.5 h-3.5 text-indigo-400" /> Quality
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
             onClick={() => setViewMode('warehouse')} aria-current={viewMode === 'warehouse' ? 'page' : undefined}
@@ -1997,7 +2014,7 @@ function Dashboard() {
         />
       )}
 
-      {/* Screen: Biscuit Intelligence. For anyone who makes calls. */}
+      {/* Screen: Call Intelligence. For anyone who makes calls. */}
       {viewMode === 'intelligence' && (isMD || allowedTabs.includes('telephony')) && (
         <CallIntelligence me={currentProfile} contacts={contacts} openId={callToOpen} onOpenContact={(c) => setSelectedDealForDrawer(c)} />
       )}
@@ -2097,6 +2114,7 @@ function Dashboard() {
       )}
 
       {/* Screen: Making */}
+      {viewMode === 'quality' && (isMD || allowedTabs.includes('quality')) && <QualityDesk by={currentProfile?.name || senderName || ''} />}
       {viewMode === 'making' && (isMD || allowedTabs.includes('making')) && <MakingDesk by={currentProfile?.name || senderName || ''} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />}
 
       {/* Screen: Till. For everyone, once it's switched on in Business set-up. */}

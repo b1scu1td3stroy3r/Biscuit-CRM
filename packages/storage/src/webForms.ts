@@ -8,8 +8,9 @@
 // again in Biscuit when it's collected (webFormStore.ts).
 
 import { Booking, cleanBooking } from './booking';
+import { cleanResult, FormResult, NUMBER, RESULT, Shown } from './formResult';
 
-export type FieldType = 'text' | 'email' | 'phone' | 'long' | 'choice';
+export type FieldType = 'text' | 'email' | 'phone' | 'long' | 'choice' | 'number';
 export interface FormField { key: string; label: string; type: FieldType; required: boolean; options?: string[] }
 
 /** What the relay holds and anyone can see. */
@@ -28,10 +29,14 @@ export interface PublicForm {
   colour: string;
   /** Offer live chat, with the form as what people get when nobody's here (chatRelay.ts). */
   chat?: boolean;
+  /** Answer chats from the business's help articles first (chatAnswers.ts). */
+  answers?: boolean;
   /** Offer times to book as well (bookingRelay.ts). */
   booking?: Booking;
   /** A second version to try against this one (abTest.ts). */
   test?: FormTest;
+  /** A quiz or a calculator: what they're told once they've sent it (formResult.ts). */
+  result?: FormResult;
 }
 
 /** What's different in version B. */
@@ -70,8 +75,12 @@ export interface WebForm extends PublicForm {
 
 export interface Answer { key: string; label: string; value: string }
 /** One thing said in a chat: by the visitor, or by the business. */
-export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string }
-export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string; /** Which version of the page they had, during a test (abTest.ts). */ version?: string }
+export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string; /** Not a person: an answer from the help articles, or passing them on to somebody. */ auto?: 'answer' | 'handover'; /** Help articles to read. */ links?: { id: string; title: string }[] }
+/** Whether somebody's needed: an automatic reply that passes them on isn't an answer. */
+export const needsPerson = (lines: ChatLine[]): boolean => { const l = lines[lines.length - 1]; return !!l && (l.from === 'them' || l.auto === 'handover'); };
+/** What a line says, with the articles it offered. */
+export const lineText = (l: ChatLine): string => [l.text, ...(l.links || []).map((x) => `• ${x.title}`)].join('\n');
+export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; /** They said an automatic reply answered it. */ solved?: boolean; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string; /** Which version of the page they had, during a test (abTest.ts). */ version?: string; /** The funnel it was a page of (funnels.ts). */ funnel?: string }
 
 export const FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_FIELDS = 12;
@@ -98,7 +107,7 @@ export const POSTCODE_FIELD: FormField = { key: 'postcode', label: 'Your postcod
 export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] } {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const list = (v: unknown) => (Array.isArray(v) ? v : []);
-  const types: FieldType[] = ['text', 'email', 'phone', 'long', 'choice'];
+  const types: FieldType[] = ['text', 'email', 'phone', 'long', 'choice', 'number'];
   const fields = list(r.fields).slice(0, MAX_FIELDS).map((x: any): FormField => {
     const type = types.includes(x?.type) ? x.type : 'text';
     return { key: line(x?.key, 24), label: line(x?.label, 120), type, required: x?.required === true, ...(type === 'choice' ? { options: [...new Set(list(x?.options).slice(0, 20).map((o) => line(o, 80)).filter(Boolean))] } : {}) };
@@ -107,7 +116,7 @@ export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] 
     title: line(r.title, 120), intro: long(r.intro, 1500), points: list(r.points).slice(0, 6).map((p) => line(p, 160)).filter(Boolean), fields,
     button: line(r.button, 40) || 'Send', thanks: long(r.thanks, 500) || 'Thanks. We’ll be in touch soon.', business: line(r.business, 120),
     privacyUrl: line(r.privacyUrl, 300), marketing: line(r.marketing, 300), colour: /^#[0-9a-f]{6}$/i.test(String(r.colour)) ? String(r.colour) : '#1f2937',
-    ...(r.chat === true ? { chat: true } : {}),
+    ...(r.chat === true ? { chat: true, ...(r.answers === true ? { answers: true } : {}) } : {}),
   };
   const problems: string[] = [];
   const meet = cleanBooking(r.booking, line);
@@ -124,6 +133,13 @@ export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] 
   if (!fields.some((f) => f.key === 'name' && f.required)) problems.push('Ask for a name.');
   if (!byKey('email', 'email') && !byKey('phone', 'phone')) problems.push('Ask for an email address or a phone number, so you can reply.');
   if (new Set(fields.map((f) => f.key)).size !== fields.length || fields.some((f) => !/^[a-z0-9]{1,24}$/.test(f.key))) problems.push('Two questions have been given the same code. Remove one and add it again.');
+  if (fields.some((f) => f.key === RESULT)) problems.push('Two questions have been given the same code. Remove one and add it again.');
+  if (r.result) {
+    const { result, problems: bad } = cleanResult(r.result, fields, line, long);
+    if (result) form.result = result;
+    problems.push(...bad);
+    if (form.chat || form.booking || r.test) problems.push('A quiz or calculator can’t have live chat, bookings or a second version as well. Use another form for those.');
+  }
   fields.forEach((f, i) => {
     if (!f.label) problems.push(`Question ${i + 1} is empty.`);
     if (f.type === 'choice' && (f.options?.length || 0) < 2) problems.push(`“${f.label || `Question ${i + 1}`}” needs at least two choices.`);
@@ -151,6 +167,7 @@ export function checkAnswers(form: Pick<PublicForm, 'fields'>, get: (key: string
     if (f.type === 'email' && (!EMAIL.test(value) || value.length > 254)) errors[f.key] = 'That isn’t a complete email address.';
     const digits = value.replace(/(?:ext\.?|x)\s*\d+$/i, '').replace(/\D/g, '').length;
     if (f.type === 'phone' && (!/^\+?[\d\s().\-/]+((ext\.?|x)\s*\d+)?$/i.test(value) || digits < 6 || digits > 15)) errors[f.key] = 'That isn’t a phone number.';
+    if (f.type === 'number' && !NUMBER.test(value)) errors[f.key] = 'Type a number, such as 12 or 12.5.';
     if (f.type === 'choice' && !f.options?.includes(value)) errors[f.key] = 'Choose one from the list.';
     answers.push({ key: f.key, label: f.label, value });
   }
@@ -213,7 +230,7 @@ export function renderForm(form: PublicForm, o: PageOptions = {}): string {
     const attrs = `id="${id}" name="${id}"${f.required ? ' required' : ''}${bad ? ` aria-invalid="true" aria-describedby="${id}_e"` : ''}${auto[f.key] ? ` autocomplete="${auto[f.key]}"` : ''}`;
     const box = f.type === 'long' ? `<textarea ${attrs} rows="5" maxlength="${LONG}">${esc(v)}</textarea>`
       : f.type === 'choice' ? `<select ${attrs}><option value="">Choose…</option>${(f.options || []).map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`
-      : `<input ${attrs} type="${f.type === 'phone' ? 'tel' : f.type}" maxlength="${SHORT}" value="${esc(v)}">`;
+      : `<input ${attrs} type="${f.type === 'phone' ? 'tel' : f.type === 'number' ? 'text" inputmode="decimal' : f.type}" maxlength="${SHORT}" value="${esc(v)}">`;
     return `<label for="${id}">${esc(f.label)}${f.required ? '' : ' <span class="o">(optional)</span>'}</label>${box}${bad ? `<p class="e" id="${id}_e">${esc(bad)}</p>` : ''}`;
   }).join('');
   const notice = o.notice || (Object.keys(errors).length ? 'Some answers need another look.' : '');
@@ -223,3 +240,7 @@ export function renderForm(form: PublicForm, o: PageOptions = {}): string {
 }
 
 export const renderMessage = (title: string, text: string, colour = '#1f2937', embed = false, more = '') => shell(title, colour, embed, `<div class="card" role="status"><h1>${esc(title)}</h1>${paras(text)}${more}</div>`);
+
+/** What a quiz or calculator says, with the usual thanks under it. */
+export const renderResult = (form: Pick<PublicForm, 'colour' | 'thanks' | 'business'>, r: Shown, embed = false, next = '') =>
+  shell(`${r.title} | ${form.business}`, form.colour, embed, `<div class="card" role="status"><h1>${esc(r.title)}</h1>${paras(r.text)}<p class="o">${esc(form.thanks)}</p>${next ? `<p><a href="${esc(next)}">Carry on</a></p>` : ''}</div>`);

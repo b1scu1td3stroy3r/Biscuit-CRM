@@ -17,7 +17,7 @@
 
 ## Tax outside the UK
 
-Biscuit doesn't know another country's rules, so it adds no tax until you [type in your own rates](tax-rates.md). It makes no returns and does no payroll. See [home-currency.md](home-currency.md).
+Biscuit CRM doesn't know another country's rules, so it adds no tax until you [type in your own rates](tax-rates.md). It makes no returns and does no payroll. See [home-currency.md](home-currency.md).
 
 **The tax year** is the one for someone working for themselves. It's what Profit this tax year counts from. Reports and budgets start in the same month until you choose another under Budgets, which a company with its own year end should do.
 
@@ -25,9 +25,9 @@ Biscuit doesn't know another country's rules, so it adds no tax until you [type 
 
 Bank statements, imports and your own date fields are read the way your country writes them. A date you type that can't be right that way, such as 25/12/2026 in the US, is refused, not turned round.
 
-**A bank statement, or invoices from Xero or QuickBooks, is read the same way all through.** One day after the 12th, such as 25/12/2026, shows the whole file is day first, so that's how all of it is read, and Biscuit says so when you import a statement yourself. A file with some dates each way is refused.
+**A bank statement, or invoices from Xero or QuickBooks, is read the same way all through.** One day after the 12th, such as 25/12/2026, shows the whole file is day first, so that's how all of it is read, and Biscuit CRM says so when you import a statement yourself. A file with some dates each way is refused.
 
-**Canada uses both orders.** Biscuit reads month first, as most bank files there do. If yours is day first and has no day after the 12th in it, Biscuit can't tell, so check the first few lines after you import.
+**Canada uses both orders.** Biscuit CRM reads month first, as most bank files there do. If yours is day first and has no day after the 12th in it, Biscuit CRM can't tell, so check the first few lines after you import.
 
 ## Public holidays
 
@@ -36,16 +36,16 @@ The UK's come from gov.uk. The others are worked out from each country's rules, 
 - **Leave → Settings:** untick any you work, and add other days you're closed. In the US a business chooses which it takes.
 - **Not included:** state, province and regional holidays, such as the King's Birthday in Australia, Family Day in Canada and anniversary days in New Zealand.
 - Anzac Day on a weekend moves to Monday in New Zealand. In Australia that depends on the state, so add it if yours does.
-- Matariki is set by law, not by a rule. Biscuit has it up to 2038.
+- Matariki is set by law, not by a rule. Biscuit CRM has it up to 2038.
 
 ## Time zones
 
-The UK and Ireland each have one. For the others, choose it with the country, or later in **More → Your companies**. Biscuit suggests the one your computer's on.
+The UK and Ireland each have one. For the others, choose it with the country, or later in **More → Your companies**. Biscuit CRM suggests the one your computer's on.
 
 It decides what day it is, when shifts, booking hours, events and ticket hours start and end, and the hours of leave put in Outlook. Changing it moves nothing on the page: a shift at 9:00 is still at 9:00, on the new clock. **Publish your booking pages and events again** after changing it.
 
-- **Your relay has to be up to date.** One from before 28 December 2026 only knows UK time, so Biscuit won't publish a booking page or event to it from anywhere else. Deploy it again first. UK businesses don't need to.
-- **British Columbia and Alberta** stopped changing their clocks in 2026. A browser that doesn't know is an hour out there in winter, and Biscuit warns you when you choose either.
+- **Your relay has to be up to date.** One from before 28 December 2026 only knows UK time, so Biscuit CRM won't publish a booking page or event to it from anywhere else. Deploy it again first. UK businesses don't need to.
+- **British Columbia and Alberta** stopped changing their clocks in 2026. A browser that doesn't know is an hour out there in winter, and Biscuit CRM warns you when you choose either.
 - **One clock for each company.** A business with branches in two time zones has to pick one, or keep them as two companies.
 - Times things happened, such as when a message was sent, show on the clock of whoever's looking.
 - Website visits are counted in UK days.
@@ -59,7 +59,7 @@ It decides what day it is, when shifts, booking hours, events and ticket hours s
 
 ## With a team
 
-Everyone in a shared space has to be in a country with the same tax and the same order of dates. Like the currency, it's settled before a record goes either way, and a colleague joining with an empty Biscuit takes the space's.
+Everyone in a shared space has to be in a country with the same tax and the same order of dates. Like the currency, it's settled before a record goes either way, and a colleague joining with an empty Biscuit CRM takes the space's.
 
 Once there are amounts in a company, it can't move into or out of the UK, or between day first and month first. Old dates and tax would change. Add another company instead.
 

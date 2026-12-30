@@ -39,7 +39,7 @@ export function TrialView({ ledger, title = 'Trial balance' }: { ledger: Journal
     <section aria-label="Trial balance" className="space-y-4 text-slate-100">
       <div>
         <h3 className="text-base font-bold">{title}</h3>
-        <p className="max-w-2xl text-xs text-slate-400">A trial balance and every ledger entry for a period, as spreadsheets. They come from what’s recorded in Biscuit and haven’t been checked by an accountant.</p>
+        <p className="max-w-2xl text-xs text-slate-400">A trial balance and every ledger entry for a period, as spreadsheets. They come from what’s recorded in Biscuit CRM and haven’t been checked by an accountant.</p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="space-y-1 text-xs text-slate-300"><span className="block">From</span><input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} /></label>

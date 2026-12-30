@@ -14,7 +14,7 @@
 import { isSample } from './workspace';
 
 /** The tables that only hold what's in Money. Suppliers' bank details and who confirmed them are kept with the settings. */
-export const MONEY_TABLES: readonly string[] = ['journalEntries', 'bankLines', 'financialTransactions', 'giftAidClaims'];
+export const MONEY_TABLES: readonly string[] = ['journalEntries', 'bankLines', 'financialTransactions', 'giftAidClaims', 'projectCosts'];
 export const IN_MONEY_EVENT = 'biscuit-in-money';
 
 export interface InMoney {

@@ -15,6 +15,7 @@ import { cleanForm, FieldType, FormTest, FormField, MAX_FIELDS, renderForm, POST
 import { Booking, LENGTHS, newBooking, sayDay, sayTime } from '../packages/storage/src/booking';
 import { calendarChoices, calendarHere, chooseCalendar, sendBusyNow } from '../packages/storage/src/bookings';
 import { useOwnFields } from './OwnFields';
+import ResultEditor, { newCalc, newQuiz } from './ResultEditor';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { tagOf } from '../packages/storage/src/visits';
 import { bookingLink, chatCode, collectEnquiries, embedCode, endTest, Enquiry, loadOpenings, markSpam, newField, newWebForm, ownQuestion, publishForm, takeDown } from '../packages/storage/src/webFormStore';
@@ -23,7 +24,7 @@ const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-ce
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
 const card = 'p-4 rounded-xl border border-slate-800 bg-slate-900/60';
 const SOURCES = ['Website', 'Event', 'Social media', 'Advert', 'Other'];
-const TYPES: [FieldType, string][] = [['text', 'Short answer'], ['long', 'Long answer'], ['choice', 'Choice']];
+const TYPES: [FieldType, string][] = [['text', 'Short answer'], ['long', 'Long answer'], ['choice', 'Choice'], ['number', 'Number']];
 const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const GUIDE = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM/tree/main/workers/webhook-relay#deploy';
 
@@ -62,8 +63,8 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-xs text-slate-400 max-w-2xl">A form for your website, or a page of its own to link to. Each enquiry becomes a lead here. It waits, encrypted, on your own relay until Biscuit is next open, for up to 7 days.</p>
-        <button onClick={() => setEditing(newWebForm(business))} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><Plus className="w-3.5 h-3.5" /> New form</button>
+        <p className="text-xs text-slate-400 max-w-2xl">A form for your website, or a page of its own to link to. Each enquiry becomes a lead here. It waits, encrypted, on your own relay until Biscuit CRM is next open, for up to 7 days.</p>
+        <div className="flex flex-wrap gap-2"><button onClick={() => setEditing(newWebForm(business))} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><Plus className="w-3.5 h-3.5" /> New form</button><button onClick={() => setEditing(newQuiz(business))} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> New quiz</button><button onClick={() => setEditing(newCalc(business))} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> New calculator</button></div>
       </div>
       {note && <div role="status" className={`p-2.5 rounded-lg text-xs border ${note.ok ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30' : 'bg-rose-500/10 text-rose-200 border-rose-500/30'}`}>{note.text}</div>}
       {!relay && <ConnectRelay onDone={() => setRelay(true)} />}
@@ -75,7 +76,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
           {[...forms].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(f => (
             <article key={f.id} className={`${card} space-y-3`}>
               <div className="flex items-start justify-between gap-2">
-                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? ['Live', f.chat && 'with chat', f.booking && 'with bookings', f.test?.id && 'trying two versions'].filter(Boolean).join(', ') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
+                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? ['Live', f.chat && (f.answers ? 'with chat and automatic replies' : 'with chat'), f.booking && 'with bookings', f.result && (f.result.kind === 'quiz' ? 'a quiz' : 'a calculator'), f.test?.id && 'trying two versions'].filter(Boolean).join(', ') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
                 <button onClick={() => setEditing(f)} className={`${btn} bg-slate-800 text-slate-200`}>Edit</button>
               </div>
               {f.url ? (
@@ -161,7 +162,7 @@ function TestEditor({ f, set }: { f: WebForm; set: (p: Partial<WebForm>) => void
   const t = f.test, put = (p: Partial<FormTest>) => set({ test: { ...t!, ...p } });
   return (
     <section aria-label="Version B" className="p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300 space-y-2">
-      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={!!t} onChange={e => set({ test: e.target.checked ? newTest(f) : undefined })} /><span><b className="text-white">Try two versions</b><span className="block text-[10px] text-slate-500">About half your visitors get this version instead, and Biscuit shows which brings in more enquiries. Change one thing at a time, so you know what made the difference.</span></span></label>
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={!!t} onChange={e => set({ test: e.target.checked ? newTest(f) : undefined })} /><span><b className="text-white">Try two versions</b><span className="block text-[10px] text-slate-500">About half your visitors get this version instead, and Biscuit CRM shows which brings in more enquiries. Change one thing at a time, so you know what made the difference.</span></span></label>
       {t && <>
         <label className="block space-y-1">Heading in version B<input className={input} value={t.title} onChange={e => put({ title: e.target.value })} /></label>
         <label className="block space-y-1">Introduction in version B<textarea rows={3} className={input} value={t.intro} onChange={e => put({ intro: e.target.value })} /></label>
@@ -175,7 +176,7 @@ function TestEditor({ f, set }: { f: WebForm; set: (p: Partial<WebForm>) => void
 }
 
 /** The page's address with a name on it, so Results can tell one advert from another. */
-function TaggedLink({ url, booking }: { url: string; booking?: string }) {
+export function TaggedLink({ url, booking }: { url: string; booking?: string }) {
   const [open, setOpen] = useState(false), [name, setName] = useState('');
   const tag = tagOf(name);
   if (!open) return <button onClick={() => setOpen(true)} className={`${btn} bg-slate-800 text-slate-200`}>Link for an advert or post</button>;
@@ -189,7 +190,7 @@ function TaggedLink({ url, booking }: { url: string; booking?: string }) {
   );
 }
 
-function CopyButton({ label, text }: { label: string; text: string }) {
+export function CopyButton({ label, text }: { label: string; text: string }) {
   const [done, setDone] = useState(false);
   return <button onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 2000); } catch { prompt('Copy this:', text); } }} className={`${btn} bg-slate-800 text-slate-200`}>{done ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />} {done ? 'Copied' : label}</button>;
 }
@@ -208,7 +209,7 @@ export function ConnectRelay({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={connect} className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-2">
       <h3 className="text-sm font-bold text-amber-100 flex items-center gap-1.5"><Globe className="w-4 h-4" /> To go live, connect your relay</h3>
-      <p className="text-xs text-amber-100/90">Biscuit has no server of its own, so your forms run on your own free Cloudflare account. It’s a one-off job of about 10 minutes for someone who’s comfortable with a command line: <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="underline">set-up steps</a>. If you use incoming-call pop-ups, it’s the same relay.</p>
+      <p className="text-xs text-amber-100/90">Biscuit CRM has no server of its own, so your forms run on your own free Cloudflare account. It’s a one-off job of about 10 minutes for someone who’s comfortable with a command line: <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="underline">set-up steps</a>. If you use incoming-call pop-ups, it’s the same relay.</p>
       <div className="grid sm:grid-cols-3 gap-2">
         <input required aria-label="Relay address" className={input} placeholder="https://….workers.dev" value={s.url} onChange={e => setS({ ...s, url: e.target.value })} />
         <input required aria-label="PULL_TOKEN" type="password" autoComplete="off" className={input} placeholder="PULL_TOKEN" value={s.pullToken} onChange={e => setS({ ...s, pullToken: e.target.value })} />
@@ -240,7 +241,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
       chooseCalendar(f.id, f.booking?.calendar && cal ? cal : null);
       const today = dayHere();
       const holidays = f.booking?.skipHolidays ? [...await ourBankHolidays()].filter(d => d >= today) : [];
-      if (f.booking?.skipHolidays && !holidays.length) throw new Error(country() === 'GB' ? 'The bank holiday dates couldn’t be fetched from GOV.UK. Try again in a minute, or untick “Not on bank holidays”.' : 'Biscuit has no public holidays for this company. Add them in Leave settings, or untick “Not on public holidays”.');
+      if (f.booking?.skipHolidays && !holidays.length) throw new Error(country() === 'GB' ? 'The bank holiday dates couldn’t be fetched from GOV.UK. Try again in a minute, or untick “Not on bank holidays”.' : 'Biscuit CRM has no public holidays for this company. Add them in Leave settings, or untick “Not on public holidays”.');
       const saved = await publishForm(f.booking ? { ...f, booking: { ...f.booking, holidays, daysOff: f.booking.daysOff.filter(d => d >= today) } } : f);
       onLive(`“${f.name}” is live.`);
       if (saved.booking?.calendar) await sendBusyNow(saved).catch((e: any) => { onLive(`“${f.name}” is live, but the booking page isn’t offering times yet. ${e?.message || 'Your calendar couldn’t be read.'}`); });
@@ -290,10 +291,13 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
               <label className="space-y-1">Button<input className={input} value={f.button} onChange={e => set({ button: e.target.value })} /></label>
               <label className="space-y-1">Colour<input className="block w-full h-8 rounded-lg bg-slate-950 border border-slate-800" type="color" value={f.colour} onChange={e => set({ colour: e.target.value })} /></label>
             </div>
-            <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.chat} onChange={e => set({ chat: e.target.checked || undefined })} /><span><b className="text-white">Live chat too</b><span className="block text-[10px] text-slate-500">A button for your website. Visitors can chat while someone in Biscuit has said they’re here. The rest of the time it opens this form.</span></span></label>
+            {f.result ? <ResultEditor f={f} set={set} /> : <>
+            <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.chat} onChange={e => set({ chat: e.target.checked || undefined, ...(e.target.checked ? {} : { answers: undefined }) })} /><span><b className="text-white">Live chat too</b><span className="block text-[10px] text-slate-500">A button for your website. Visitors can chat while someone in Biscuit CRM has said they’re here. The rest of the time it opens this form.</span></span></label>
+            {f.chat && <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.answers} onChange={e => set({ answers: e.target.checked || undefined })} /><span><b className="text-white">Answer from your help articles first</b><span className="block text-[10px] text-slate-500">Visitors get an automatic reply from the articles you’ve published, even when nobody’s here. It matches words and isn’t AI, so it only says what you’ve written. Anyone can ask for a person.</span></span></label>}
             <BookingEditor f={f} set={set} cal={cal} setCal={setCal} />
             <TestEditor f={f} set={set} />
-            <label className="block space-y-1">What they see afterwards<textarea rows={2} className={input} value={f.thanks} onChange={e => set({ thanks: e.target.value })} /></label>
+            </>}
+            <label className="block space-y-1">{f.result ? 'Under their result' : 'What they see afterwards'}<textarea rows={2} className={input} value={f.thanks} onChange={e => set({ thanks: e.target.value })} /></label>
           </div>
 
           <div className="space-y-3">
@@ -336,8 +340,8 @@ function BookingEditor({ f, set, cal, setCal }: { f: WebForm; set: (p: Partial<W
         <label className="flex items-center gap-2"><input type="checkbox" checked={b.skipHolidays} onChange={e => put({ skipHolidays: e.target.checked })} /> Not on {country() === 'GB' ? 'bank' : 'public'} holidays</label>
         <div className="flex flex-wrap items-center gap-1.5"><label className="flex items-center gap-2">Add a day off<input type="date" className={`${input} w-36!`} value={off} onChange={e => setOff(e.target.value)} /></label><button type="button" disabled={!off} onClick={() => { put({ daysOff: [...new Set([...b.daysOff, off])].sort() }); setOff(''); }} className={`${btn} bg-slate-800 text-slate-200`}>Add</button>{b.daysOff.map(d => <button key={d} type="button" aria-label={`Remove ${d}`} onClick={() => put({ daysOff: b.daysOff.filter(x => x !== d) })} className={`${btn} bg-slate-800 text-slate-300`}>{new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })} <X className="w-3 h-3" /></button>)}</div>
         {here || b.calendar ? <>
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={b.calendar} disabled={!here} onChange={e => { put({ calendar: e.target.checked }); setCal(e.target.checked && here ? { provider: here, invite: false } : null); }} /><span>Use my {here === 'microsoft' ? 'Outlook' : 'Google'} calendar<span className="block text-[10px] text-slate-500">Busy times aren’t offered, and bookings are added to it. Only when you’re busy goes to your relay, never what you’re doing. It’s kept up to date while Biscuit is open on this computer. After 7 days without it, the page stops offering times.</span></span></label>
-          {b.calendar && cal && <label className="flex items-start gap-2 pl-5"><input type="checkbox" className="mt-0.5" checked={cal.invite} onChange={e => setCal({ ...cal, invite: e.target.checked })} /><span>Send them a calendar invitation<span className="block text-[10px] text-slate-500">It comes from your account to whatever email they typed, once Biscuit has collected the booking.</span></span></label>}
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={b.calendar} disabled={!here} onChange={e => { put({ calendar: e.target.checked }); setCal(e.target.checked && here ? { provider: here, invite: false } : null); }} /><span>Use my {here === 'microsoft' ? 'Outlook' : 'Google'} calendar<span className="block text-[10px] text-slate-500">Busy times aren’t offered, and bookings are added to it. Only when you’re busy goes to your relay, never what you’re doing. It’s kept up to date while Biscuit CRM is open on this computer. After 7 days without it, the page stops offering times.</span></span></label>
+          {b.calendar && cal && <label className="flex items-start gap-2 pl-5"><input type="checkbox" className="mt-0.5" checked={cal.invite} onChange={e => setCal({ ...cal, invite: e.target.checked })} /><span>Send them a calendar invitation<span className="block text-[10px] text-slate-500">It comes from your account to whatever email they typed, once Biscuit CRM has collected the booking.</span></span></label>}
           {b.calendar && !cal && <p className="text-amber-300 text-[11px]">Somebody else’s calendar is used for this, from their computer. Tick it off and on again to use yours.</p>}
         </> : <p className="text-[10px] text-slate-500">Sign in with Google or Microsoft to leave out times you’re busy.</p>}
       </>}

@@ -90,7 +90,7 @@ async function sharedWithAnotherCompany(use: FolderUse, dir: DirHandle): Promise
 export async function chooseFolder(use: FolderUse): Promise<DirHandle> {
   const before = await savedFolder(use);
   const dir = await pickFolder();
-  if (!(await folderPermission(dir, true))) throw new Error('Biscuit needs permission to read and write that folder.');
+  if (!(await folderPermission(dir, true))) throw new Error('Biscuit CRM needs permission to read and write that folder.');
   const other = await savedFolder(use === 'backup' ? 'team' : 'backup');
   if (await (use === 'backup' ? exposes(dir, other) : exposes(other, dir))) {
     throw new Error(use === 'backup'
@@ -125,9 +125,11 @@ export async function folderState(use: FolderUse): Promise<{ name: string | null
   return { name: dir?.name ?? null, allowed: !!dir && (await folderPermission(dir, false)) };
 }
 
+export const FOLDER_NEEDS_PERMISSION = 'The browser needs your permission to use the team folder again. Open Team sync and press Allow access again. Your changes are safe on this device and will go out after that.';
+
 async function needFolder(): Promise<DirHandle> {
   const dir = await usableFolder('team', false);
-  if (!dir) throw new Error('The browser needs your permission to use the team folder again. Open Tools → Team sync and press Allow access again.');
+  if (!dir) throw new Error(FOLDER_NEEDS_PERMISSION);
   return dir;
 }
 
@@ -160,7 +162,7 @@ export function folderSyncStore(actor?: string) {
 
 export function webDavSyncStore(actor?: string): WebDavStore {
   const cfg = loadWebDavConfig();
-  if (!cfg) throw new Error(savedServer() ? 'Enter your server password to carry on syncing. Biscuit doesn’t keep it when the page closes.' : 'Set up your server first (Team sync → Own server).');
+  if (!cfg) throw new Error(savedServer() ? 'Enter your server password to carry on syncing. Biscuit CRM doesn’t keep it when the page closes.' : 'Set up your server first (Team sync → Own server).');
   return new WebDavStore(cfg, undefined, { actor, checked: checkedAt(`${cfg.url} ${cfg.username}`) });
 }
 

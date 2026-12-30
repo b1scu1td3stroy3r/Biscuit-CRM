@@ -23,7 +23,7 @@ const place = (s: Stage | undefined) => (s && Object.hasOwn(ORDER, s) ? ORDER[s]
 
 /** 'tick' is ticked by a person. Biscuit looks up the rest in its own records. */
 export const STEP_KIND: Record<StepKind, { label: string; hint: string }> = {
-  tick: { label: 'Someone ticks it', hint: 'For anything Biscuit can’t see, such as a budget agreed. Their name and the time are kept.' },
+  tick: { label: 'Someone ticks it', hint: 'For anything Biscuit CRM can’t see, such as a budget agreed. Their name and the time are kept.' },
   contact: { label: 'We have an email or phone number', hint: '' },
   value: { label: 'The deal has a value', hint: '' },
   call: { label: 'A call is logged', hint: '' },

@@ -27,7 +27,9 @@ export async function GET(req: NextRequest) {
     // offline + consent so Google returns a refresh token.
     access_type: 'offline',
     prompt: 'consent select_account',
-    include_granted_scopes: 'true',
+    // Only what this request asks for. 'true' would add back anything agreed to before, such as
+    // the whole of Drive from when team sync used it. Extras still on are asked for by their cookies.
+    include_granted_scopes: 'false',
   }).toString();
 
   const res = NextResponse.redirect(url.toString());

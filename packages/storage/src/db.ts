@@ -147,6 +147,10 @@ export interface InventoryItem {
   barcode?: string;
   /** Follow it by batch, or by each one's serial number (warehouse.ts). */
   tracks?: import('./warehouse').Tracks;
+  /** The shelf people pick it from, how low that can get, and what to fill it to (warehouseRounds.ts). */
+  pickPlace?: string;
+  pickMin?: number;
+  pickFill?: number;
   /** Customers with ordering switched on can order it in the portal (portalShop.ts). */
   offered?: boolean;
   /** A random name for it in the portal, so its stock code never goes there. */
@@ -491,11 +495,16 @@ export interface Contact {
   /** Where the lead came from: a campaign code or a source such as Website. */
   leadSource?: string;
   leadCampaignId?: string;
+  /** The last time somebody got in touch because they might leave (customerHealth.ts). */
+  checkedIn?: { at: string; by: string; note: string };
   /** Competitors you're up against for this customer now (competitors.ts). */
   rivals?: string[];
   /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
   referredById?: number;
   referredBy?: string;
+  /** The partner who's paid for them, and from when (partners.ts). */
+  partnerId?: string;
+  partnerOn?: string;
   /** Set when Biscuit gave them to someone by itself (leadSharing.ts): who, when, why, and who had them before. */
   sharedOut?: { to: string; at: string; why: string; had?: string[] };
   /** What whoever sent them was given for it. */
@@ -666,6 +675,30 @@ export class BiscuitDB extends Dexie {
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   invoices!: Table<import('./invoicing').Invoice, string>;
+  /** Part of people's pay, so never shared by team sync. */
+  commission!: Table<import('./commission').CommissionRow, string>;
+  partners!: Table<import('./partners').Partner, string>;
+  partnerPay!: Table<import('./partners').PartnerPay, string>;
+  pointsUsed!: Table<import('./loyalty').PointsUsed, string>;
+  clockings!: Table<import('./clock').Clocking, string>;
+  orgGoals!: Table<import('./orgGoals').OrgGoal, string>;
+  goalChecks!: Table<import('./orgGoals').GoalCheck, string>;
+  processes!: Table<import('./processes').Process, string>;
+  spaces!: Table<import('./spaces').Space, string>;
+  spaceBookings!: Table<import('./spaces').SpaceBooking, string>;
+  shiftSwaps!: Table<import('./shiftSwaps').ShiftSwap, string>;
+  benefits!: Table<import('./benefits').Benefit, string>;
+  /** What people would be paid, and what they've been given. Never shared by team sync. */
+  plannedJobs!: Table<import('./plannedJobs').PlannedJob, string>;
+  /** What staff said, with nothing about who. Never shared by team sync. */
+  staffSurveys!: Table<import('./staffSurveys').StaffSurvey, string>;
+  staffAnswers!: Table<import('./staffSurveys').StaffAnswer, string>;
+  benefitsHeld!: Table<import('./benefits').Held, string>;
+  projectCosts!: Table<import('./projectCosts').ProjectCost, string>;
+  faults!: Table<import('./faults').Fault, string>;
+  goodsBack!: Table<import('./goodsBack').GoodsBack, string>;
+  itItems!: Table<import('./itRegister').ItItem, string>;
+  securityIncidents!: Table<import('./itRegister').Incident, string>;
   peopleChecklists!: Table<import('./peopleOps').PeopleChecklist, string>;
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
@@ -717,6 +750,18 @@ export class BiscuitDB extends Dexie {
   portalAccess!: Table<import('./portalClient').PortalAccess, string>;
   surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
   surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
+  customerCourses!: Table<import('./memberClient').OwnCourse, string>;
+  courseAccess!: Table<import('./memberClient').CourseAccess, string>;
+  courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  adSpend!: Table<import('./adSpend').AdSpend, string>;
+  adLinks!: Table<import('./adSpend').AdLink, string>;
+  courseFiles!: Table<import('./courseFiles').CourseFilePart, string>;
+  courseSales!: Table<import('./courseMoney').SoldCourse, string>;
+  courseAsks!: Table<import('./memberClient').CourseAsk, string>;
+  funnels!: Table<import('./funnels').Funnel, string>;
+  reviewPlaces!: Table<import('./reviews').ReviewPlace, string>;
+  reviewAsks!: Table<import('./reviews').ReviewAsk, string>;
+  publicReviews!: Table<import('./reviews').PublicReview, string>;
   equipment!: Table<import('./equipment').Equipment, string>;
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
@@ -1096,6 +1141,81 @@ export class BiscuitDB extends Dexie {
     // Which version of a private app's records this computer has (privateAppStore.ts).
     this.version(63).stores({
       privateRows: 'id, scope'
+    });
+    // Where customers can leave a public review, who's been asked, and what's been said (reviews.ts).
+    this.version(64).stores({
+      reviewPlaces: 'id',
+      reviewAsks: 'id, contactId',
+      publicReviews: 'id, placeId'
+    });
+    // Pages people go through in order (funnels.ts).
+    this.version(65).stores({
+      funnels: 'id'
+    });
+    // Kit, software, backups and changes, and security incidents, which aren't shared (itRegister.ts).
+    this.version(66).stores({
+      itItems: 'id, kind',
+      securityIncidents: 'id'
+    });
+    // Courses for customers, who can open them and how they get in (memberClient.ts).
+    this.version(67).stores({
+      customerCourses: 'id',
+      courseAccess: 'id, contactId, memberId',
+      courseGrants: 'id, contactId, memberId, courseId',
+      courseAsks: 'id'
+    });
+    // Things customers have sent back, until they've been looked at (goodsBack.ts).
+    this.version(68).stores({
+      goodsBack: 'id, status, orderId'
+    });
+    // What's gone wrong, why, and whether the fix worked (faults.ts).
+    this.version(69).stores({
+      faults: 'id, state'
+    });
+    // Courses people have bought (courseMoney.ts).
+    this.version(70).stores({
+      courseSales: 'id, contactId, courseId'
+    });
+    // Commission: rates, splits and agreed months. Only on this computer (commission.ts).
+    this.version(71).stores({
+      commission: 'id, kind'
+    });
+    // Pictures and files in lessons, in pieces (courseFiles.ts).
+    this.version(72).stores({
+      courseFiles: 'id, file'
+    });
+    // What belongs to each project, to add up what it's cost (projectCosts.ts).
+    this.version(73).stores({
+      projectCosts: 'id'
+    });
+    // What adverts cost, and which leads are whose (adSpend.ts).
+    this.version(75).stores({
+      adSpend: 'id, source',
+      adLinks: 'id'
+    });
+    // Clocking in, swapping shifts, jobs being planned, staff benefits and staff surveys. There's no 74.
+    this.version(76).stores({
+      clockings: 'id, employeeId',
+      shiftSwaps: 'id, shiftId',
+      plannedJobs: 'id',
+      benefits: 'id',
+      benefitsHeld: 'id, benefitId',
+      staffSurveys: 'id',
+      staffAnswers: 'id, surveyId'
+    });
+    // Partners who are paid for sending customers, and loyalty points people have spent.
+    this.version(77).stores({
+      partners: 'id',
+      partnerPay: 'id, partnerId',
+      pointsUsed: 'id, contactId'
+    });
+    // The company's goals and how they're going, how work flows, and rooms and kit people book.
+    this.version(78).stores({
+      orgGoals: 'id',
+      goalChecks: 'id, goalId',
+      processes: 'id',
+      spaces: 'id',
+      spaceBookings: 'id, spaceId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

@@ -3,6 +3,7 @@ import { fail, ok, Result } from '../packages/storage/src/contract/types';
 import { type CheckedFiles, FileBackend, SignedFileStore } from '../packages/storage/src/sync/signedFileStore';
 import { newSyncState, SyncEngine, type SyncState } from '../packages/storage/src/sync/engine';
 import { makeKeyFile, memorySigner, openSigned, readKeyFile, signPayload, Signer } from '../packages/storage/src/sync/signing';
+import { KeptDownloads } from '../packages/storage/src/sync/keptDownloads';
 import { oldFilesText } from '../packages/storage/src/sync/teamSync';
 
 // A tiny in-memory file backend: enough to drive SignedFileStore directly.
@@ -128,6 +129,38 @@ describe('files from before spaces were named, through a whole sync', () => {
     expect((await run(be, ann, 'ops', WITHIN + 1000)).mended).toBe(1);
     expect((await run(be, await person('cy'), 'ops', WITHIN + 2000)).has).toEqual(['o1', 'o2']);
     for (const f of be.files.keys()) if (/\/ops\/ann\.\d+\.json$/.test(f)) expect(JSON.stringify(await payloadOf(be, f, `${TEAM}/ops/keys/ann.json`, 'ann'))).not.toContain('"c1"');
+  });
+  it.each([0, 4])('are read back by a computer put back from an older copy, before it replaces any (%i of 4 old)', async (n) => {
+    const be = new MemBackend(), ann = await person('ann');
+    await be.mkdirs(`${TEAM}/sales/keys`);
+    await run(be, ann, 'sales', WITHIN, { put: ['c1', 'c2'], mend: false });
+    const copy = structuredClone(ann.state);
+    await run(be, ann, 'sales', WITHIN, { put: ['c3', 'c4'], mend: false });
+    for (let i = 1; i <= n; i++) await makeOld(be, ann, 'sales', i);
+    ann.state = copy;
+    expect((await run(be, ann, 'sales', WITHIN + 1000)).has).toEqual(ALL); // it has its own work back
+    expect((await run(be, await person('bob'), 'sales', WITHIN + 2000)).has).toEqual(ALL);
+    expect((await run(be, await person('cy'), 'sales', AFTER)).has).toEqual(ALL);
+    expect([...be.files.keys()].filter((f) => f.includes('/rejected/'))).toEqual([]);
+  });
+  it('are read back even if that computer sends something new first', async () => {
+    const be = new MemBackend(), ann = await person('ann');
+    await be.mkdirs(`${TEAM}/sales/keys`);
+    await run(be, ann, 'sales', WITHIN, { put: ['c1', 'c2'], mend: false });
+    const copy = structuredClone(ann.state);
+    await run(be, ann, 'sales', WITHIN, { put: ['c3', 'c4'], mend: false });
+    for (let i = 1; i <= 4; i++) await makeOld(be, ann, 'sales', i);
+    ann.state = copy;
+    expect((await run(be, ann, 'sales', WITHIN + 1000, { put: ['c5'] })).has).toEqual([...ALL, 'c5']);
+    expect((await run(be, await person('cy'), 'sales', AFTER)).has).toEqual([...ALL, 'c5']);
+  });
+  it('are deleted, not set aside, with the kept downloads the app puts in between', async () => {
+    const { be, ann } = await team(4), none = { count: async () => 0, delete: async () => 0, filter: () => ({ delete: async () => 0 }) };
+    const kept = new KeptDownloads(new SignedFileStore(be, { signer: ann.signer, actor: 'ann', now: WITHIN }), { get: async () => undefined, bulkPut: async () => 0, where: () => ({ startsWith: () => none }) }, 'team');
+    const e = new SyncEngine(kept, ann.state, () => WITHIN);
+    await e.sync('sales'); await e.mend('sales');
+    expect([...be.files.keys()].filter((f) => f.includes('/rejected/'))).toEqual([]);
+    expect((await run(be, await person('cy'), 'sales', AFTER)).has).toEqual(ALL);
   });
   it('are all replaced when there are more than one sync puts right', async () => {
     const be = new MemBackend(), ann = await person('ann'), ids = Array.from({ length: 120 }, (_, i) => `n${String(i).padStart(3, '0')}`);

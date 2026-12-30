@@ -190,10 +190,10 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
   }
   const p = parsed as Record<string, unknown>;
   if (p.format !== BACKUP_FORMAT) {
-    throw new BackupError('invalid_backup', 'This file is not a Biscuit backup.');
+    throw new BackupError('invalid_backup', 'This file is not a Biscuit CRM backup.');
   }
   if (typeof p.formatVersion !== 'number' || p.formatVersion > BACKUP_FORMAT_VERSION) {
-    throw new BackupError('invalid_backup', 'This backup was made by a newer version of Biscuit.');
+    throw new BackupError('invalid_backup', 'This backup was made by a newer version of Biscuit CRM.');
   }
   if (!p.tables || typeof p.tables !== 'object' || Array.isArray(p.tables)) {
     throw new BackupError('invalid_backup', 'Backup has no tables.');
@@ -241,9 +241,9 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
  * the team keeps them where this computer can't open them: a backup from before
  * that would bring them back.
  */
-export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number }> {
+export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number; switchedOff: boolean }> {
   const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined && !(inMoney() && MONEY_TABLES.includes(t.name)));
-  let rows = 0;
+  let rows = 0, switchedOff = false;
   await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns, db.webhooks, db.webhookSends, db.settings])], async () => {
     for (const table of targets) {
       let data = snapshot.tables[table.name];
@@ -257,6 +257,8 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
     }
     // The backup is behind what has been sent since, so automations would email people again. A person switches them back on.
     const at = new Date().toISOString();
+    const rules = (await db.settings.where('key').equals('biscuit_board_rules').toArray()).flatMap((r: any) => (Array.isArray(r.value) ? r.value : []));
+    switchedOff = [...(await db.automations.toArray()), ...(await db.webhooks.toArray()), ...rules].some((x: any) => x?.enabled);
     await db.automations.toCollection().modify({ enabled: false, held: [] });
     await db.settings.where('key').equals('biscuit_board_rules').modify((r: any) => { if (Array.isArray(r.value)) r.value = r.value.map((x: any) => (x && typeof x === 'object' ? { ...x, enabled: false, held: [] } : x)); });
     await db.webhooks.toCollection().modify({ enabled: false, stopped: 'Switched off because a backup was restored. Switch it on when you’re ready.' });
@@ -276,7 +278,7 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
   // Older backups hold some records as JSON blocks; move them into their tables.
   await reloadLocalDocs();
   await migrateLegacyRecords();
-  return { tables: targets.length, rows };
+  return { tables: targets.length, rows, switchedOff };
 }
 
 /** Escape a value for a Drive search query: backslashes first, then single quotes. */
@@ -496,7 +498,7 @@ export async function backupTo(
   if (isSample()) throw new BackupError('drive_error', 'This is the sample business, so there’s nothing to back up. Start with your own business first.');
   const keep = Math.max(1, opts.keep ?? DEFAULT_BACKUPS_KEPT);
   // Another tab may have signed someone else in: this page's data must not go to their cloud.
-  const stillOurs = () => { if (!workspaceIsCurrent()) throw new BackupError('drive_error', 'Someone else has signed in to Biscuit in this browser. Reload the page.'); };
+  const stillOurs = () => { if (!workspaceIsCurrent()) throw new BackupError('drive_error', 'Someone else has signed in to Biscuit CRM in this browser. Reload the page.'); };
   stillOurs();
   const lock = await savedBackupLock();
   if (!lock && !getLastVerifiedBackup(target.provider) && (await target.list()).some(isEncryptedFile)) {
@@ -591,7 +593,7 @@ export async function binReadableBackups(target: BackupTarget): Promise<{ moved:
   const last = getLastVerifiedBackup(target.provider);
   const files = await target.list();
   if (!last?.encrypted || !files.some((f) => f.id === last.fileId && isEncryptedFile(f))) {
-    throw new BackupError('locked', `Make an encrypted backup to ${target.label} first. Biscuit won’t remove the readable ones until there is one.`);
+    throw new BackupError('locked', `Make an encrypted backup to ${target.label} first. Biscuit CRM won’t remove the readable ones until there is one.`);
   }
   const readable = files.filter((f) => !isEncryptedFile(f));
   for (const f of readable) await target.bin(f.id);
@@ -602,7 +604,7 @@ export async function binReadableBackups(target: BackupTarget): Promise<{ moved:
 /** The newest backup, checked and validated. */
 export async function fetchLatestFrom(target: BackupTarget, secret?: string): Promise<{ file: DriveBackupFile } & OpenedBackup> {
   const [latest] = await target.list();
-  if (!latest) throw new BackupError('not_found', `No Biscuit backups were found in ${target.label}.`);
+  if (!latest) throw new BackupError('not_found', `No Biscuit CRM backups were found in ${target.label}.`);
   return fetchBackup(target, latest, secret);
 }
 

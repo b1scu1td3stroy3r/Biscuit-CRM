@@ -9,5 +9,6 @@
 - **Page details:** your business name, a short introduction, a colour, and which website form to offer people who are still stuck. Enquiries from there show as `help-pages` in Marketing → Results.
 - **Searching** needs every word, and copes with different endings, so "refunded" finds "refund". It doesn't know that different words mean the same thing. If nothing matches, it offers the nearest. What people search for isn't kept.
 - **Is it helping?** You see how often each article has been opened, and how many people pressed Yes or No. One answer a day counts from each internet address, so people sharing one count once. Taking an article down clears its counts.
-- **On a ticket:** Biscuit suggests up to three live articles whose title shares a word with what the customer said, with a link to send. Read it first: it's matching words, not meaning.
+- **On a ticket:** Biscuit CRM suggests up to three live articles whose title shares a word with what the customer said, with a link to send. Read it first: it's matching words, not meaning.
+- **In live chat:** they can [answer visitors automatically](marketing.md#automatic-replies), even when nobody's here.
 - **Limits:** 100 articles, 10,000 characters each. Articles are shared through team sync and included in backups.

@@ -78,13 +78,14 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
         {reason === REASONS[0] && (
           <div className="space-y-2">
             <p className="text-xs font-semibold text-slate-300">What came back</p>
-            {lines.length === 0 ? <p className="text-[11px] text-slate-400">No dispatched orders for this customer in Biscuit. Enter the amount below, and use Count in Procurement if stock has come back.</p> : (
+            {lines.length === 0 ? <p className="text-[11px] text-slate-400">No dispatched orders for this customer in Biscuit CRM. Enter the amount below, and use Count in Procurement if stock has come back.</p> : (
               <ul className="space-y-1.5 max-h-56 overflow-y-auto">
                 {lines.map((l) => (
                   <li key={key(l)} className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 flex flex-wrap items-center gap-2">
                     <span className="flex-1 min-w-[160px]"><b className="text-slate-100">{l.name}</b><span className="block text-slate-500">{l.orderNumber} · {l.max} sent · {formatUnitPrice(l.unitPrice, home())} each</span></span>
                     <input type="number" min={0} max={l.max} step={1} value={back[key(l)] ?? ''} placeholder="0" aria-label={`${l.name} returned`} onChange={(e) => setBack({ ...back, [key(l)]: Math.min(l.max, Math.max(0, Math.round(Number(e.target.value) || 0))) })} className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-right text-white" />
-                    {l.sku && back[key(l)] > 0 && <label className="flex items-center gap-1"><input type="checkbox" checked={!damaged[key(l)]} onChange={(e) => setDamaged({ ...damaged, [key(l)]: !e.target.checked })} /> Put back in stock</label>}
+                    {!!l.checked && <span className="w-full text-amber-200">The warehouse has checked {l.checked} of these back in, so {l.checked === 1 ? 'it' : 'they'} won’t go into stock again.</span>}
+                    {l.sku && back[key(l)] > (l.checked ?? 0) && <label className="flex items-center gap-1"><input type="checkbox" checked={!damaged[key(l)]} onChange={(e) => setDamaged({ ...damaged, [key(l)]: !e.target.checked })} /> Put back in stock</label>}
                   </li>
                 ))}
               </ul>
@@ -142,7 +143,7 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
   if (!notes.length && !refunds.length) return null;
 
   const paid = async (r: Refund) => {
-    if (!confirm(`Have you paid ${r.counterparty} ${gbp(r.grossAmount)}? Biscuit records it but doesn’t send money.`)) return;
+    if (!confirm(`Have you paid ${r.counterparty} ${gbp(r.grossAmount)}? Biscuit CRM records it but doesn’t send money.`)) return;
     try {
       const at = new Date().toISOString();
       await settleSupplierBill(r.id, dayHere(at), vatBasis, { timestamp: at });

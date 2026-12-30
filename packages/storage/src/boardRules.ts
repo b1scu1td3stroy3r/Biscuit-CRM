@@ -226,7 +226,7 @@ async function act(r: BoardRule, me: EmployeeProfile, here: Loaded, boards: Load
       const p = person(t.who);
       if (!p?.id) { said.push('told nobody, as nobody’s down for it'); continue; }
       if (!canOpen(board.scope, p, people)) { said.push(`couldn’t tell ${p.name}, who can’t open this board`); continue; }
-      await db.workComments.add({ id: newRecordId(), boardId: board.id, itemId: item.id, by: { id: 'automation', name: 'Biscuit, automatically' }, text: fill(t.text, board, item).slice(0, 2000) || item.name, at: now.toISOString(), to: [await refTo('person', p.id)], ...marks(board.scope) });
+      await db.workComments.add({ id: newRecordId(), boardId: board.id, itemId: item.id, by: { id: 'automation', name: 'Biscuit CRM, automatically' }, text: fill(t.text, board, item).slice(0, 2000) || item.name, at: now.toISOString(), to: [await refTo('person', p.id)], ...marks(board.scope) });
       said.push(`told ${p.name}`);
     } else {
       const to = boards.find((x) => x.board.id === t.boardId)!.board, values: WorkItem['values'] = {};

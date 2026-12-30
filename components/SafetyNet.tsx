@@ -57,7 +57,7 @@ export class ScreenGuard extends React.Component<{ on: string; name: string; onC
     return (
       <section role="alert" className={`space-y-2 rounded-2xl border border-rose-500/40 p-5 text-sm text-rose-100 ${onClose ? 'fixed inset-x-3 top-20 z-50 mx-auto max-w-xl bg-rose-950 shadow-2xl' : 'my-4 bg-rose-500/10'}`}>
         <h2 className="font-bold">{name} couldn’t be shown</h2>
-        <p>The rest of Biscuit still works, and what you’d already saved is still in this browser. Anything you were typing here may be gone.</p>
+        <p>The rest of Biscuit CRM still works, and what you’d already saved is still in this browser. Anything you were typing here may be gone.</p>
         <p className="break-words font-mono text-[11px] text-rose-200">{this.state.error.message}</p>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <button type="button" onClick={() => this.setState({ error: null })} className={`${button} bg-rose-500 text-white`}>Try again</button>

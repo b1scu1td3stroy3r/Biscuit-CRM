@@ -1372,7 +1372,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
             {emailMissing.length > 0 && (
               <p role="note" className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200">
-                Left out because Biscuit doesn&apos;t have it: {emailMissing.join(', ')}. Add it below, or save it in Finance → Invoices → Settings and the supplier&apos;s record.
+                Left out because Biscuit CRM doesn&apos;t have it: {emailMissing.join(', ')}. Add it below, or save it in Finance → Invoices → Settings and the supplier&apos;s record.
               </p>
             )}
             <div className="space-y-3">

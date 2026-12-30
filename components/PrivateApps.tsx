@@ -46,6 +46,7 @@ function told(c: Clash, item?: WorkItem, board?: WorkBoard): string[] {
     return [...(o.name !== item.name ? [`Name: ${o.name}`] : []), ...board.fields.filter((f) => !f.calc && JSON.stringify(o.values[f.id]) !== JSON.stringify(item.values[f.id])).map((f) => `${f.name}: ${showValue(f, o.values[f.id]) || 'empty'}`)];
   }
   if (c.t === 'board') { const b = cleanBoard({ ...c.other, id: c.id, scope: '' }); return b ? [`Name: ${b.name}`, `Columns: ${b.fields.map((f) => f.name).join(', ') || 'none'}`] : []; }
+  if (c.t === 'form') { const o = c.other as { name?: unknown; questions?: unknown; steps?: unknown }, n = (x: unknown) => (Array.isArray(x) ? x.length : 0); return [`Name: ${String(o.name ?? '')}`, `${n(o.questions)} ${n(o.questions) === 1 ? 'question' : 'questions'}, ${n(o.steps)} to agree`]; }
   const a = cleanApp({ ...c.other, id: c.id, scope: '' });
   return a ? [`Name: ${a.name}`, `${a.boards.length} ${a.boards.length === 1 ? 'board' : 'boards'}, ${a.front.length} on the front page`] : [];
 }
@@ -58,7 +59,7 @@ export function ClashNote({ id, item, board }: { id: string; item?: WorkItem; bo
   return (
     <section aria-label="Changed by two people" className={amber}>
       <p><b>{c.who === 'You' ? 'You' : c.who} changed this at the same time as someone else.</b> The later one is showing. The other says:</p>
-      <ul className="list-disc space-y-0.5 pl-4 text-amber-100">{lines.length ? lines.map((l) => <li key={l} className="break-words">{l}</li>) : <li>Something this version of Biscuit doesn’t show</li>}</ul>
+      <ul className="list-disc space-y-0.5 pl-4 text-amber-100">{lines.length ? lines.map((l) => <li key={l} className="break-words">{l}</li>) : <li>Something this version of Biscuit CRM doesn’t show</li>}</ul>
       <div className="flex flex-wrap gap-2"><button type="button" onClick={() => use('this')} className={`${btn} bg-slate-800 text-slate-200`}>Keep what’s showing</button><button type="button" onClick={() => use('other')} className={`${btn} bg-slate-800 text-slate-200`}>Use the other one</button></div>
       {error && <p role="alert" className="text-rose-300">{error}</p>}
     </section>

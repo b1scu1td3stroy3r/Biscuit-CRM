@@ -47,7 +47,7 @@ export function OpenFile({ info, children, className }: { info: FileInfo; childr
       const row = await db.docFiles.get(info.id);
       if (!row) { setSay('It hasn’t reached this computer yet. It comes through team sync.'); return; }
       const f = openable(row, info);
-      if (!f) { setSay('This file isn’t what it says it is, so Biscuit won’t open it.'); return; }
+      if (!f) { setSay('This file isn’t what it says it is, so Biscuit CRM won’t open it.'); return; }
       if (f.picture) setPic(`data:${f.mime};base64,${toBase64(f.bytes)}`); else downloadText(f.bytes, f.name);
     } catch (e) { setSay(why(e)); }
   };
@@ -96,7 +96,7 @@ export default function DocumentsDesk({ me }: { me: Me }) {
         <button onClick={() => setEditing('new')} className={main}><Plus className="h-4 w-4" /> Add a document</button>
       </div>
       {dues.length > 0 && <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><h2 className="flex items-center gap-2 text-sm font-semibold text-amber-100"><AlertTriangle className="h-4 w-4" /> To look at</h2><ul className="space-y-1">{dues.slice(0, 20).map((x) => <li key={x.id} className="flex flex-wrap items-center gap-x-3"><button onClick={() => setOpen(x.id)} className="break-words text-left text-sm underline">{x.title}</button><DueLabel d={x} /></li>)}</ul></div>}
-      {!d.docs.length ? <p className={`${card} text-sm text-slate-400`}>Nothing here yet. Your public liability insurance is a good first one: add it with the day it runs out, and Biscuit will tell you before it does.</p> : <>
+      {!d.docs.length ? <p className={`${card} text-sm text-slate-400`}>Nothing here yet. Your public liability insurance is a good first one: add it with the day it runs out, and Biscuit CRM will tell you before it does.</p> : <>
         <label className={label}><span>Find</span><input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name, folder, customer or file" className={`${input} block max-w-md`} /></label>
         {folders.length > 1 && <div role="group" aria-label="Folder" className="flex flex-wrap gap-2">{[null, ...folders].map((f) => <button key={f ?? 'all'} aria-pressed={folder === f} onClick={() => setFolder(f)} className={folder === f ? `${btn} bg-slate-200 text-slate-950` : quiet}>{f ?? 'All'}</button>)}</div>}
         {rows.length ? <ul className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-slate-900/40">{rows.slice(0, 300).map((x) => (
@@ -105,7 +105,7 @@ export default function DocumentsDesk({ me }: { me: Me }) {
             <DueLabel d={x} /><Newest d={x} /><Link d={x} />
           </li>))}</ul> : <p className={`${card} text-sm text-slate-400`}>Nothing matches.</p>}
         {rows.length > 300 && <p className="text-xs text-slate-400">The first 300 are shown. Search to find the rest.</p>}
-        <p className={`text-xs ${size > BIG ? 'text-amber-200' : 'text-slate-400'}`}>Files kept in Biscuit: {showSize(size)}.{size > BIG ? ' They’re in every backup, so backing up will get slower. Link to the bigger ones instead.' : ''}</p>
+        <p className={`text-xs ${size > BIG ? 'text-amber-200' : 'text-slate-400'}`}>Files kept in Biscuit CRM: {showSize(size)}.{size > BIG ? ' They’re in every backup, so backing up will get slower. Link to the bigger ones instead.' : ''}</p>
       </>}
     </section>
   );
@@ -113,7 +113,7 @@ export default function DocumentsDesk({ me }: { me: Me }) {
 
 function View({ me, d, onBack, onEdit }: { me: Me; d: Doc; onBack: () => void; onEdit: () => void }) {
   const [error, setError] = useState('');
-  const remove = async () => { if (!window.confirm(`Delete “${d.title}”${d.files.length ? ' and its files' : ''} from Biscuit?${d.link ? ' What it links to stays where it is.' : ''}`)) return; try { await removeDoc(me, d.id); onBack(); } catch (e) { setError(why(e)); } };
+  const remove = async () => { if (!window.confirm(`Delete “${d.title}”${d.files.length ? ' and its files' : ''} from Biscuit CRM?${d.link ? ' What it links to stays where it is.' : ''}`)) return; try { await removeDoc(me, d.id); onBack(); } catch (e) { setError(why(e)); } };
   return (
     <section aria-label={d.title} className="max-w-3xl space-y-4 text-slate-100">
       <button onClick={onBack} className={quiet}><ChevronLeft className="h-4 w-4" /> All documents</button>

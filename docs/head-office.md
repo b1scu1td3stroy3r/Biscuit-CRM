@@ -10,9 +10,9 @@ It works for [several companies in one browser](several-companies.md), and for c
 
 ## It's a simple total, not group accounts
 
-The total is each company's figures added up. **Anything the companies sold to each other, or owe each other, is counted in both.** Proper group accounts take that out, and an accountant has to say how, so Biscuit doesn't guess. The screen and the spreadsheet both say this.
+The total is each company's figures added up. **Anything the companies sold to each other, or owe each other, is counted in both.** Proper group accounts take that out, and an accountant has to say how, so Biscuit CRM doesn't guess. The screen and the spreadsheet both say this.
 
-Biscuit won't add up files for different dates, or from companies that keep their books in [different currencies](home-currency.md).
+Biscuit CRM won't add up files for different dates, or from companies that keep their books in [different currencies](home-currency.md).
 
 ## What's in a file
 

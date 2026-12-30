@@ -4,6 +4,7 @@
 // it is in Finance → Invoices, where unbilled time becomes a draft invoice.
 
 import React, { useEffect, useState } from 'react';
+import { Padlock } from './PrivateApps';
 import { isLocked } from '../packages/storage/src/privateApps';
 import { liveQuery } from 'dexie';
 import { Pause, Play, Trash2 } from 'lucide-react';
@@ -36,7 +37,7 @@ export default function TimeDesk({ me }: { me: EmployeeProfile }) {
     const s = liveQuery(() => Promise.all([db.tasks.toArray(), loadWorkBoards(me)])).subscribe({
       next: ([tasks, boards]) => setWork([
         { group: 'Your tasks', items: tasks.filter((t) => (t.assignee || '').trim().toLowerCase() === me.name.trim().toLowerCase()).map((t) => ({ key: `task:${t.id}`, name: t.title, done: t.status === 'Done' })) },
-        ...boards.filter(({ board }) => !board.scope.startsWith('personal:') && !isLocked(board.scope) && board.fields.some((f) => f.type === 'hours' && !f.calc)).map(({ board, items }) => ({ group: board.name, items: items.map((i) => ({ key: `item:${i.id}`, name: i.name, done: isDone(board, i) })) })),
+        ...boards.filter(({ board }) => !board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours' && !f.calc)).map(({ board, items }) => ({ group: isLocked(board.scope) ? `${board.name} (private)` : board.name, items: items.map((i) => ({ key: `item:${i.id}`, name: i.name, done: isDone(board, i) })) })),
       ]),
       error: () => {},
     });
@@ -107,7 +108,7 @@ export default function TimeDesk({ me }: { me: EmployeeProfile }) {
           const inv = billed ? invoices.find((i) => i.id === e.invoiceId) : undefined;
           return (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-              <span className="min-w-0 flex-1"><span className="block">{e.note}</span><span className="block text-slate-400">{ukDate(e.date)}{e.customerName ? ` · ${e.customerName}` : ''}{workName(onOf(e)) ? ` · ${workName(onOf(e))}` : ''} · {!e.billable ? 'not billable' : billed ? (inv?.number ? `on ${inv.number}` : 'on a draft invoice') : `${gbp(worth(e))} to bill`}</span></span>
+              <span className="min-w-0 flex-1"><span className="block">{e.note}{e.locked && <> <Padlock /></>}</span><span className="block text-slate-400">{ukDate(e.date)}{e.customerName ? ` · ${e.customerName}` : ''}{workName(onOf(e)) ? ` · ${workName(onOf(e))}` : ''} · {!e.billable ? 'not billable' : billed ? (inv?.number ? `on ${inv.number}` : 'on a draft invoice') : `${gbp(worth(e))} to bill`}</span></span>
               <b className="tabular-nums">{showTime(e.minutes)}</b>
               {!billed && <button aria-label={`Delete ${e.note}`} onClick={async () => { if (!confirm('Delete this time?')) return; try { await deleteTime(e.id); } catch (err) { setMsg({ ok: false, text: why(err) }); } }} className="text-slate-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>}
             </li>

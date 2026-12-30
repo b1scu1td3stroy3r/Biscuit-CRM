@@ -277,7 +277,7 @@ export function checkMessageText(text: string, people: KnownPerson[] = []): Emai
 
 export function checkEmail(bytes: Uint8Array, people: KnownPerson[] = []): EmailReport {
   if (bytes.length > MAX_EMAIL_BYTES) throw new Error('That file is too big to check (over 15 MB).');
-  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11) throw new Error('That’s an Outlook .msg file, which Biscuit can’t read. In Outlook on the web, open the email, choose the three dots, then Save as or Download, to get a .eml file.');
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11) throw new Error('That’s an Outlook .msg file, which Biscuit CRM can’t read. In Outlook on the web, open the email, choose the three dots, then Save as or Download, to get a .eml file.');
   const mail: Parsed = { headers: [], text: '', links: [], files: [], form: false, inner: false };
   readPart(toBinary(bytes), mail, 0, { parts: 200 });
   const fromLines = all(mail.headers, 'from');
@@ -304,7 +304,7 @@ export function checkEmail(bytes: Uint8Array, people: KnownPerson[] = []): Email
   const shown = sameName(from.name);
   const theirs = shown.length >= 5 ? people.filter((p) => p.email && sameName(p.name) === shown) : [];
   if (theirs.length && !theirs.some((p) => p.email!.trim().toLowerCase() === from.address || (!isFreeMail(domain) && domainOf(p.email!) === domain))) {
-    signs.push({ id: 'from-impostor', level: 'danger', title: `It uses ${from.name}’s name, but not their address`, why: 'You have someone by that name in Biscuit with a different email address. Check with them another way.', quote: from.address });
+    signs.push({ id: 'from-impostor', level: 'danger', title: `It uses ${from.name}’s name, but not their address`, why: 'You have someone by that name in Biscuit CRM with a different email address. Check with them another way.', quote: from.address });
   }
 
   const reply = readAddresses(first(mail.headers, 'reply-to')).find((r) => domainOf(r.address) !== domain);
@@ -314,7 +314,7 @@ export function checkEmail(bytes: Uint8Array, people: KnownPerson[] = []): Email
   }
 
   const proof = senderProof(mail.headers, domain);
-  if (!proof?.dmarc && !proof?.spf) signs.push({ id: 'proof-none', level: 'info', title: 'Biscuit couldn’t confirm who sent it', why: 'There’s no result here that’s clearly from your own mail provider. Any others could have been written by the sender, so they’re ignored.' });
+  if (!proof?.dmarc && !proof?.spf) signs.push({ id: 'proof-none', level: 'info', title: 'Biscuit CRM couldn’t confirm who sent it', why: 'There’s no result here that’s clearly from your own mail provider. Any others could have been written by the sender, so they’re ignored.' });
   else if (proof.dmarc === 'fail') signs.push({ id: 'proof-fail', level: 'danger', title: 'It didn’t come from who it says', why: `Your mail provider checked and ${domain} didn’t send or approve this.` });
   else if (proof.dmarc === 'pass') signs.push({ id: 'proof-pass', level: 'info', title: `It really was sent through ${domain}`, why: 'That only proves the address is real. The mailbox could have been broken into, or the address could belong to the scammer.' });
   else if (/fail/.test(proof.spf || '') && proof.dkim !== 'pass') signs.push({ id: 'proof-spf', level: 'warning', title: 'The sending server isn’t on their list', why: `${domain} doesn’t say this server may send for it.` });

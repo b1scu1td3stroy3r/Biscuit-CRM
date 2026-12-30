@@ -78,7 +78,7 @@ export const sealTotals = (t: CompanyTotals, code: string) => sealFile(KIND, t, 
 
 /** It's come from somebody else's computer, so nothing in it is taken as read. */
 export async function openTotals(text: string, code: string): Promise<CompanyTotals> {
-  const f = await openFile(KIND, text, code, { notOurs: 'That isn’t one of Biscuit’s files for head office.', wrongKind: 'That’s a different kind of Biscuit file.' });
+  const f = await openFile(KIND, text, code, { notOurs: 'That isn’t one of Biscuit CRM’s files for head office.', wrongKind: 'That’s a different kind of Biscuit CRM file.' });
   const bad = (why: string) => new Error(`That file can’t be used: ${why} Ask for a new one.`);
   const id = str(f?.id, 60), from = str(f?.from, 10), to = str(f?.to, 10), currency = str(f?.currency, 3);
   if (!/^[0-9a-f-]{36}$/.test(id)) throw bad('it doesn’t say which company it’s from.');
@@ -99,10 +99,10 @@ export async function openTotals(text: string, code: string): Promise<CompanyTot
 export function addTotals(open: CompanyTotals[], t: CompanyTotals): CompanyTotals[] {
   const others = open.filter((o) => o.id !== t.id), was = open.find((o) => o.id === t.id);
   if (was && was.madeAt > t.madeAt) throw new Error(`${t.company}: a newer file from them is already open.`);
-  if (others.length >= MAX_COMPANIES) throw new Error(`Biscuit can add up ${MAX_COMPANIES} companies at once.`);
+  if (others.length >= MAX_COMPANIES) throw new Error(`Biscuit CRM can add up ${MAX_COMPANIES} companies at once.`);
   const first = others[0];
   if (first && (first.from !== t.from || first.to !== t.to)) throw new Error(`${t.company}: it’s for ${t.from} to ${t.to}, but the others are for ${first.from} to ${first.to}. Ask for one with the same dates.`);
-  if (first && first.currency !== t.currency) throw new Error(`${t.company}: it’s in ${t.currency}, and the others are in ${first.currency}. Biscuit can’t add those together yet.`);
+  if (first && first.currency !== t.currency) throw new Error(`${t.company}: it’s in ${t.currency}, and the others are in ${first.currency}. Biscuit CRM can’t add those together yet.`);
   return [...others, t].sort((a, b) => a.company.localeCompare(b.company) || a.id.localeCompare(b.id));
 }
 

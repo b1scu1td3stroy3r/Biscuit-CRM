@@ -47,7 +47,7 @@ export async function takeZone(engine: SyncEngine, spaceId: string): Promise<voi
   if (z !== was) globalThis.dispatchEvent?.(new Event(HOME_EVENT));
 }
 
-const say = (c: Where) => (c === 'XX' ? 'a country Biscuit doesn’t know' : c === 'GB' || c === 'US' ? `the ${countryInfo(c).name}` : countryInfo(c).name.replace(/^Republic/, 'the Republic'));
+const say = (c: Where) => (c === 'XX' ? 'a country Biscuit CRM doesn’t know' : c === 'GB' || c === 'US' ? `the ${countryInfo(c).name}` : countryInfo(c).name.replace(/^Republic/, 'the Republic'));
 const elsewhere = (team: Where) => new Error(`This space is for a company in ${say(team)}, and this company is in ${say(country())}, so nothing was shared. Each company needs a space of its own.`);
 const differs = (team: string) => new Error(`This space keeps its books in ${team}, and this company keeps them in ${home()}, so nothing was shared. Each company needs a space in its own currency.`);
 

@@ -57,7 +57,7 @@ export function ReceiptView({ id, onClose }: { id: string; onClose: () => void }
       <div className="flex max-h-full w-full max-w-2xl flex-col gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3"><h3 className="min-w-0 truncate text-sm font-bold">{r?.name || 'Receipt'}</h3><button autoFocus onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button></div>
         {r === null && <p className="text-sm text-slate-300">This receipt hasn’t reached this computer yet. It comes through team sync.</p>}
-        {r && !kind && <p className="text-sm text-rose-300">This isn’t a picture or a PDF, so Biscuit won’t open it.</p>}
+        {r && !kind && <p className="text-sm text-rose-300">This isn’t a picture or a PDF, so Biscuit CRM won’t open it.</p>}
         {kind === 'image' && <img src={r!.data} alt={`Receipt: ${r!.name}`} className="min-h-0 flex-1 overflow-auto object-contain" />}
         {kind === 'pdf' && <a href={r!.data} download={/\.pdf$/i.test(r!.name) ? r!.name : `${r!.name}.pdf`} className={`${btn} self-start bg-amber-500 text-slate-950`}>Download the PDF</a>}
       </div>
@@ -155,7 +155,7 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
         )}
       </div>
       {line.kind === 'mileage' && <p className="text-xs text-slate-400">HMRC’s approved rate for that date: {rates.first}p a mile{rates.after !== rates.first ? `, then ${rates.after}p after 10,000 miles in the tax year` : ''}. {line.gross > 0 && <>This journey: <b className="text-slate-200">{gbp(line.gross)}</b>.</>}</p>}
-      {line.type === 'entertaining' && <p className="text-xs text-slate-400">VAT on entertaining customers can’t be reclaimed, so Biscuit counts the whole amount as a cost.</p>}
+      {line.type === 'entertaining' && <p className="text-xs text-slate-400">VAT on entertaining customers can’t be reclaimed, so Biscuit CRM counts the whole amount as a cost.</p>}
     </div>
   );
 }

@@ -4,6 +4,8 @@
 
 Each company is completely separate: its own customers, books, VAT number, invoice numbers, stock, team and backups. Nothing is copied from one to another. If you only have one business, nothing changes.
 
+To start the next one with the same forms, wording and settings, [save a set-up and reuse it](set-ups.md).
+
 1. Type the new company's name, choose [where it is](countries.md) and [what it keeps its books in](home-currency.md), and press **Add and open**. It starts empty, with the same passcode if you have one.
 2. Set up its backups before you put real records in, and turn on encryption if you use it. Neither carries over.
 3. To move between them, press the company's name at the top. Its name and colour always show, so you can see which one you're in.
@@ -34,9 +36,9 @@ Each company can save a locked file of its totals, and you can [see them side by
 - **A team space.** Their records would be mixed on everyone's computer.
 - **A phone and forms relay.** It hands each call and enquiry over once, so one company would get the other's.
 - **A customer portal.**
-- **Backups in a folder the other company's staff can open.** Biscuit checks when you choose one.
+- **Backups in a folder the other company's staff can open.** Biscuit CRM checks when you choose one.
 
-These are checked between your own companies in this browser. Biscuit can't see what you've set up on another computer.
+These are checked between your own companies in this browser. Biscuit CRM can't see what you've set up on another computer.
 
 ## How it works
 

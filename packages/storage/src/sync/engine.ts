@@ -60,6 +60,8 @@ export interface SyncState {
   summarised?: Record<string, number>;
   /** Per space and device: files passed over because the wrong account had written them. The real one may be put back. */
   passed?: Record<string, Record<string, number[]>>;
+  /** Per space: this device's own files that it has no note of writing, as after its browser was put back from an older copy. Read like a colleague's. */
+  unread?: Record<string, number[]>;
   /** Per space: this device's own files that aren't there as it wrote them, and when that was first seen. 0: what they said has been sent again. */
   gone?: Record<string, Record<string, number>>;
   /** Per space: files that say something again under a new number, and the versions either side of what they stand for. */
@@ -162,7 +164,7 @@ export class SyncEngine {
   holds?: (spaceId: string, entityType: string) => boolean;
   /** Changes to records that aren't this space's stop here, before they're recorded anywhere. */
   private check(spaceId: string, entityType: string): void {
-    if (this.holds && !this.holds(spaceId, entityType)) throw new Error(`Biscuit stopped a record going to the wrong shared folder (${entityType}).`);
+    if (this.holds && !this.holds(spaceId, entityType)) throw new Error(`Biscuit CRM stopped a record going to the wrong shared folder (${entityType}).`);
   }
 
   /** False only for a kind that's known to belong in another space. One from a newer Biscuit is left where it arrived. */
@@ -206,12 +208,15 @@ export class SyncEngine {
   /** The last thing each device said about a record of a kind in KEEPS_SAID. */
   said(id: string): { version: string; data: Record<string, unknown> }[] { return clone(Object.values(this.state.said?.[id] ?? {})); }
 
-  /** Who the storage says wrote the first version of a record there's any trace of. */
-  firstAuthor(id: string): string {
+  /** The first version of a record there's any trace of. It ends with the ID of the device that wrote it. */
+  firstVersion(id: string): string | undefined {
     const r = this.state.records[id];
-    if (!r) return '';
-    const first = [r.version, ...r.conflicts.map((c) => c.version), ...Object.keys(this.state.superseded[id] ?? {})].filter((v) => parseVersion(v)).sort()[0];
-    return first ? this.authorOf({ spaceId: r.spaceId, version: first }) : '';
+    return r && [r.version, ...r.conflicts.map((c) => c.version), ...Object.keys(this.state.superseded[id] ?? {})].filter((v) => parseVersion(v)).sort()[0];
+  }
+  /** Who the storage says wrote it. */
+  firstAuthor(id: string): string {
+    const r = this.state.records[id], first = this.firstVersion(id);
+    return r && first ? this.authorOf({ spaceId: r.spaceId, version: first }) : '';
   }
 
   /** When each device last changed something in a space, by its own clock, and who the storage says it is. */
@@ -297,18 +302,18 @@ export class SyncEngine {
 
   // ---- local edits ----
 
-  put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[]; basedOn?: string } = {}): SyncedRecord {
+  put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[]; basedOn?: string | null } = {}): SyncedRecord {
     this.check(spaceId, entityType);
     const current = this.state.records[id];
     // Building on a version also settles any others that say exactly the same.
-    const settled = [...(opts.resolves ?? []), ...(current && !opts.basedOn ? current.conflicts.filter((c) => agree(c, current)).map((c) => c.version) : [])];
+    const settled = [...(opts.resolves ?? []), ...(current && opts.basedOn === undefined ? current.conflicts.filter((c) => agree(c, current)).map((c) => c.version) : [])];
     const change: RecordChange = {
       mutationId: newRecordId(),
       entityType,
       id,
       op: 'put',
-      // basedOn: what the person was looking at, if a colleague's change has arrived since.
-      baseVersion: opts.basedOn ?? current?.version ?? null,
+      // basedOn: what the person was looking at, if a colleague's change has arrived since. Null if they'd seen nothing.
+      baseVersion: opts.basedOn === undefined ? current?.version ?? null : opts.basedOn,
       version: this.tick(),
       data: clone(this.clean ? this.clean(entityType, data) : data),
       ...(settled.length ? { resolves: settled } : {}),
@@ -321,7 +326,9 @@ export class SyncEngine {
   remove(spaceId: string, entityType: string, id: string): void {
     this.check(spaceId, entityType);
     const current = this.state.records[id];
-    const change: RecordChange = { mutationId: newRecordId(), entityType, id, op: 'delete', baseVersion: current?.version ?? null, version: this.tick() };
+    // As in put: others that say exactly the same go with it, or a copy of what was deleted would clash with the deletion.
+    const same = (current?.conflicts ?? []).filter((c) => agree(c, current!)).map((c) => c.version);
+    const change: RecordChange = { mutationId: newRecordId(), entityType, id, op: 'delete', baseVersion: current?.version ?? null, version: this.tick(), ...(same.length ? { resolves: same } : {}) };
     this.applyChange(spaceId, change, this.state.actor);
     (this.state.outbox[spaceId] ??= []).push(change);
   }
@@ -462,8 +469,9 @@ export class SyncEngine {
           break;
         }
         if (res.error.kind === 'conflict') {
-          // That number was used, e.g. by a write that succeeded before a crash. Use the next one.
+          // That number was used, e.g. by a write that succeeded before a crash. Use the next one, and see what's in it (pull).
           this.state.nextSeq[spaceId] = batch.seq + 1;
+          this.toRead(spaceId, batch.seq);
           continue;
         }
         this.state.spaceErrors[spaceId] = res.error.kind;
@@ -529,9 +537,25 @@ export class SyncEngine {
         .sort((a, b) => Number(a.seq > 1) - Number(b.seq > 1) || (a.deviceId === b.deviceId ? a.seq - b.seq : a.deviceId.localeCompare(b.deviceId)));
 
       // Our own batches written before a crash: make sure we never reuse their numbers.
+      const next = this.state.nextSeq[space.id] ?? 1;
       for (const own of listed.value.filter((b) => b.deviceId === this.state.deviceId)) {
+        if (own.seq >= next) this.toRead(space.id, own.seq);
         if (own.seq >= (this.state.nextSeq[space.id] ?? 1)) this.state.nextSeq[space.id] = own.seq + 1;
         if (own.seq === cursor[this.state.deviceId]) knownAuthors[this.state.deviceId] ??= own.author;
+      }
+
+      this.seen.set(space.id, { files: listed.value, written: (this.state.nextSeq[space.id] ?? 1) - 1 });
+      // And read what's in them. After a restore from an older copy, only the files have it.
+      const unread = this.state.unread?.[space.id] ?? [];
+      for (const seq of [...unread]) {
+        const ref = byKey.get(`${this.state.deviceId}/${seq}`), author = knownAuthors[this.state.deviceId];
+        if (ref && (!author || ref.author === author)) {
+          const raw = await this.store.readBatch(space.id, ref);
+          if (!raw.ok) { errors[space.id] = raw.error; break; }
+          const batch = validateBatch(raw.value, ref);
+          if (batch) { for (const change of batch.changes) this.applyChange(space.id, change, ref.author); pulled[space.id] = (pulled[space.id] ?? 0) + batch.changes.length; }
+        }
+        unread.splice(unread.indexOf(seq), 1);
       }
 
       const authors = (this.state.deviceAuthors[space.id] ??= {});
@@ -674,7 +698,7 @@ export class SyncEngine {
   async mend(spaceId: string): Promise<number> {
     const me = this.state.deviceId, seen = this.seen.get(spaceId), author = this.authorOf({ spaceId, version: null });
     // An empty folder is more likely to be a drive that isn't connected than every file deleted.
-    if (!seen?.files.length || !author || this.state.outbox[spaceId]?.length) return 0;
+    if (!seen?.files.length || !author || this.state.outbox[spaceId]?.length || this.state.unread?.[spaceId]?.length) return 0;
     const was = this.state.gone?.[spaceId] ?? {}, now = this.now();
     const check = (files: BatchRef[]) => {
       const good = new Map<number, BatchRef>(), old = new Map<number, BatchRef>(), taken = new Set<number>(), gone: Record<string, number> = {};
@@ -715,6 +739,11 @@ export class SyncEngine {
       }
     }
     return mended;
+  }
+
+  private toRead(spaceId: string, seq: number): void {
+    const all = ((this.state.unread ??= {})[spaceId] ??= []);
+    if (!all.includes(seq)) all.push(seq);
   }
 
   /** Whether everything in one of this device's files is in its own records for that space. */

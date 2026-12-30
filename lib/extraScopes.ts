@@ -5,9 +5,10 @@
 // - mail: send invoices, reminders and campaigns as the person
 // - inbox: read the person's email, for conversations with customers (Microsoft only)
 // - team: team sync through shared folders (Google) or a SharePoint site (Microsoft)
-// A small HttpOnly flag per permission remembers it was granted. Microsoft
-// only returns the scopes a request asks for, so its refreshes ask again for
-// every flagged permission; Google keeps earlier grants (include_granted_scopes).
+// A small HttpOnly flag per permission remembers it was granted, and each new
+// sign-in asks again for the flagged ones. Google isn't asked to add back older
+// grants (include_granted_scopes is false), so one Biscuit has dropped stays dropped.
+// Microsoft only returns the scopes a request asks for, so its refreshes ask again too.
 
 import { refreshCookieOptions } from './authCookies';
 import { googleTeamSyncOn } from '../packages/storage/src/googleTeamSync';

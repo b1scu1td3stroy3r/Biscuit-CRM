@@ -16,7 +16,7 @@ Boards already do much of this, so the suggestion is to build on them and not st
 | Links between records | To customers, your team, and items on other boards, from both ends | Links to jobs, suppliers and stock |
 | Forms | On any board, with "only ask if" and up to five people to agree | Photos |
 | Rules | Forms can insist on an answer | Boards can't: any column can be left empty |
-| Workflows and automations | Per board | They run only while Biscuit is open on the computer that switched them on |
+| Workflows and automations | Per board | They run only while Biscuit CRM is open on the computer that switched them on |
 | Dashboards | One can be made with a ready-made app | Nothing shows on the app itself |
 | Permissions | Who can open a board, and choices only managers can pick | They shape the screens. Everyone in the team's space still receives the records |
 | Being an app | Eight ready-made ones, which become ordinary boards | You can't make, change, name or copy an app of your own, or open it from the menu |
@@ -44,7 +44,7 @@ Nobody types in these columns. They're worked out when they're shown and never s
 
 A column can be marked **has to be filled in**, always or only when another has a certain choice, such as a reason when the result is "Failed". Numbers can have a lowest and highest, and a text column can be marked **no two the same**, for serial numbers.
 
-Rules apply when someone adds or changes an item. Existing items that break one are listed, not changed. "No two the same" can only check what a computer has, so two people apart can both use a number. Biscuit points it out after they sync.
+Rules apply when someone adds or changes an item. Existing items that break one are listed, not changed. "No two the same" can only check what a computer has, so two people apart can both use a number. Biscuit CRM points it out after they sync.
 
 ### Copying an app
 
@@ -58,7 +58,7 @@ Six from the comparison that aren't covered yet: equipment maintenance, quality 
 
 ## Keeping it safe
 
-- **No code, ever.** An app is a description that Biscuit reads. It can't run a script, show its own web page or send anything to another website.
+- **No code, ever.** An app is a description that Biscuit CRM reads. It can't run a script, show its own web page or send anything to another website.
 - **Limits:** 30 apps, 10 boards in each, and the same 30 columns and 5,000 items a board has now.
 - **Nothing new is hidden by making an app.** It says who can open it, and that everyone in the team's space receives the records.
 - **Really hiding an app** from people means encrypting its items, as locked details are now. That's step 5, because it changes how boards are shared.
@@ -81,15 +81,15 @@ Each is its own pull request, and useful without the next.
 2. **Columns that work something out, and rules** (built)**.**
 3. **Links to jobs, suppliers and stock** (built)**,** and what's on boards shown on the record itself, customers included.
 4. **Photos, and saving an app as a file** (built)**.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
-5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). [Private apps](private-apps.md) are locked, and the first part is built. Shared folders are kept for the departments of [bigger companies](groups-and-bigger-companies.md).
+5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). [Private apps](private-apps.md) are locked, and built, but experimental. Shared folders are kept for the departments of [bigger companies](groups-and-bigger-companies.md).
 
-**Left out:** drag-and-drop page layouts, typed formulas, scripts, a shop for other people's apps, and automations that run while Biscuit is closed. That last one needs a server, so it belongs with the plan for two-way email and texts.
+**Left out:** drag-and-drop page layouts, typed formulas, scripts, a shop for other people's apps, and automations that run while Biscuit CRM is closed. That last one needs a server, so it belongs with the plan for two-way email and texts.
 
 ## How it would be checked
 
 - Tests for each rule and sum, including blanks, dividing by nought, month ends, and deleted boards and columns.
 - Damaged and hostile app files, which must be refused or cleaned without making anything.
-- Two versions of Biscuit sharing a space, to show the older one doesn't remove what the newer one added.
+- Two versions of Biscuit CRM sharing a space, to show the older one doesn't remove what the newer one added.
 - A browser run for each step, at phone and computer sizes: make each of the eight apps in the comparison from nothing, and use it.
 - Each safeguard broken on purpose, to see a test fail.
 

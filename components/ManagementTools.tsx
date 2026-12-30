@@ -12,10 +12,11 @@ import { fillFromStock } from '../packages/storage/src/costs';
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { normaliseSku } from '../packages/storage/src/stock';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, LifeBuoy, Lock, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { Coins, AlertTriangle, Award, LifeBuoy, Lock, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
+import { HelpsWith, useOrgGoals } from './OrgGoals';
 import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, TeamRow } from '../packages/storage/src/management';
 import { loadBook, needsTwo, storedBook } from '../packages/storage/src/bankVotes';
 import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
@@ -40,6 +41,7 @@ import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape,
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
+import CommissionDesk from './CommissionDesk';
 import AppraisalsDesk from './AppraisalsDesk';
 import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
@@ -47,7 +49,7 @@ import { useOpenRecord } from './openRecord';
 import { TargetsForm } from './TicketTargets';
 import { home, homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
-type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
+type Tab = 'team' | 'commission' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
@@ -106,6 +108,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
     { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
     { id: 'see', label: 'Who can see what', icon: <Lock className="w-3.5 h-3.5" /> },
     ...(kpis ? [{ id: 'kpis' as Tab, label: 'KPIs & targets', icon: <Award className="w-3.5 h-3.5" /> }] : []),
+    ...(isDirector ? [{ id: 'commission' as Tab, label: 'Commission', icon: <Coins className="w-3.5 h-3.5" /> }] : []),
     ...(isDirector ? [{ id: 'setup' as Tab, label: 'Business set-up', icon: <Building2 className="w-3.5 h-3.5" /> }] : []),
     ...(support ? [{ id: 'support' as Tab, label: 'Help and support', icon: <LifeBuoy className="w-3.5 h-3.5" /> }] : []),
   ];
@@ -184,6 +187,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
       )}
 
       {tab === 'announce' && <AnnounceTab me={me} mine={mine} run={run} />}
+      {tab === 'commission' && isDirector && me && <CommissionDesk me={me} />}
       {tab === 'kpis' && kpis}
       {tab === 'setup' && isDirector && <SetupTab run={run} />}
       {tab === 'support' && support}
@@ -227,7 +231,7 @@ function QuoteMargin({ id }: { id: string }) {
 function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: TeamRow[]; ones: OneToOne[]; goals: Goal[]; run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {
   const [who, setWho] = useState<number | null>(rows[0]?.person.id ?? null);
   const [note, setNote] = useState({ date: dayHere(), notes: '', actions: [] as OneToOne['actions'] });
-  const [goal, setGoal] = useState({ title: '', measure: '', dueOn: '' });
+  const [goal, setGoal] = useState({ title: '', measure: '', dueOn: '' }), bigger = useOrgGoals();
   const [award, setAward] = useState({ amount: 25, reason: '' });
   const [history, setHistory] = useState<XpEvent[]>([]);
   useEffect(() => { if (who != null) xpHistory(who, 8).then(setHistory); }, [who, rows]);
@@ -281,12 +285,14 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
 
           <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
             <h3 className="text-xs font-bold text-slate-100">Goals</h3>
+            <p className="text-[11px] text-slate-400">The company’s and teams’ goals are in Employee Hub → My goals.</p>
             {theirGoals.map((g) => (
               <div key={g.id} className="flex flex-wrap items-center gap-2 text-[11px]">
                 <span className={`flex-1 ${g.status === 'done' ? 'text-emerald-300' : 'text-slate-200'}`}>{g.title}{g.measure ? <span className="text-slate-500"> · {g.measure}</span> : ''}{g.dueOn ? <span className="text-slate-500"> · by {g.dueOn}</span> : ''}</span>
                 <input aria-label={`Progress on ${g.title}`} type="range" min={0} max={100} step={5} value={g.progress} onChange={(e) => run(() => saveGoal(me, { ...g, progress: Number(e.target.value) }), 'Progress saved.')} className="accent-amber-500 w-32" />
                 <span className="w-10 text-right text-slate-400">{g.progress}%</span>
                 <button aria-label={`Drop ${g.title}`} onClick={() => run(() => saveGoal(me, { ...g, status: 'dropped' }), 'Goal dropped.')} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button>
+                {g.status === 'active' && <div className="w-full"><HelpsWith me={me} goal={g} goals={bigger} onSaved={() => void run(async () => {}, 'Saved.')} /></div>}
               </div>
             ))}
             <div className="grid md:grid-cols-[1fr_1fr_140px_auto] gap-2">

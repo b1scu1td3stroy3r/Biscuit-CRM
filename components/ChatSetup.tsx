@@ -44,7 +44,7 @@ function Rules({ chat, act }: { chat: Chat; act: Act }) {
   const name = nameIn(chat);
   return (
     <section aria-label="Automations" className={`${card} space-y-3`}>
-      <div><h2 className="flex items-center gap-2 font-bold"><Zap className="h-4 w-4 text-amber-300" /> Automations</h2><p className="text-xs text-slate-400">They run while Biscuit is open on any of your team’s computers. If the one that switched it on is closed, another takes over within about 10 minutes. One that uses a private channel only runs on the computer that switched it on, so its words stay private.</p></div>
+      <div><h2 className="flex items-center gap-2 font-bold"><Zap className="h-4 w-4 text-amber-300" /> Automations</h2><p className="text-xs text-slate-400">They run while Biscuit CRM is open on any of your team’s computers. If the one that switched it on is closed, another takes over within about 10 minutes. One that uses a private channel only runs on the computer that switched it on, so its words stay private.</p></div>
       {!!rules?.length && <ul className="space-y-2">{rules.map((r) => (
         <li key={r.id} className="space-y-1.5 rounded-xl border border-slate-700 bg-slate-950/50 p-3 text-sm">
           <p>{sayWhen(r.when, name)}, {sayThen(r.then, name)}</p>

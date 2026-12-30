@@ -5,6 +5,7 @@
 // it's marked as paid or matched to the bank line, so nobody forgets it and its
 // VAT is counted once. Returned goods can go back into stock with it.
 
+import { notCredited } from './goodsBack';
 import { here, taxWord, TaxWord } from './country';
 import { dayHere } from './country';
 import { liveEntries } from './postings';
@@ -112,18 +113,18 @@ const ROUNDING = 0.05;
 export function creditProblem(e: { refund: number; tooMuch: number }): string | null {
   if (e.refund <= 0 || e.tooMuch <= ROUNDING) return null;
   const left = Math.max(0, p(e.refund) - p(e.tooMuch)) / 100;
-  return `${left > 0 ? `Only ${formatMoney(left, home())} of what they’ve paid is left to refund` : 'There’s nothing left to refund'}, so this is ${formatMoney(e.tooMuch, home())} too much. If they paid more than Biscuit shows, record that payment on the invoice first.`;
+  return `${left > 0 ? `Only ${formatMoney(left, home())} of what they’ve paid is left to refund` : 'There’s nothing left to refund'}, so this is ${formatMoney(e.tooMuch, home())} too much. If they paid more than Biscuit CRM shows, record that payment on the invoice first.`;
 }
 
 /** Lines from a customer's dispatched orders that could still come back, with what they were charged. */
-export function returnable(contactId: number | undefined, orders: any[]): (Omit<ReturnedItem, 'qty' | 'restock'> & { orderNumber: string; invoiceId?: string; max: number; unitPrice: number; code: VatCode })[] {
+export function returnable(contactId: number | undefined, orders: any[]): (Omit<ReturnedItem, 'qty' | 'restock'> & { orderNumber: string; invoiceId?: string; max: number; unitPrice: number; code: VatCode; /** Looked at in the warehouse already, which put any good ones back. */ checked?: number })[] {
   return orders.filter((o) => o.status === 'Dispatched' && contactId != null && o.contactId === contactId).flatMap((o) =>
     ((o.items || []) as (OrderLine & { returnedQty?: number; paidEach?: number; vatCode?: VatCode; bundle?: string })[]).flatMap((l, i) => {
       const max = (Number(l.quantity) || 0) - (Number(l.returnedQty) || 0);
       const v = o.lineValues?.length === o.items.length ? o.lineValues[i] : o.lineValues?.find((x: any) => x.name === l.name);
       // Part of a bundle: its own share of what the bundle cost, never the bundle's price.
-      if (max > 0 && Number.isFinite(l.paidEach)) return [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.bundle ? `${l.name}, from ${l.bundle}` : l.name, max, unitPrice: l.paidEach!, code: l.vatCode ?? usualCode() }];
-      return max > 0 && v ? [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.name, max, unitPrice: Number(v.unitPrice) || 0, code: (v.vatCode ?? usualCode()) as VatCode }] : [];
+      if (max > 0 && Number.isFinite(l.paidEach)) return [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, checked: notCredited(l) || undefined, name: l.bundle ? `${l.name}, from ${l.bundle}` : l.name, max, unitPrice: l.paidEach!, code: l.vatCode ?? usualCode() }];
+      return max > 0 && v ? [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, checked: notCredited(l) || undefined, name: l.name, max, unitPrice: Number(v.unitPrice) || 0, code: (v.vatCode ?? usualCode()) as VatCode }] : [];
     }));
 }
 
@@ -179,9 +180,11 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
       if (!line) throw new Error(`${r.name} isn’t on that order any more.`);
       const back = (Number(line.returnedQty) || 0) + r.qty;
       if (back > line.quantity) throw new Error(`Only ${line.quantity - (Number(line.returnedQty) || 0)} × ${r.name} can still come back.`);
-      await orders.put({ ...o, items: o.items.map((l: any) => (l.id === r.lineId ? { ...l, returnedQty: back } : l)) });
-      if (r.restock && r.sku && (await findItem(r.sku))) {
-        await moveStock({ sku: r.sku, type: 'return', onHandDelta: r.qty, reservedDelta: 0, ref: o.orderNumber, note: `Returned, credit note ${creditNoteNumber}`, by: d.by });
+      // The warehouse may have looked at these already, and put the good ones back itself.
+      const seen = Math.min(r.qty, notCredited(line)), fresh = r.qty - seen;
+      await orders.put({ ...o, items: o.items.map((l: any) => (l.id === r.lineId ? { ...l, returnedQty: back, ...(seen ? { creditedBack: (Number(l.creditedBack) || 0) + seen } : {}) } : l)) });
+      if (r.restock && fresh && r.sku && (await findItem(r.sku))) {
+        await moveStock({ sku: r.sku, type: 'return', onHandDelta: fresh, reservedDelta: 0, ref: o.orderNumber, note: `Returned, credit note ${creditNoteNumber}`, by: d.by });
         await fillBackorders(r.sku, d.by);
       }
     }

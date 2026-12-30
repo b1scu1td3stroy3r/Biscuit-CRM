@@ -34,35 +34,50 @@ export interface PrivateRow {
   hash: string;
   clash?: { n: string; d: Plain };
 }
-const TABLE: Record<RowKind, 'workApps' | 'workBoards' | 'workItems' | 'workComments'> = { board: 'workBoards', app: 'workApps', item: 'workItems', comment: 'workComments' };
+const TABLE: Record<RowKind, 'workApps' | 'workBoards' | 'workItems' | 'workComments' | 'teamForms' | 'approvals' | 'timeEntries'> = { board: 'workBoards', app: 'workApps', form: 'teamForms', item: 'workItems', comment: 'workComments', approval: 'approvals', time: 'timeEntries' };
 const ORDER = Object.keys(TABLE) as RowKind[];
-const own = (t: RowKind) => (t === 'app' || t === 'board' ? 'scope' : 'locked');
-const TABLES = () => [db.workApps, db.workBoards, db.workItems, db.workComments, db.privateRows, db.employees];
+const own = (t: RowKind) => (t === 'app' || t === 'board' || t === 'form' ? 'scope' : 'locked');
+const TABLES = () => [...ORDER.map((t) => db.table(TABLE[t])), db.privateRows, db.employees];
 
-/** A record as it's sealed. Who made it goes as the ID everybody shares: the number they have here means someone else on another computer. */
+/** Other columns that say who, by the number they have on this computer. */
+const PEOPLE: Partial<Record<RowKind, string[]>> = { approval: ['requestedById', 'decidedById', 'approverIds'], time: ['employeeId'] };
+/** Never in a private app's time: an invoice, and the customer's record, are seen outside it. */
+const NO_BILL = ['contactId', 'customerName', 'rate', 'invoiceId'];
+const without = (d: any, keys: string[]) => Object.fromEntries(Object.entries(d).filter(([k]) => !keys.includes(k)));
+
+/** A record as it's sealed. People go as the ID everybody shares: the number they have here means someone else on another computer. */
 function outgoing(t: RowKind, row: any, people: EmployeeProfile[]): Plain {
-  const { [own(t)]: _s, createdById, syncId: _i, syncHash: _h, ...d } = row, maker = row.maker ?? (people.find((p) => p.id === createdById) as any)?.syncId;
-  return { ...d, ...(maker ? { maker } : {}) };
+  const shared = (id: unknown) => (people.find((p) => p.id === id) as any)?.syncId as string | undefined;
+  const { [own(t)]: _s, createdById, syncId: _i, syncHash: _h, who: said, ...d } = row, maker = row.maker ?? shared(createdById);
+  const who = Object.fromEntries((PEOPLE[t] ?? []).map((f) => [f, said?.[f] ?? (Array.isArray(row[f]) ? row[f].map(shared).filter(Boolean) : shared(row[f]))]).filter(([, v]) => v !== undefined));
+  return { ...without(d, [...(PEOPLE[t] ?? []), ...(t === 'time' ? NO_BILL : [])]), ...(maker ? { maker } : {}), ...(PEOPLE[t] ? { who } : {}) };
 }
 function incoming(t: RowKind, d: Plain, rec: string, scope: string, people: EmployeeProfile[]): any {
-  const { scope: _s, locked: _l, personal: _p, createdById: _c, syncId: _i, syncHash: _h, ...rest } = d as any;
-  const maker = people.find((p: any) => p.syncId && (p.syncId === rest.maker || p.syncAliases?.includes(rest.maker)));
-  return { ...rest, id: rec, [own(t)]: scope, ...((t === 'app' || t === 'board') && maker ? { createdById: maker.id } : {}) };
+  const { scope: _s, locked: _l, personal: _p, createdById: _c, syncId: _i, syncHash: _h, ...all } = d as any, rest = without(all, [...(PEOPLE[t] ?? []), ...(t === 'time' ? NO_BILL : [])]) as any;
+  const here = (x: unknown) => people.find((p: any) => p.syncId && (p.syncId === x || p.syncAliases?.includes(x)))?.id, maker = own(t) === 'scope' ? here(rest.maker) : undefined, who: any = {};
+  for (const f of PEOPLE[t] ?? []) { const x = rest.who?.[f]; if (Array.isArray(x)) who[f] = x.map(here).filter((id) => id !== undefined); else if (here(x) !== undefined) who[f] = here(x); }
+  return { ...rest, id: rec, [own(t)]: scope, ...(maker !== undefined ? { createdById: maker } : {}), ...(t === 'approval' ? { approverIds: [] } : {}), ...who, ...(t === 'time' ? { billable: false } : {}) };
 }
 
 /** Whether something from a colleague can go here. Somebody in one group mustn't be able to write over, or into, anything outside it. */
 async function fits(t: RowKind, row: any, scope: string): Promise<boolean> {
   if (JSON.stringify(row).length > MAX_SEALED) return false;
   const had: any = await db.table(TABLE[t]).get(row.id);
+  const item = async (id: unknown) => { const i = typeof id === 'string' ? await db.workItems.get(id) : null; return i === undefined || i?.locked === scope; };
+  if (t === 'approval') {
+    if (row.kind !== 'form' || row.id !== `form-${row.ref}-${row.step}` || !(await item(row.ref))) return false;
+    // An unlocked request that says it's about this item isn't one of the group's, so it doesn't get to stand in the way.
+    return !had || had.locked === scope || (had.locked === undefined && had.kind === 'form' && had.ref === row.ref);
+  }
   if (had && had[own(t)] !== scope) return false;
   if (t === 'app') return true;
+  if (t === 'time') return row.on?.kind === 'item' && item(row.on.id);
   if (t !== 'board') {
     if (typeof row.boardId !== 'string') return false;
     const b = await db.workBoards.get(row.boardId);
     if (b && b.scope !== scope) return false;
   }
-  if (t === 'comment') { const i = typeof row.itemId === 'string' ? await db.workItems.get(row.itemId) : null; if (i === null || (i && i.locked !== scope)) return false; }
-  return true;
+  return t !== 'comment' || item(row.itemId);
 }
 
 async function rowsOf(scope: string): Promise<Map<string, { t: RowKind; row: any }>> {
@@ -79,7 +94,7 @@ async function note(scope: string, fp: string): Promise<void> {
     for (const [id, { t, row }] of here) {
       const m = had.get(id), hash = fingerprint(outgoing(t, row, people));
       if (m && m.hash === hash) continue;
-      const n = stamp(fp, m ? [m.seen] : [], Math.min(Date.now(), Date.parse(row.updatedAt ?? row.at) || Date.now()));
+      const n = stamp(fp, m ? [m.seen] : [], Math.min(Date.now(), Date.parse(row.updatedAt ?? row.decidedAt ?? row.at ?? row.createdAt) || Date.now()));
       next.push({ id, scope, t, n, b: m?.seen ?? '', seen: n, hash, ...(m?.clash ? { clash: m.clash } : {}) });
     }
     for (const m of had.values()) if (m.hash && !here.has(m.id)) { const n = stamp(fp, [m.seen]); next.push({ id: m.id, scope, t: m.t, n, b: m.seen, seen: n, hash: '' }); }
@@ -201,6 +216,14 @@ export async function strays(): Promise<{ scope: string; names: string[] }[]> {
   for (const x of [...(await db.workApps.toArray()), ...(await db.workBoards.toArray()).filter((b) => !b.app)]) if (isStray(x.scope)) by.set(x.scope, [...(by.get(x.scope) ?? []), String(x.name ?? 'Untitled')]);
   return [...by].map(([scope, names]) => ({ scope, names }));
 }
+/** A record with its IDs swapped for new ones, wherever they are in it. */
+export function remap(row: any, ids: Map<string, string>): any {
+  const swap = (x: any): any => (typeof x === 'string' ? ids.get(x) ?? x : Array.isArray(x) ? x.map(swap) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v)])) : x);
+  const out = swap(row);
+  // What was agreed is kept as text (teamForms.ts, sumOf), with the IDs of links and photos in it. Left alone, it would look changed since.
+  if (row.kind === 'form' && typeof row.sum === 'string') try { out.sum = JSON.stringify(swap(JSON.parse(row.sum))); } catch { /* from another version: it shows as changed */ }
+  return out;
+}
 /** Locks one for a group of this person's. Everything gets a new ID, because colleagues may still have the old ones. */
 export async function adopt(me: EmployeeProfile, from: string, to: string): Promise<void> {
   await knowGroups();
@@ -208,11 +231,12 @@ export async function adopt(me: EmployeeProfile, from: string, to: string): Prom
   if (!isLocked(to) || !inCharge(to, me)) throw new Error('Choose one of your own groups.');
   await db.transaction('rw', TABLES(), async () => {
     const here = await rowsOf(from), ids = new Map([...here.keys()].map((id) => [id, newRecordId()]));
-    const swap = (x: any): any => (typeof x === 'string' ? ids.get(x) ?? x : Array.isArray(x) ? x.map(swap) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v)])) : x);
+    // A request's ID says which item and step it's for.
+    for (const { t, row } of here.values()) if (t === 'approval') ids.set(row.id, `form-${ids.get(row.ref) ?? row.ref}-${row.step}`);
     for (const t of ORDER) {
       const rows = [...here.values()].filter((x) => x.t === t).map((x) => x.row);
       await db.table(TABLE[t]).bulkDelete(rows.map((r) => r.id));
-      await db.table(TABLE[t]).bulkAdd(rows.map((r) => ({ ...swap(r), [own(t)]: to })));
+      await db.table(TABLE[t]).bulkAdd(rows.map((r) => ({ ...remap(r, ids), [own(t)]: to, ...(t === 'form' ? { open: undefined } : {}) })));
     }
     await db.privateRows.where('scope').equals(from).delete();
   });

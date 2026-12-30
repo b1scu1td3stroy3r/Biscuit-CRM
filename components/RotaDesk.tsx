@@ -13,6 +13,7 @@ import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { isMine } from '../packages/storage/src/leave';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { addDay, rotaHtml, Shift, shiftHours, shiftProblem, shiftWarnings, showHours, weekOf } from '../packages/storage/src/rota';
+import ShiftSwaps from './ShiftSwaps';
 import { copyWeek, deleteShift, publishWeek, rotaPeople, saveShift } from '../packages/storage/src/rotaStore';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -70,13 +71,14 @@ export default function RotaDesk({ me }: { me: EmployeeProfile }) {
       </td>
     );
   };
-  const print = () => { if (!printHtml(rotaHtml(week, rows, inWeek, business))) setNote({ ok: false, text: 'Your browser blocked the window. Allow pop-ups for Biscuit, then try again.' }); };
+  const print = () => { if (!printHtml(rotaHtml(week, rows, inWeek, business))) setNote({ ok: false, text: 'Your browser blocked the window. Allow pop-ups for Biscuit CRM, then try again.' }); };
   return (
     <section aria-label="Rota" className="space-y-4 text-slate-100">
       <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
         <h3 className="text-sm font-bold">Your next shifts</h3>
         {next.length ? <ul className="mt-1 text-xs text-slate-300">{next.map((s) => <li key={s.id}>{show(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}, {s.start} to {s.end}{s.what ? `, ${s.what}` : ''}</li>)}</ul> : <p className="mt-1 text-xs text-slate-400">None published yet.</p>}
       </div>
+      <ShiftSwaps me={me} people={d.people} shifts={d.shifts} leave={d.leave} />
       <div className="flex flex-wrap items-center gap-2">
         <button aria-label="Week before" onClick={() => setDay(addDay(day, -7))} className={quiet}><ChevronLeft className="h-4 w-4" /></button>
         <h3 className="text-sm font-bold">Week of {show(week[0], { day: 'numeric', month: 'long', year: 'numeric' })}</h3>
@@ -98,7 +100,7 @@ export default function RotaDesk({ me }: { me: EmployeeProfile }) {
           </tbody>
         </table>
       </div>
-      {writes ? <p className="text-xs text-slate-400">Drafts stay on this computer until you publish them. After that, changes reach the team by themselves. The warnings use the usual limits for people over 18. Biscuit doesn’t know anyone’s age: under-18s can’t work more than 8 hours a day or 40 a week.</p> : <p className="text-xs text-slate-400">Your manager publishes the rota. Ask them about swaps, or about a shift that’s down as “Nobody yet”.</p>}
+      {writes ? <p className="text-xs text-slate-400">Drafts stay on this computer until you publish them. After that, changes reach the team by themselves. The warnings use the usual limits for people over 18. Biscuit CRM doesn’t know anyone’s age: under-18s can’t work more than 8 hours a day or 40 a week.</p> : <p className="text-xs text-slate-400">Your manager publishes the rota. Ask them about swaps, or about a shift that’s down as “Nobody yet”.</p>}
       {form && <ShiftForm me={me} f={form} d={d} mine={mine} onClose={(text) => { setForm(null); if (text) setNote({ ok: true, text }); }} />}
     </section>
   );

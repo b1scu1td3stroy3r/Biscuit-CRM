@@ -276,7 +276,7 @@ export default function TeamSyncPanel() {
     const d = await chooseFolder('team');
     setFolderName(d.name);
     setAccessTick(t => t + 1);
-    setMessage({ kind: 'ok', text: `Using "${d.name}". Anyone who should share records needs this same folder (for example a shared network drive) picked in their Biscuit. Next: press Find shared spaces, create or use a space, then switch sync on.` });
+    setMessage({ kind: 'ok', text: `Using "${d.name}". Anyone who should share records needs this same folder (for example a shared network drive) picked in their Biscuit CRM. Next: press Find shared spaces, create or use a space, then switch sync on.` });
   });
   const regrantFolder = () => act(async () => {
     const d = await savedFolder('team');
@@ -381,7 +381,7 @@ export default function TeamSyncPanel() {
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through {googleTeamSyncOn() ? 'a folder in your own Google Drive, SharePoint' : 'your own SharePoint'}, a shared folder or your own server. Who can see and edit is whoever that folder is shared with.</p>
-          <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.filter((t) => t.entityType !== 'projectCost').map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries, bank lines and project costs are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
@@ -430,11 +430,11 @@ export default function TeamSyncPanel() {
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
               {status.running
-                ? (status.progress ? `Getting your team’s changes: ${status.progress.done.toLocaleString(locale())} of ${status.progress.total.toLocaleString(locale())} files. You can keep working. If you close Biscuit, it carries on from about here next time.` : status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
+                ? (status.progress ? `Getting your team’s changes: ${status.progress.done.toLocaleString(locale())} of ${status.progress.total.toLocaleString(locale())} files. You can keep working. If you close Biscuit CRM, it carries on from about here next time.` : status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt
-                    ? `${syncSummary(status)}${status.lastMended ? ` ${status.lastMended.count === 1 ? 'One of this computer’s files' : `${status.lastMended.count} of this computer’s files`} had been deleted or changed in the shared folder, so Biscuit put back what it said at ${new Date(status.lastMended.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}. If it keeps happening, find out who’s changing them.` : ''}`
+                    ? `${syncSummary(status)}${status.lastMended ? ` ${status.lastMended.count === 1 ? 'One of this computer’s files' : `${status.lastMended.count} of this computer’s files`} had been deleted or changed in the shared folder, so Biscuit CRM put back what it said at ${new Date(status.lastMended.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}. If it keeps happening, find out who’s changing them.` : ''}`
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>
@@ -458,8 +458,8 @@ export default function TeamSyncPanel() {
           )}
           {provider === 'folder' && (
             <div className="p-3 rounded-lg border border-slate-700 bg-slate-950 text-[11px] text-slate-300 space-y-1.5">
-              <p>Syncs through a folder: on this computer, or a shared network drive (NAS or file server) so colleagues on the same network can share. Who can open the folder is decided by your computer or network, not Biscuit. Chrome and Edge only.</p>
-              {!folderAccessSupported() ? <p className="text-amber-300">This browser can&apos;t use folders. Open Biscuit in Chrome or Edge.</p> : (
+              <p>Syncs through a folder: on this computer, or a shared network drive (NAS or file server) so colleagues on the same network can share. Who can open the folder is decided by your computer or network, not Biscuit CRM. Chrome and Edge only.</p>
+              {!folderAccessSupported() ? <p className="text-amber-300">This browser can&apos;t use folders. Open Biscuit CRM in Chrome or Edge.</p> : (
                 <div className="flex flex-wrap items-center gap-2">
                   {folderName && <span className="text-slate-200">Folder: <b>{folderName}</b>{access === false ? ' (needs your permission again)' : ''}</span>}
                   <button onClick={folderName && access === false ? regrantFolder : pickTeamFolder} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">
@@ -472,28 +472,28 @@ export default function TeamSyncPanel() {
           )}
           {provider === 'webdav' && (
             <div className="p-3 rounded-lg border border-slate-700 bg-slate-950 text-[11px] text-slate-300 space-y-1.5">
-              <p>Your own server over WebDAV: Nextcloud, ownCloud, Synology, QNAP or a web server. Works with a copy of Biscuit you run yourself that lists your server; see the own-storage guide.</p>
+              <p>Your own server over WebDAV: Nextcloud, ownCloud, Synology, QNAP or a web server. Works with a copy of Biscuit CRM you run yourself that lists your server; see the own-storage guide.</p>
               <input value={dav.url} onChange={(e) => setDav({ ...dav, url: e.target.value })} placeholder="Folder address, e.g. https://cloud.yourcompany.co.uk/remote.php/dav/files/you/" aria-label="WebDAV address" className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
               <div className="flex gap-2">
                 <input value={dav.username} onChange={(e) => setDav({ ...dav, username: e.target.value })} placeholder="Username" aria-label="WebDAV username" autoComplete="username" className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
                 <input type="password" value={dav.password} onChange={(e) => setDav({ ...dav, password: e.target.value })} placeholder="App password" aria-label="WebDAV app password" autoComplete="current-password" className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
                 <button onClick={saveDav} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Save</button>
               </div>
-              <p className="text-slate-500">Use an app password that can only reach files, not your main password. Biscuit forgets it when this page closes, and asks again next time.</p>
+              <p className="text-slate-500">Use an app password that can only reach files, not your main password. Biscuit CRM forgets it when this page closes, and asks again next time.</p>
             </div>
           )}
           {access === false && (provider === 'google' || provider === 'microsoft') && (
             <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-[11px] text-amber-100 space-y-1.5" role="note">
               {provider === 'google' ? (
                 <>
-                  <p>Team sync needs permission to read the files your colleagues&apos; Biscuit writes into the shared folder. Biscuit&apos;s normal permission only covers files it made for you.</p>
-                  <p className="text-amber-200/70">On Google Workspace, an admin may need to mark Biscuit as Trusted first: Admin console → Security → Access and data control → API controls → Manage third-party app access.</p>
+                  <p>Team sync needs permission to read the files your colleagues&apos; Biscuit CRM writes into the shared folder. Biscuit CRM&apos;s normal permission only covers files it made for you.</p>
+                  <p className="text-amber-200/70">On Google Workspace, an admin may need to mark Biscuit CRM as Trusted first: Admin console → Security → Access and data control → API controls → Manage third-party app access.</p>
                   <button onClick={connectGoogleTeam} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Allow team sync</button>
                 </>
               ) : (
                 <>
-                  <p>Team sync uses Sites.Selected: Biscuit can only reach the SharePoint site your admin grants it, and only what you can already open there.</p>
-                  <p className="text-amber-200/70">Your Microsoft 365 admin approves Biscuit once and grants it the site. The steps are in the Biscuit guide (Team sync and access).</p>
+                  <p>Team sync uses Sites.Selected: Biscuit CRM can only reach the SharePoint site your admin grants it, and only what you can already open there.</p>
+                  <p className="text-amber-200/70">Your Microsoft 365 admin approves Biscuit CRM once and grants it the site. The steps are in the Biscuit CRM guide (Team sync and access).</p>
                   <button onClick={connectMicrosoftTeam} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Allow team sync</button>
                 </>
               )}
@@ -504,7 +504,7 @@ export default function TeamSyncPanel() {
             <button onClick={findSpaces} disabled={busy || access !== true || (provider === 'microsoft' && !siteUrl)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold">
               {busy ? 'Working…' : 'Find shared spaces'}
             </button>
-            <button onClick={liveCheck} disabled={busy || access !== true || (provider === 'microsoft' && !siteUrl)} title="Tries Biscuit's sync against your real storage in a throwaway folder, then removes it"
+            <button onClick={liveCheck} disabled={busy || access !== true || (provider === 'microsoft' && !siteUrl)} title="Tries Biscuit CRM's sync against your real storage in a throwaway folder, then removes it"
               className="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 disabled:opacity-50 text-slate-200 text-xs font-bold">
               Run a live check
             </button>

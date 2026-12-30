@@ -2,14 +2,14 @@
 
 Finance → Income Tax, or Money → Income Tax for sole traders. It adds up the tax year so far under HMRC's headings for [Making Tax Digital for Income Tax](https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax), and makes a file for the software that sends it.
 
-**Biscuit doesn't send anything to HMRC for Income Tax.** In December 2026 HMRC had [paused new applications](https://www.gov.uk/government/publications/edition-9-making-tax-digital-for-income-tax-software-developer-newsletter) from software makers, with more news due in early 2027. It isn't for limited companies, and it doesn't cover rent from property.
+**Biscuit CRM doesn't send anything to HMRC for Income Tax.** In December 2026 HMRC had [paused new applications](https://www.gov.uk/government/publications/edition-9-making-tax-digital-for-income-tax-software-developer-newsletter) from software makers, with more news due in early 2027. It isn't for limited companies, and it doesn't cover rent from property.
 
 ## Each quarter
 
 1. Choose the update. Each one covers the tax year so far, not just three months.
 2. Read **Check before you send it**, and look down the records.
 3. **Download for Excel**, and bring the file into software from [HMRC's list](https://www.gov.uk/guidance/find-software-thats-compatible-with-making-tax-digital-for-income-tax) that takes a spreadsheet. Import the file. HMRC [doesn't allow](https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/create-digital-records) typing the figures in again, or copying and pasting them.
-4. Press **I've sent this**. If something changes afterwards, Biscuit shows what. The next update corrects it.
+4. Press **I've sent this**. If something changes afterwards, Biscuit CRM shows what. The next update corrects it.
 
 | Update | Up to | Send by |
 |---|---|---|
@@ -22,7 +22,7 @@ With calendar quarters they run from 1 April and end on the last day of June, Se
 
 ## When money counts
 
-- **When it's paid** (cash basis) is what most sole traders use, and what Biscuit starts with. An invoice counts as it's paid, and a part payment counts its share. Tax a customer keeps under CIS counts as received. Tax held back from a subcontractor counts as paid.
+- **When it's paid** (cash basis) is what most sole traders use, and what Biscuit CRM starts with. An invoice counts as it's paid, and a part payment counts its share. Tax a customer keeps under CIS counts as received. Tax held back from a subcontractor counts as paid.
 - **When it's invoiced** (traditional accounting) follows the ledger. If your VAT is on cash accounting, the ledger only has invoices once they're paid, and the screen says so.
 
 Card payments count on the day the customer paid, and Stripe's fee when Stripe pays out. 
@@ -40,7 +40,7 @@ If you're VAT registered, the figures leave out the VAT you charge and the VAT y
 
 Vans and other vehicles have a line of their own under **Change which heading something is under**, so you or your accountant can see them apart from other equipment.
 
-Biscuit takes this from **Assets**. For a vehicle, it asks whether it's a car, and leaves it out until you say. When you sell something that was counted as a cost, what it fetched is income. If you use something privately too, only the business share counts, and Biscuit doesn't take that off.
+Biscuit CRM takes this from **Assets**. For a vehicle, it asks whether it's a car, and leaves it out until you say. When you sell something that was counted as a cost, what it fetched is income. If you use something privately too, only the business share counts, and Biscuit CRM doesn't take that off.
 
 The list of assets stays on the computer it was typed into. On any other, equipment is left out, and the screen says so.
 
@@ -69,8 +69,8 @@ Move one under **Change which heading something is under**. Nothing goes under l
 
 - Depreciation, bad debts, and gains or losses in the books on selling equipment. They're for the tax return.
 - Some equipment, as above. The screen says how much, and why.
-- Payments Biscuit can't match to a sale or a cost. They're listed, not guessed.
-- Private use. Biscuit doesn't take it off.
+- Payments Biscuit CRM can't match to a sale or a cost. They're listed, not guessed.
+- Private use. Biscuit CRM doesn't take it off.
 
 ## What's checked, and what isn't
 

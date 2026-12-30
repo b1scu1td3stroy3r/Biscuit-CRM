@@ -85,7 +85,7 @@ describe('engine (IndexedDB)', () => {
     await countStock('WID-1', 0, 'Damaged');
     w = await findItem('WID-1');
     expect(w!.onHand).toBe(0);
-    const moves = await db.stockMovements.where('sku').equals('WID-1').toArray();
+    const moves = await db.stockMovements.where('sku').equals('WID-1').sortBy('at');
     expect(moves.map(m => m.type)).toEqual(['opening', 'reserve', 'goods_in', 'reserve', 'dispatch', 'adjust']);
     expect(moves.reduce((a, m) => a + m.onHandDelta, 0)).toBe(0);
 

@@ -146,7 +146,7 @@ export default function AutoSnapshotEngine() {
     }
     if (provider === 'webdav') {
       const c = loadWebDavConfig();
-      if (!c && savedServer()) throw new Error('Enter your server password first (bottom left). Biscuit doesn’t keep it when the page closes.');
+      if (!c && savedServer()) throw new Error('Enter your server password first (bottom left). Biscuit CRM doesn’t keep it when the page closes.');
       return c ? webDavBackupTarget(c) : null;
     }
     const m = await ensureMicrosoftSession();
@@ -171,14 +171,14 @@ export default function AutoSnapshotEngine() {
         const target = (await getDriveSession().then((g) => g && googleDriveTarget(g.token, g.folderId)).catch(() => null))
           || (await ensureMicrosoftSession().then((m) => m && oneDriveTarget(m.accessToken)).catch(() => null))
           || (await ownBackupTargets(false))[0];
-        if (!target) throw new Error('Set up a backup first (Google Drive, OneDrive, a folder or your own server). Biscuit won’t delete the only copy of your data.');
+        if (!target) throw new Error('Set up a backup first (Google Drive, OneDrive, a folder or your own server). Biscuit CRM won’t delete the only copy of your data.');
         const v = await backupTo(target, { snapshot });
         kept = `Backed up to ${target.label} and checked: ${v.records ?? businessRecords(snapshot)} records.${v.encrypted ? ' It’s encrypted, so make sure you have your backup passphrase or recovery key: this browser’s copy of the key goes too.' : ''}\n\n`;
       }
       const all = myCompanies(), here = all.find((c) => c.current), others = all.filter((c) => !c.current).map((c) => c.name || 'one with no name');
       // Each is backed up and removed by itself, so say what stays.
       const stays = others.length ? `Only ${here?.name || 'this company'} is removed. ${others.join(' and ')} ${others.length === 1 ? 'stays' : 'stay'} in this browser: open ${others.length === 1 ? 'it' : 'each'} and do this again to remove ${others.length === 1 ? 'it' : 'them'} too.\n\n` : '';
-      if (!window.confirm(`${kept}${others.length ? `Remove ${here?.name || 'this company'} from this browser and sign out?\n\n${stays}` : 'Remove your Biscuit data from this browser and sign out?\n\n'}To get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
+      if (!window.confirm(`${kept}${others.length ? `Remove ${here?.name || 'this company'} from this browser and sign out?\n\n${stays}` : 'Remove your Biscuit CRM data from this browser and sign out?\n\n'}To get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
       await db.delete();
       forgetWorkspace();
       saveIdentity(null);
@@ -209,6 +209,7 @@ export default function AutoSnapshotEngine() {
       const verified = await backupTo(target);
       refreshVerified();
       setOffers(backupOffers());
+      if (older?.provider === provider) await target.list().then((files) => setOlder((o) => (o?.provider === provider ? { provider, files } : o)), () => setOlder(null)); // the open list would miss the new one
       setDriveMessage(`Backed up to ${target.label} and verified: ${verified.fileName}`);
     } catch (err: any) {
       setDriveMessage(err?.message || 'Backup failed.');
@@ -226,7 +227,7 @@ export default function AutoSnapshotEngine() {
       setOffers(backupOffers());
       setDriveMessage(`Backups will go to "${d.name}".`);
     } catch (e: any) {
-      setDriveMessage(e?.name === 'AbortError' ? 'The folder wasn’t changed. Biscuit needs you to choose one and then press Allow.' : e?.message || 'No folder chosen.');
+      setDriveMessage(e?.name === 'AbortError' ? 'The folder wasn’t changed. Biscuit CRM needs you to choose one and then press Allow.' : e?.message || 'No folder chosen.');
     }
   };
 
@@ -244,6 +245,7 @@ export default function AutoSnapshotEngine() {
     done();
     let next = '';
     if (encrypted) await adopt().then(() => { next = '\n\nBackups from this browser are encrypted.'; }, () => { next = '\n\nEncryption couldn’t be set up in this browser, so turn it on in Backups before you back up.'; });
+    if (result.switchedOff) next = `\n\nAutomations and messages to other apps are switched off, so nothing that’s already gone out is sent again. Switch them back on when you’re ready.${next}`;
     alert(`Restored ${result.rows} records across ${result.tables} tables. The page will now reload.${next}`);
     window.location.reload();
   };
@@ -410,7 +412,7 @@ export default function AutoSnapshotEngine() {
                 </div>
 
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Biscuit keeps your records in this browser, which can be cleared. Back up to your own Google Drive, OneDrive, a folder or network drive, or your own server, or export a file, so you can recover them.
+                  Biscuit CRM keeps your records in this browser, which can be cleared. Back up to your own Google Drive, OneDrive, a folder or network drive, or your own server, or export a file, so you can recover them.
                 </p>
 
                 {offers.map((o) => (
@@ -505,7 +507,7 @@ export default function AutoSnapshotEngine() {
                     );
                   })}
                   <p className="text-[11px] text-slate-500">
-                    A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five and the last one from each of the past 14 days. OneDrive backups go in Biscuit's own app folder. A chosen folder or your own server is backed up every ten minutes while Biscuit is open, into Biscuit/Backups, each with a checksum file beside it.
+                    A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five and the last one from each of the past 14 days. OneDrive backups go in Biscuit CRM's own app folder. A chosen folder or your own server is backed up every ten minutes while Biscuit CRM is open, into Biscuit/Backups, each with a checksum file beside it.
                   </p>
                   {unlock && <UnlockBackup key={unlock.from} from={unlock.from} busy={driveBusy !== null} error={unlockError} onOpen={unlock.open} onCancel={() => { setUnlock(null); setUnlockError(''); }} />}
                   {driveMessage && <p className="text-[11px] text-slate-300" role="status">{driveMessage}</p>}
@@ -523,7 +525,7 @@ export default function AutoSnapshotEngine() {
                 <AppLockSettings />
 
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <input ref={pickFile} type="file" accept=".json,application/json" aria-label="Backup file" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 210 * 1024 * 1024) return setDriveMessage('That file is too big to be a Biscuit backup.'); await handleFileRestore(f.name, await f.text()); }} />
+                  <input ref={pickFile} type="file" accept=".json,application/json" aria-label="Backup file" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 210 * 1024 * 1024) return setDriveMessage('That file is too big to be a Biscuit CRM backup.'); await handleFileRestore(f.name, await f.text()); }} />
                   <button type="button" disabled={driveBusy !== null} onClick={() => pickFile.current?.click()} className="px-4 py-2 border border-slate-700 rounded-xl text-slate-200 hover:text-white text-xs font-semibold disabled:opacity-50">Restore from a file</button>
                   <button
                     type="button"

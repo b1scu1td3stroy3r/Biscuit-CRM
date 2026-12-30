@@ -291,7 +291,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     try {
       const done = await sendReminder(inv.id);
       if (!done) return say('ok', `${inv.number} no longer needs a reminder.`);
-      say('ok', mail.canSend ? `${STAGE_LABELS[done.stage]} sent for ${inv.number}.` : 'Your mail app has opened with the reminder. Allow email sending to send reminders straight from Biscuit.');
+      say('ok', mail.canSend ? `${STAGE_LABELS[done.stage]} sent for ${inv.number}.` : 'Your mail app has opened with the reminder. Allow email sending to send reminders straight from Biscuit CRM.');
     } catch (e: any) {
       say('error', e.message);
     } finally {
@@ -365,7 +365,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       {/* Email sending */}
       {!mail.canSend && mail.provider && (
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/25 text-xs text-amber-200">
-          <span className="flex items-center gap-2"><Mail className="w-4 h-4" /> Biscuit can send invoices and reminders from your own {mail.provider === 'google' ? 'Gmail' : 'Outlook'} once you allow it. Until then, Send opens your mail app.</span>
+          <span className="flex items-center gap-2"><Mail className="w-4 h-4" /> Biscuit CRM can send invoices and reminders from your own {mail.provider === 'google' ? 'Gmail' : 'Outlook'} once you allow it. Until then, Send opens your mail app.</span>
           <button onClick={() => (mail.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail())} className={`${btn} bg-amber-500 text-slate-950 hover:bg-amber-400`}>Allow email sending</button>
         </div>
       )}
@@ -841,7 +841,7 @@ function SettingsModal({ settings, mail, onCancel, onSave }: { settings: Invoice
         ))}
         <label className="flex items-start gap-2 text-xs text-slate-300 pt-2">
           <input type="checkbox" checked={s.autoSendReminders} disabled={!mail.canSend} onChange={e => setS({ ...s, autoSendReminders: e.target.checked })} className="mt-0.5" />
-          <span>Send reminders by themselves whenever Biscuit is open{!mail.canSend && <span className="block text-[10px] text-slate-500">Allow email sending first.</span>}<span className="block text-[10px] text-slate-500">Biscuit has no server holding your mailbox, so reminders go out the next time someone with finance access opens it.</span></span>
+          <span>Send reminders by themselves whenever Biscuit CRM is open{!mail.canSend && <span className="block text-[10px] text-slate-500">Allow email sending first.</span>}<span className="block text-[10px] text-slate-500">Biscuit CRM has no server holding your mailbox, so reminders go out the next time someone with finance access opens it.</span></span>
         </label>
       </div>
 

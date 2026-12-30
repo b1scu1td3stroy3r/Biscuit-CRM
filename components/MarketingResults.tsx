@@ -110,7 +110,7 @@ export default function MarketingResults({ campaigns, contacts, invoices }: { ca
           <Table label="By campaign" heads={['Campaign', 'Emailed', 'Leads', 'Customers', 'Invoiced', 'Paid', 'Cost', `Return per ${homeSign()}1`]}
             rows={sent.map(({ c, r }) => ({ key: c.id, cells: [<>{c.name || 'Untitled'} <span className="font-mono text-[10px] font-normal text-slate-500">{c.code}</span></>, r.sent, r.leads, r.customers, gbp(r.invoicedGBP), gbp(r.paidGBP), r.cost ? gbp(r.cost) : '–', r.returnPerPound != null ? gbp(r.returnPerPound) : '–'] }))} />
         )}
-        <p className="text-[11px] text-slate-500">A lead counts for a campaign when its source is the campaign’s code. An enquiry through a campaign’s link sets that by itself, or choose it under Audience. Biscuit doesn’t track who opens an email.</p>
+        <p className="text-[11px] text-slate-500">A lead counts for a campaign when its source is the campaign’s code. An enquiry through a campaign’s link sets that by itself, or choose it under Audience. Biscuit CRM doesn’t track who opens an email.</p>
       </section>
     </div>
   );

@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Biscuit quick actions",
+  "name": "Biscuit CRM quick actions",
   "version": "0.1.0",
-  "description": "Type / and a shortcut on websites you choose, and your Biscuit quick actions write the text for you.",
+  "description": "Type / and a shortcut on websites you choose, and your Biscuit CRM quick actions write the text for you.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage"],
   "optional_host_permissions": ["https://*/*"],
   "background": { "service_worker": "background.js" },
-  "action": { "default_popup": "popup.html", "default_title": "Biscuit quick actions" },
+  "action": { "default_popup": "popup.html", "default_title": "Biscuit CRM quick actions" },
   "icons": { "48": "icon.png", "128": "icon.png" }
 }

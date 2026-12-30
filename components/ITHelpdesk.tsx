@@ -6,6 +6,7 @@ import type { WorkSource } from '../packages/storage/src/progression';
 import { saveShown } from '../packages/storage/src/saveShown';
 import React, { useState, useEffect, useMemo } from 'react';
 import { liveQuery } from 'dexie';
+import ITRegister from './ITRegister';
 import { randomRef } from '../packages/storage/src/refs';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { GIFT_AID_BODY_LABEL, GiftAidBody, giftAidProblem, mayAskAboutGiftAid, normaliseGiftAid } from '../packages/storage/src/giftAid';
@@ -22,6 +23,7 @@ import {
 } from '../packages/storage/src/db';
 import { 
   LifeBuoy, 
+  Laptop,
   Plus, 
   Search, 
   Filter, 
@@ -49,7 +51,7 @@ interface ITHelpdeskProps {
 type AuditHorizon = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'ytd';
 
 export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) {
-  const [activeTab, setActiveTab] = useState<'kanban' | 'audits' | 'governance'>('kanban');
+  const [activeTab, setActiveTab] = useState<'kanban' | 'register' | 'audits' | 'governance'>('kanban');
   const [industryConfig, setIndustryConfig] = useState<IndustryModulesConfig>({
     industry: 'general',
     enableMhraCompliance: false,
@@ -356,6 +358,12 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
             >
               <LifeBuoy className="w-3.5 h-3.5" /> Technician Pipeline
             </button>
+            <button aria-pressed={activeTab === 'register'}
+              onClick={() => setActiveTab('register')}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'register' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
+            >
+              <Laptop className="w-3.5 h-3.5" /> Kit, access and security
+            </button>
             <button aria-pressed={activeTab === 'audits'}
               onClick={() => setActiveTab('audits')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'audits' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
@@ -510,6 +518,8 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
           </div>
         </div>
       )}
+
+      {activeTab === 'register' && <ITRegister by={currentProfile?.name || 'IT'} />}
 
       {/* TAB 2: MULTI-HORIZON AUDITS & REPORTING */}
       {activeTab === 'audits' && (

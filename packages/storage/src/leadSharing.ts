@@ -128,7 +128,7 @@ export function firstReplies(r: ReplyRecords): (c: Contact) => number | null {
   const by = new Map<number, number[]>();
   const add = (id: number | undefined, at: unknown) => { const t = ms(at); if (id != null && Number.isFinite(t)) { const had = by.get(id); if (had) had.push(t); else by.set(id, [t]); } };
   for (const k of r.calls) if (k.outcome !== 'Wrong Number' && (k.direction === 'Outbound' || k.outcome === 'Spoke with DM')) add(k.contactId, k.timestamp);
-  for (const e of r.enquiries) for (const s of [...lines(e.said), ...lines(e.chat)]) if (s.from === 'us') add(e.contactId, s.at);
+  for (const e of r.enquiries) for (const s of [...lines(e.said), ...lines(e.chat).filter((l) => !l.auto)]) if (s.from === 'us') add(e.contactId, s.at);
   for (const q of r.quotes) add(q.contactId, q.sentAt);
   return (c) => {
     // Notes are stamped to the minute, so allow for one written straight away.

@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Share2 } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Megaphone, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Filter, MessageSquareQuote, Share2, BookOpen, Handshake } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   CONSENT_LABELS, Campaign, Consent, MERGE_FIELDS, Suppression, buildRecipients, campaignCode, campaignResult, newCampaign,
@@ -27,9 +27,14 @@ import CustomerGroups from './CustomerGroups';
 import { useGroups } from './useGroups';
 import Webhooks from './Webhooks';
 import ApiKeys from './ApiKeys';
+import AdResults from './AdResults';
 import MarketingResults from './MarketingResults';
+import Partners from './Partners';
 import WebForms from './WebForms';
 import Surveys from './Surveys';
+import Reviews from './Reviews';
+import Funnels from './Funnels';
+import CustomerCourses from './CustomerCourses';
 import Happenings from './Happenings';
 import Website from './Website';
 import type { EmployeeProfile } from '../packages/storage/src/db';
@@ -38,12 +43,14 @@ import { isDue, SocialPost } from '../packages/storage/src/socialPosts';
 import { ReferralsPanel } from './Referrals';
 import { LoyaltyTab } from './LoyaltyPanel';
 import { needsCall, SurveyResponse } from '../packages/storage/src/surveyStore';
+import { needsReply, PublicReview } from '../packages/storage/src/reviews';
+import type { CourseAsk } from '../packages/storage/src/memberClient';
 import type { Enquiry } from '../packages/storage/src/webFormStore';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
-export const LEAD_SOURCES = ['Website', 'Referral', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', 'Companies House', 'Local search', 'Other'];
+export const LEAD_SOURCES = ['Website', 'Referral', 'Partner', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', 'Companies House', 'Local search', 'Other'];
 
 function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   const [rows, setRows] = useState<T[] | undefined>(undefined);
@@ -55,14 +62,16 @@ function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   return rows;
 }
 
-export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me, money = false }: { /** Whether they see the money side of Biscuit. */ money?: boolean; me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
+export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me, money = false }: { /** Whether they see the money side of Biscuit CRM. */ money?: boolean; me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
   const waiting = (useLive<Enquiry>(() => db.enquiries.where('status').equals('new').toArray()) || []).length;
   const calls = (useLive<SurveyResponse>(() => db.surveyResponses.toArray()) || []).filter(needsCall).length;
+  const toReply = (useLive<PublicReview>(() => db.publicReviews.toArray()) || []).filter(needsReply).length;
   const due = (useLive<SocialPost>(() => db.socialPosts.toArray()) || []).filter((p) => isDue(p, nowHere())).length;
+  const asks = (useLive<CourseAsk>(() => db.courseAsks.filter((a) => !a.done).toArray()) || []).length;
   const campaigns = useLive<Campaign>(() => db.campaigns.toArray());
   const suppressions = useLive<Suppression>(() => db.marketingSuppressions.toArray());
   const invoices = useLive<Invoice>(() => db.invoices.toArray());
-  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'surveys' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'funnels' | 'courses' | 'surveys' | 'reviews' | 'automations' | 'groups' | 'referrals' | 'partners' | 'loyalty' | 'audience' | 'adverts' | 'results'>('campaigns');
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [business, setBusiness] = useState({ name: '', address: '' });
@@ -86,7 +95,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['funnels', 'Funnels', Filter], ['courses', asks ? `Courses (${asks} asking)` : 'Courses', BookOpen], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['reviews', toReply ? `Reviews (${toReply} to answer)` : 'Reviews', MessageSquareQuote], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['partners', 'Partners', Handshake], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['adverts', 'Adverts', Megaphone], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
             <button aria-pressed={tab === id} key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
@@ -94,7 +103,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
 
       {!mail.canSend && mail.provider && (
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/25 text-xs text-amber-200">
-          <span>Allow Biscuit to send email from your {mail.provider === 'google' ? 'Gmail' : 'Outlook'} to send campaigns.</span>
+          <span>Allow Biscuit CRM to send email from your {mail.provider === 'google' ? 'Gmail' : 'Outlook'} to send campaigns.</span>
           <button onClick={() => (mail.provider === 'google' ? connectGoogleMail() : connectMicrosoftMail())} className={`${btn} bg-amber-500 text-slate-950`}>Allow email sending</button>
         </div>
       )}
@@ -113,14 +122,19 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'events' && <Happenings canSend={mail.canSend} money={money} />}
       {tab === 'social' && <SocialPosts by={by} />}
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
+      {tab === 'funnels' && <Funnels business={business.name} contacts={live} invoices={invoices} />}
+      {tab === 'courses' && <CustomerCourses by={by} seesMoney={money} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
+      {tab === 'reviews' && <Reviews business={business.name} contacts={live} by={by} canSend={mail.canSend} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} contacts={live} />}
       {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
       {tab === 'automations' && <Webhooks />}
       {tab === 'automations' && <ApiKeys />}
       {tab === 'referrals' && <ReferralsPanel contacts={live} by={by} onOpenContact={onOpenContact} onChanged={onDataChanged} />}
+      {tab === 'partners' && <Partners me={me} />}
       {tab === 'loyalty' && <LoyaltyTab contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
+      {tab === 'adverts' && <AdResults contacts={live} invoices={invoices} />}
       {tab === 'results' && <MarketingResults campaigns={campaigns} contacts={live} invoices={invoices} />}
 
       {editing && (
@@ -330,7 +344,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
               <div className="text-xs text-slate-500 border-b border-slate-200 pb-2 mb-3">From {mail.from || 'you'} · To {previewContact.email}<br /><b className="text-slate-900 text-sm">{preview.subject || '(no subject)'}</b></div>
               <div dangerouslySetInnerHTML={{ __html: preview.html }} />
             </div>
-            {!relay && <p className="text-[10px] text-amber-300 flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> No webhook relay set up, so the unsubscribe option is "reply to unsubscribe". Set up the relay (Telephony → Incoming call pop-ups) for one-click unsubscribe links that come back to Biscuit by themselves.</p>}
+            {!relay && <p className="text-[10px] text-amber-300 flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> No webhook relay set up, so the unsubscribe option is "reply to unsubscribe". Set up the relay (Telephony → Incoming call pop-ups) for one-click unsubscribe links that come back to Biscuit CRM by themselves.</p>}
             {problems.length > 0 && c.status === 'draft' && <p className="text-[11px] text-amber-300">Before sending: {problems.join(' ')}</p>}
             {c.status !== 'draft' && (
               <div className="text-xs text-slate-300 space-y-1">
@@ -338,7 +352,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
                 <div>{done} of {c.recipients.length} sent{queued ? `, ${queued} to go` : ''}{progress?.failed ? `, ${progress.failed} failed` : ''}.</div>
               </div>
             )}
-            <p className="text-[10px] text-slate-500">Your mailbox can send about {left} more today. Biscuit sends one at a time and stops before the limit.</p>
+            <p className="text-[10px] text-slate-500">Your mailbox can send about {left} more today. Biscuit CRM sends one at a time and stops before the limit.</p>
             <div className="flex flex-wrap justify-end gap-2">
               {c.status === 'draft' && <button onClick={remove} className={`${btn} bg-slate-800 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /> Delete</button>}
               {c.status === 'draft' && <button onClick={() => save().then(() => setMsg({ kind: 'ok', text: 'Saved.' }))} className={`${btn} bg-slate-800 text-slate-200`}>Save draft</button>}
