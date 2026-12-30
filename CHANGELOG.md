@@ -22,6 +22,9 @@
 **Team sync: retire the oldest change files** (29 December 2026)
 - The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
 
+**Courses for customers: the locks** (30 December 2026, not usable yet)
+- The first part of a members' area, where customers will be able to open courses they've bought or been given. It lets people in and decides what they can open. Nothing in Biscuit CRM uses it yet. ([design](docs/customer-courses.md))
+
 **Automatic replies in live chat** (30 December 2026)
 - Tick **Answer from your help articles first** on a form with live chat, and visitors get an answer straight away, even when nobody's here. ([guide](docs/marketing.md#automatic-replies))
 - It isn't AI and costs nothing: it only says what you've written in your help articles.
