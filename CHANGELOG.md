@@ -12,6 +12,7 @@
 - Marketing → **Partners**: people you pay a share of what the customers they send go on to pay. Each has a link of their own, and a director agrees each month. ([guide](docs/marketing.md#partners))
 - **Loyalty:** points to spend instead of a code, and levels such as Silver and Gold. ([guide](docs/loyalty.md#points))
 - Website forms can ask for a number.
+
 **Private forms anyone can send** (30 December 2026, experimental)
 - A form in a private app can be opened to people outside its group, for something like "Report a concern". They can send it, but can't read anything. ([guide](docs/private-apps.md#forms-from-people-outside))
 - It's locked before it leaves their computer, and not even that computer can open it again.
