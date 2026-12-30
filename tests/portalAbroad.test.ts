@@ -73,7 +73,9 @@ describe.skipIf(!sqlite)('the customer portal outside the UK', () => {
     await db.jobs.add({ id: 'j1', number: 'J1', contactId: 1, customerName: 'Pat', title: 'Fit a tap', address: 'x', date: '2027-01-05', startTime: '09:30', plannedMinutes: 60, status: 'booked', minutes: 0, pricing: 'fixed', materials: [], createdAt: stamp(), updatedAt: stamp() } as any);
     const html = await (await visitor()).page();
     for (const s of ['<html lang="en-US">', 'Prices are in US Dollars, unless', 'Pay $100.00 by card', 'Valid until December 27, 2026', 'by December 27, 2026', 'January 5, 2027, 9:30 AM', 'Sales tax', 'December 27, 2026 at 10:00 PM Eastern time', 'Yes, go ahead']) expect(html, s).toContain(s);
-    for (const s of ['£', 'VAT', '27 December', 'Ran out', 'class="late"']) expect(html, s).not.toContain(s);
+    // Not in the page's random codes, where three letters turn up by chance about once in 1,700 runs.
+    const read = html.replace(/(nonce|value)="[\w-]{20,}"/g, '$1=""');
+    for (const s of ['£', 'VAT', '27 December', 'Ran out', 'class="late"']) expect(read, s).not.toContain(s);
   });
 
   it('takes a yes on the last day where the business is, and not the day after', async () => {
