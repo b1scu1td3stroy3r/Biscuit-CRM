@@ -25,7 +25,7 @@ const EVERYONE = [
   // Locked details, which are sealed before they're sent
   'deviceCan', 'lockRule', 'lockedValue', 'lockGrant', 'sealedRow',
   // Customers and selling
-  'contact', 'customerGroup', 'deal', 'quote', 'priceRule', 'bundle', 'campaign', 'suppression', 'webForm', 'funnel', 'customerCourse', 'courseAccess', 'courseGrant', 'courseAsk', 'courseSale', 'enquiry', 'survey', 'surveyInvite', 'surveyResponse', 'reviewPlace', 'reviewAsk', 'publicReview',
+  'contact', 'customerGroup', 'deal', 'quote', 'priceRule', 'bundle', 'campaign', 'suppression', 'webForm', 'funnel', 'customerCourse', 'courseAccess', 'courseGrant', 'courseAsk', 'courseSale', 'courseFile', 'enquiry', 'survey', 'surveyInvite', 'surveyResponse', 'reviewPlace', 'reviewAsk', 'publicReview',
   'helpArticle', 'helpSite', 'customerTicket', 'portalAccess', 'portalOrder', 'portalReply', 'contract', 'contractLog', 'contractClause', 'document', 'documentFile',
   'callLog', 'phoneEvent', 'phoneSetup', 'callCampaign', 'campaignPerson', 'callReview', 'callScore', 'callExample', 'callSetup',
   'socialPost', 'socialPic', 'website', 'webPage', 'webPic', 'happening', 'guest',

@@ -14,7 +14,7 @@ Keep the token to yourself. Anyone who has it can change your courses and who ca
 
 ## Writing a course
 
-1. Press **New course**, or choose one under **Start from a staff course**. That makes a copy of the words: pictures and questions don't come across, and changing one never changes the other.
+1. Press **New course**, or choose one under **Start from a staff course**. That makes a copy: changing one never changes the other. A quiz at the end doesn't come across.
 2. Give it a title and add lessons. What customers will see is shown beside it as you type.
 3. Leave **Each lesson opens when they've finished the one before** ticked if the order matters.
 4. Press **Publish**. It lists what will change first. **Save for later** keeps it to your team.
@@ -22,6 +22,16 @@ Keep the token to yourself. Anyone who has it can change your courses and who ca
 Everyone who has the course sees the same words, so don't put a customer's details in one.
 
 **Video** has to live somewhere else, such as an unlisted video on YouTube. Anyone who's sent that link can watch it, whether or not they have the course.
+
+**Pictures and files.** Each lesson can have a picture and up to 5 files of up to 5 MB each, such as a PDF or a spreadsheet, and a course can have 60 in all. Say what's in each picture, for people who can't see it. Biscuit CRM checks that a file is what its name says, but not for viruses, and files keep any names or notes hidden inside them, such as who wrote a Word document.
+
+**A question before moving on.** The lesson only counts as finished when they get it right. They can have as many goes as they like. It's marked in your members' area, so the answer isn't in the page until then.
+
+**A certificate.** Tick **They can make a certificate at the end** and, once every lesson's done, they can type their name and print one. It says it isn't a qualification. The name is whatever they type, so if somebody shows you one, check it under **Who has it**. You can print one there too, with the name from your records.
+
+## Questions from customers
+
+There's a box under each lesson to ask you about it. Each question becomes a support ticket, on their record and in your customer inbox, when Biscuit CRM is next open. Answer it by email, like any other. Nobody else taking the course can see it.
 
 ## Letting someone in
 
@@ -86,6 +96,6 @@ If a colleague didn't just do it, somebody else may have your token. [Change it]
 
 - Take real payments yet, monthly payments, or discount codes.
 - Sell to people in other countries. Tax can be due there. If a card is from abroad, it says so.
-- Pictures and files in lessons, questions or certificates. Those come later.
+- Play video in the lesson, or let people talk to each other.
 - Stop copying. Anyone who can read a lesson can copy it.
 - Hide lessons from whoever controls your Cloudflare account. Customers' names and email addresses are never sent there, unless they type one in to ask for a link. That's locked so only Biscuit CRM can read it.

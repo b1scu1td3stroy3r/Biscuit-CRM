@@ -733,6 +733,7 @@ export class BiscuitDB extends Dexie {
   customerCourses!: Table<import('./memberClient').OwnCourse, string>;
   courseAccess!: Table<import('./memberClient').CourseAccess, string>;
   courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  courseFiles!: Table<import('./courseFiles').CourseFilePart, string>;
   courseSales!: Table<import('./courseMoney').SoldCourse, string>;
   courseAsks!: Table<import('./memberClient').CourseAsk, string>;
   funnels!: Table<import('./funnels').Funnel, string>;
@@ -1157,8 +1158,12 @@ export class BiscuitDB extends Dexie {
     this.version(71).stores({
       commission: 'id, kind'
     });
-    // What belongs to each project, to add up what it's cost (projectCosts.ts).
+    // Pictures and files in lessons, in pieces (courseFiles.ts).
     this.version(72).stores({
+      courseFiles: 'id, file'
+    });
+    // What belongs to each project, to add up what it's cost (projectCosts.ts).
+    this.version(73).stores({
       projectCosts: 'id'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.

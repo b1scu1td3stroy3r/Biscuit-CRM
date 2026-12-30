@@ -13,7 +13,7 @@ import { gaps } from './courses';
 import { db } from './db';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { isEmail } from './mailer';
-import { cleanCourse, coursePrint, type CustomerCourse, type CustomerLesson } from './memberCourse';
+import { cleanCourse, coursePrint, filesIn, MAX_QUESTION, type CustomerCourse, type CustomerLesson } from './memberCourse';
 import type { MemberAccess } from './membersStore';
 import { caughtUp, sameEmail, stamp, BEHIND } from './portalClient';
 import { linkAddress, newPortalId, newPortalSecret, openAsk, PORTAL_ID, secretCheck } from './portalKeys';
@@ -22,6 +22,9 @@ import type { Ask } from './payLinks';
 import { askCourses, closePay, collectSales, readyPay, retirePay, saleOf } from './courseMoney';
 import { lengthWords, priceWords } from './courseSale';
 import type { VatCode } from './vat';
+import { addCoursePic, dropCourseFiles, missingFiles, sendCourseFiles, tidyCourseFiles } from './courseFiles';
+import { openTicket } from './customerTickets';
+import { long } from './webForms';
 import type { TrainingModule } from './training';
 import { isSample, usedByAnotherCompany, workspaceIsCurrent } from './workspace';
 
@@ -41,6 +44,8 @@ export interface OwnCourse {
   /** Which page this is, and older ones to switch off, once nobody could be part way through paying. */
   turn?: number;
   closing?: { id: string; after: string }[];
+  /** They can make a certificate at the end. */
+  certificate?: boolean;
   /** What's on the web, exactly as it was sent. Missing if it isn't there. */
   live?: { course: CustomerCourse; print: string; at: string; by?: string };
   createdAt: string;
@@ -101,7 +106,7 @@ export async function ask(s: MembersSettings, method: string, path: string, body
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
   let res: Response;
   try {
-    res = await fetchImpl(`${s.url}/api/${path}`, { method, redirect: 'error', credentials: 'omit', headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetchImpl(`${s.url}/api/${path}`, { method, redirect: 'error', credentials: 'omit', headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': body instanceof Uint8Array ? 'application/octet-stream' : 'application/json' }, body: body === undefined ? undefined : body instanceof Uint8Array ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body) });
   } catch { throw new Error('Biscuit CRM couldn’t reach your members’ area. Check its address and that you’re online, then try again.'); }
   const told = await res.json().catch(() => null);
   if (res.ok && told) return told;
@@ -127,17 +132,26 @@ export const disconnectMembers = () => save(null);
 export const newCourse = (now = stamp()): OwnCourse => ({ id: newPortalId(), title: '', about: '', inOrder: true, lessons: [newLesson()], createdAt: now, updatedAt: now });
 export const newLesson = (): CustomerLesson => ({ id: newPortalId(), title: '', body: '' });
 
-/** Starts one from a course written for staff. A copy: changing one never changes the other. Questions and pictures aren't brought across. */
+/** Starts one from a course written for staff. A copy: changing one never changes the other. Pictures come across in `bringPics`, and a quiz at the end doesn't. */
 export function fromStaffCourse(m: Pick<TrainingModule, 'title' | 'summary' | 'body' | 'link' | 'lessons' | 'origin'>, now = stamp()): OwnCourse {
   const parts = m.lessons?.length ? m.lessons : [{ title: m.title, body: m.body, link: m.link }];
-  const blanks = m.origin ? gaps({ title: m.title, summary: m.summary, body: m.body, lessons: parts.map((l) => ({ id: '', title: l.title, body: l.body })) }) : [];
-  return { ...newCourse(now), ...(blanks.length ? { blanks } : {}), title: m.title, about: m.summary, lessons: parts.map((l) => ({ id: newPortalId(), title: l.title, body: l.body, ...(l.link?.trim() ? { link: l.link.trim() } : {}) })) };
+  const blanks = m.origin ? gaps({ title: m.title, summary: m.summary, body: m.body, lessons: parts.map((l) => ({ id: '', title: l.title, body: l.body, ...('check' in l && l.check ? { check: l.check } : {}) })) }) : [];
+  return { ...newCourse(now), ...(blanks.length ? { blanks } : {}), title: m.title, about: m.summary, lessons: parts.map((l) => ({ id: newPortalId(), title: l.title, body: l.body, ...(l.link?.trim() ? { link: l.link.trim() } : {}), ...('check' in l && l.check ? { check: { q: l.check.q, options: [...l.check.options], answer: l.check.answer, why: l.check.why ?? '' } } : {}) })) };
 }
-export const leftBehind = (m: Pick<TrainingModule, 'lessons' | 'quiz'>) => ({ pictures: (m.lessons ?? []).filter((l) => l.picId).length, questions: (m.lessons ?? []).filter((l) => l.check).length + (m.quiz?.length ?? 0) });
+/** Copies its pictures too. How many weren't here to copy. */
+export async function bringPics(c: OwnCourse, m: Pick<TrainingModule, 'lessons'>): Promise<{ course: OwnCourse; missing: number }> {
+  let missing = 0;
+  const lessons = await Promise.all(c.lessons.map(async (l, i) => {
+    const from = m.lessons?.[i]?.picId, p = from ? await db.trainingPics.get(from) : undefined;
+    if (!from) return l;
+    try { return { ...l, pic: { id: await addCoursePic(p?.data ?? ''), alt: p!.alt } }; } catch { missing++; return l; }
+  }));
+  return { course: { ...c, lessons }, missing };
+}
 
 /** Exactly what would be published now. */
 export async function readyCourse(c: OwnCourse): Promise<{ course: CustomerCourse; problems: string[] }> {
-  const r = cleanCourse({ title: c.title, about: c.about, inOrder: c.inOrder, lessons: c.lessons, business: (await loadInvoiceSettings()).company.name, place: placeHere(), ...(c.sale ? { sale: await saleOf(c) } : {}) });
+  const r = cleanCourse({ title: c.title, about: c.about, inOrder: c.inOrder, lessons: c.lessons, business: (await loadInvoiceSettings()).company.name, place: placeHere(), certificate: c.certificate === true, ...(c.sale ? { sale: await saleOf(c) } : {}) });
   const left = c.blanks?.length ? gaps({ title: c.title, summary: c.about, body: '', lessons: c.lessons }).filter((g) => c.blanks!.includes(g)) : [];
   return { ...r, problems: [...r.problems, ...left.map((g) => `There’s still a blank to fill in: [${g}].`)] };
 }
@@ -149,8 +163,9 @@ export function changesIn(next: CustomerCourse, live?: CustomerCourse): string[]
   if (next.about !== live.about) out.push('What it’s about');
   if (next.business !== live.business) out.push(`Your business name: now ${next.business}`);
   if (next.inOrder !== live.inOrder) out.push(next.inOrder ? 'Lessons now have to be done in order' : 'Lessons can now be done in any order');
-  for (const l of next.lessons) { const o = was.get(l.id); if (!o) out.push(`New lesson: “${l.title}”`); else if (o.title !== l.title || o.body !== l.body || (o.link ?? '') !== (l.link ?? '')) out.push(`Changed: “${l.title}”`); }
+  for (const l of next.lessons) { const o = was.get(l.id); if (!o) out.push(`New lesson: “${l.title}”`); else if (JSON.stringify([o.title, o.body, o.link, o.pic, o.files, o.check]) !== JSON.stringify([l.title, l.body, l.link, l.pic, l.files, l.check])) out.push(`Changed: “${l.title}”`); }
   for (const o of live.lessons) if (!next.lessons.some((l) => l.id === o.id)) out.push(`Taken out: “${o.title}”`);
+  if (!next.certificate !== !live.certificate) out.push(next.certificate ? 'They can now make a certificate at the end' : 'No more certificates');
   const a = next.sale, b = live.sale;
   if (a && !b) out.push(`On sale to anyone, for ${priceWords(next, a)}`); else if (!a && b) out.push('No longer for sale. People who’ve bought it keep it');
   else if (a && b) {
@@ -168,6 +183,7 @@ async function kept(c: OwnCourse): Promise<OwnCourse> { const was = await db.cus
 export async function saveCourse(c: OwnCourse, now = stamp()): Promise<OwnCourse> {
   const saved = { ...(await kept(c)), title: c.title.trim() || 'Untitled course', updatedAt: now };
   await db.customerCourses.put(saved);
+  await tidyCourseFiles().catch(() => {});
   return saved;
 }
 export async function publishCourse(c: OwnCourse, by?: string, fetchImpl: typeof fetch = fetch, now = stamp(), call: Ask = askCourses): Promise<OwnCourse> {
@@ -183,11 +199,13 @@ export async function publishCourse(c: OwnCourse, by?: string, fetchImpl: typeof
     c = await readyPay(c, course, s.url, call);
     ({ course } = await readyCourse(c));
   } else if (c.pay) c = retirePay(c, false);
+  await sendCourseFiles(s, c.id, course, fetchImpl);
   const told = await ask(s, 'PUT', `courses/${c.id}`, course, fetchImpl), print = await coursePrint(course);
   if (told.print !== print) throw new Error('Your members’ area is a different version from this Biscuit CRM, so the course may not be right. Deploy it again, then publish.');
   const saved: OwnCourse = { ...c, title: course.title, live: { course, print, at: now, by }, updatedAt: now };
   await db.customerCourses.put(saved);
   await closePay(c.id, call).catch(() => {}); // tried again whenever sales are checked
+  if (filesIn(course).length || (c.live && filesIn(c.live.course).length)) await dropCourseFiles(s, c.id, course, fetchImpl).catch(() => {}); // left over, and tried again next time it's published
   return saved;
 }
 /** Nobody can open it any more. It's kept here, and so is who had it. */
@@ -207,6 +225,7 @@ export async function deleteCourse(id: string, fetchImpl: typeof fetch = fetch, 
   if ((c?.pay || c?.closing?.length) && (await closePay(id, call).catch(() => 1))) throw new Error('Its payment page couldn’t be switched off yet. On a computer with Stripe connected, press Check for sales, then try again.');
   for (const g of await db.courseGrants.where('courseId').equals(id).toArray()) await endCourse(g.id, fetchImpl);
   await db.customerCourses.delete(id);
+  await tidyCourseFiles().catch(() => {});
 }
 
 // ---------------------------------------------------------------- who can open it
@@ -348,13 +367,13 @@ export async function keepMembers(force = false, fetchImpl: typeof fetch = fetch
     }
     await clearEnded(s, fetchImpl);
     await collectAsks(s, fetchImpl);
-    if (fresh) await collectSales(s, fetchImpl);
+    if (fresh) { await collectSales(s, fetchImpl); await collectQuestions(s, fetchImpl); }
     if (force || Date.now() - checked > HOUR) {
       const found: Stranger[] = [], ids = new Set([...(await db.courseAccess.filter((a) => !a.ended).toArray()), ...(await db.courseGrants.toArray())].map((x) => x.memberId));
       for (const id of ids) found.push(...(await checkMember(s, id, fetchImpl)));
       const there: { id: string; print: string }[] = (await ask(s, 'GET', 'courses', undefined, fetchImpl)).courses, courses = await db.customerCourses.toArray();
       for (const t of there) if (courses.find((c) => c.id === t.id)?.live?.print !== t.print) found.push({ kind: 'changed', id: String(t.id) });
-      for (const c of courses) if (c.live && !there.some((t) => t.id === c.id)) found.push({ kind: 'changed', id: c.id });
+      for (const c of courses) if (c.live && (!there.some((t) => t.id === c.id) || (!found.some((x) => x.id === c.id) && (await missingFiles(s, c.id, c.live.course, fetchImpl))))) found.push({ kind: 'changed', id: c.id });
       // A colleague may have done it a moment ago, and team sync not have said so yet.
       strangers = fresh ? found : strangers;
       checked = Date.now();
@@ -374,7 +393,7 @@ export async function putRight(x: Stranger, fetchImpl: typeof fetch = fetch): Pr
     if (g) await ask(s, 'PUT', `members/${x.memberId}/courses/${x.id}`, { until: g.until }, fetchImpl); else await ask(s, 'DELETE', `members/${x.memberId}/courses/${x.id}`, undefined, fetchImpl);
   } else {
     const c = await db.customerCourses.get(x.id);
-    if (c?.live) await ask(s, 'PUT', `courses/${x.id}`, c.live.course, fetchImpl); else await ask(s, 'DELETE', `courses/${x.id}`, undefined, fetchImpl);
+    if (c?.live) { await sendCourseFiles(s, x.id, c.live.course, fetchImpl); await ask(s, 'PUT', `courses/${x.id}`, c.live.course, fetchImpl); } else await ask(s, 'DELETE', `courses/${x.id}`, undefined, fetchImpl);
   }
   if (last) last = { ...last, strangers: last.strangers.filter((y) => y !== x) };
   globalThis.dispatchEvent?.(new Event('biscuit-members'));
@@ -389,6 +408,22 @@ async function collectAsks(s: MembersSettings, fetchImpl: typeof fetch): Promise
     const email = String(a?.email || '').trim();
     if (isEmail(email) && email.length <= 254 && !(await db.courseAsks.filter((x) => !x.done && sameEmail(x.email, email)).count())) await db.courseAsks.put({ id: i.id, email, at: new Date(Number(a.at) || Date.now()).toISOString(), updatedAt: stamp() });
     await ask(s, 'DELETE', `inbox/${i.id}`, undefined, fetchImpl);
+  }
+}
+/** What people have asked about a lesson. Each becomes a support ticket, answered by email like any other. */
+async function collectQuestions(s: MembersSettings, fetchImpl: typeof fetch): Promise<void> {
+  let items: any[];
+  try { ({ items } = await ask(s, 'GET', 'questions', undefined, fetchImpl)); } catch (e) { if (e instanceof MembersError && e.gone) return; throw e; } // one from before people could ask
+  for (const i of Array.isArray(items) ? items : []) {
+    if (!PORTAL_ID.test(String(i?.id))) continue;
+    let x: any = null, q: any = null;
+    try { x = JSON.parse(String(i.body)); q = await openAsk(s.token, i.id, x.text); } catch { /* locked with an older token, or not ours */ }
+    const text = long(q?.text, MAX_QUESTION);
+    if (text) {
+      const member = String(x.member), id = (await db.courseAccess.where('memberId').equals(member).first())?.contactId ?? (await db.courseGrants.where('memberId').equals(member).first())?.contactId, c = id === undefined ? undefined : await db.contacts.get(id), course = await db.customerCourses.get(String(x.course)), lesson = course?.live?.course.lessons.find((l) => l.id === x.lesson) ?? course?.lessons.find((l) => l.id === x.lesson);
+      await openTicket({ ...(c && !c.isDeleted ? { contactId: c.id, company: c.company, accountNumber: c.accountNumber } : {}), customerName: (c && !c.isDeleted && (c.company || c.name)) || 'Somebody taking a course', type: 'General', priority: 'Normal', description: `Question about ${lesson ? `“${lesson.title}”, in ` : ''}the course “${course?.title ?? 'one that’s gone'}”:\n\n${text}` }, 'Courses', `course-question-${i.id}`);
+    }
+    await ask(s, 'DELETE', `questions/${i.id}`, undefined, fetchImpl);
   }
 }
 export const doneAsk = (id: string) => db.courseAsks.update(id, { done: true, updatedAt: stamp() });

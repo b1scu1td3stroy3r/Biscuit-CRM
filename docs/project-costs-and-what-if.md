@@ -50,4 +50,4 @@ Plans stay on the computer they were made on, and in its backups. They can say w
 
 No accountant has looked at either.
 
-The rules are in `packages/storage/src/projectCosts.ts` (table `projectCosts`, db v72) and `whatIf.ts`. The tests are `tests/projectCosts.test.ts`, `tests/whatIf.test.ts` and `e2e/money.spec.ts`.
+The rules are in `packages/storage/src/projectCosts.ts` (table `projectCosts`, db v73) and `whatIf.ts`. The tests are `tests/projectCosts.test.ts`, `tests/whatIf.test.ts` and `e2e/money.spec.ts`.

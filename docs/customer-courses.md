@@ -1,6 +1,6 @@
 # Courses and a members' area for customers: design
 
-**Status, 30 December 2026: agreed, all seven decisions as suggested. Parts 1 and 2 are built: [the program](../workers/members-area/README.md) that lets people in, and [writing courses, adding people and seeing how far they've got](courses-for-customers.md). Part 3, selling them, is built and [switched off for real money](#before-real-money). Pictures and files in lessons aren't built yet.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
+**Status, 30 December 2026: agreed, all seven decisions as suggested. Parts 1 and 2 are built: [the program](../workers/members-area/README.md) that lets people in, and [writing courses, adding people and seeing how far they've got](courses-for-customers.md). Part 3, selling them, is built and [switched off for real money](#before-real-money). Part 4, pictures, files, questions and certificates, is built too.** Facts about Cloudflare, tax and the law were checked on that date. This isn't legal or tax advice.
 
 A business writes a course in Biscuit CRM and sells it, or gives it to customers. They read it on a private page of their own, tick off lessons and pick up where they left off. A **members' area** is the same page, with everything one person can open: courses, guides and files.
 
@@ -163,7 +163,11 @@ Left out for now, for two reasons:
 | Buying, reading it all and asking for the money back | Biscuit CRM shows how far they got | The business has promised a refund, so it pays |
 | Card testing, with lots of small payments | Stripe's own checks, and a limit on new buyers from each address | Watch for it in Stripe |
 | Code hidden in a lesson | All words are made safe, and pages run no scripts | None known |
-| A harmful file, put in a lesson by the business | Files are only ever downloaded | Nobody checks them for viruses |
+| A harmful file, put in a lesson by the business | Files are only ever downloaded, and have to be what their names say | Nobody checks them for viruses |
+| Opening a file by its address | It's asked for through its lesson, so it goes through the same check, and it has to be in that lesson | None known |
+| Swapping a file for another | Its name is the fingerprint of what's in it, and the members' area checks | None known |
+| Finding the answer to a question in the page | It's marked in the members' area, and the answer isn't sent until they've got it right | They can keep guessing |
+| A made-up certificate | It says who can confirm it, and Biscuit CRM knows who's finished | Anyone can type any name, or draw their own |
 | Stolen publishing token | It can change lessons and who can open them. It can't read names or emails | Changed lessons, until the token's changed. Biscuit CRM says if what's there isn't what it published |
 | Flooding | Turned away early, before any work | It shares the account's daily limit with the forms |
 

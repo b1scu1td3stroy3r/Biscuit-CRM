@@ -13,17 +13,20 @@
 
 import { agreement, buyHtml, ORDER_REF, ordersHtml, paidId, payHtml, payPage, readCoursePaid, saleRef, type CoursePaid, type CourseSale, type MyOrder } from './courseSale';
 import { CORS, json, timingSafeEqualStr, verifySignature } from './edgeWorkerRelay';
-import { cleanCourse, courseHtml, coursePrint, lessonHtml, lessonOpens, memberHome, type CustomerCourse, type CustomerLesson } from './memberCourse';
-import { MemberStore, ORDER_MARKS, SHELF, ShelfStore, type CourseAbout, type Grant, type MemberAccess, type NewOrder, type OrderMark, type SoldOrder } from './membersStore';
+import { certificateBody, certificateForm, cleanCourse, courseHtml, coursePrint, fileId, filesIn, isJpeg, lessonHtml, lessonOpens, MAX_COURSE_FILE, MAX_FILES, MAX_QUESTION, memberHome, type CustomerCourse, type CustomerLesson } from './memberCourse';
+import { filesOf, FileStore, MemberStore, ORDER_MARKS, SHELF, ShelfStore, type CourseAbout, type Grant, type MemberAccess, type NewOrder, type OrderMark, type SoldOrder } from './membersStore';
 import { formToken, lockAsk, newPortalId, newPortalSecret, PORTAL_ID, PORTAL_SECRET, secretCheck, type Locked } from './portalKeys';
 import { DEVICE_LIFE, INBOX, InboxStore, type InboxItem } from './portalStore';
-import { addressHash, oneLine, page, read } from './privatePage';
-import { esc } from './webForms';
+import { addressHash, download, oneLine, page, read, readBytes } from './privatePage';
+import { sayer } from './portalHtml';
+import { esc, long } from './webForms';
 
 export const MEMBERS_COOKIE = '__Host-members';
-const MAX_FORM = 4 * 1024, MAX_SMALL = 1024, MAX_COURSE = 2 * 1024 * 1024, MAX_STRIPE = 256 * 1024;
+const MAX_FORM = 4 * 1024, MAX_ASK = 24 * 1024, MAX_SMALL = 1024, MAX_COURSE = 2 * 1024 * 1024, MAX_STRIPE = 256 * 1024;
 /** Orders from one address in 10 minutes. */
 export const BUYS_EACH = 10;
+/** Questions from one person in 10 minutes. */
+export const QUESTIONS_EACH = 5;
 const ID = '([^/]+)', EMAIL = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]+$/;
 
 /** `biscuit` needs the publishing token, `link` an unused link, `device` the cookie, `stripe` Stripe's signature, and `anyone` nothing. */
@@ -32,6 +35,10 @@ export const ROUTES = {
   course: { method: 'GET', path: new RegExp(`^/c/${ID}$`), who: 'device' },
   lesson: { method: 'GET', path: new RegExp(`^/c/${ID}/${ID}$`), who: 'device' },
   finish: { method: 'POST', path: new RegExp(`^/c/${ID}/${ID}$`), who: 'device' },
+  file: { method: 'GET', path: new RegExp(`^/c/${ID}/${ID}/f/${ID}$`), who: 'device' },
+  question: { method: 'POST', path: new RegExp(`^/ask/${ID}/${ID}$`), who: 'device' },
+  certificate: { method: 'GET', path: new RegExp(`^/certificate/${ID}$`), who: 'device' },
+  makeCertificate: { method: 'POST', path: new RegExp(`^/certificate/${ID}$`), who: 'device' },
   signOut: { method: 'POST', path: /^\/sign-out$/, who: 'device' },
   newLink: { method: 'GET', path: /^\/new-link$/, who: 'anyone' },
   askLink: { method: 'POST', path: /^\/new-link$/, who: 'anyone' },
@@ -46,6 +53,11 @@ export const ROUTES = {
   courses: { method: 'GET', path: /^\/api\/courses$/, who: 'biscuit' },
   putCourse: { method: 'PUT', path: new RegExp(`^/api/courses/${ID}$`), who: 'biscuit' },
   dropCourse: { method: 'DELETE', path: new RegExp(`^/api/courses/${ID}$`), who: 'biscuit' },
+  files: { method: 'GET', path: new RegExp(`^/api/courses/${ID}/files$`), who: 'biscuit' },
+  putFile: { method: 'PUT', path: new RegExp(`^/api/courses/${ID}/files/${ID}$`), who: 'biscuit' },
+  dropFile: { method: 'DELETE', path: new RegExp(`^/api/courses/${ID}/files/${ID}$`), who: 'biscuit' },
+  questions: { method: 'GET', path: /^\/api\/questions$/, who: 'biscuit' },
+  doneQuestion: { method: 'DELETE', path: new RegExp(`^/api/questions/${ID}$`), who: 'biscuit' },
   member: { method: 'GET', path: new RegExp(`^/api/members/${ID}$`), who: 'biscuit' },
   removeMember: { method: 'DELETE', path: new RegExp(`^/api/members/${ID}$`), who: 'biscuit' },
   addLink: { method: 'PUT', path: new RegExp(`^/api/members/${ID}/access/${ID}$`), who: 'biscuit' },
@@ -99,15 +111,22 @@ interface Commands {
   inboxAsk: [{ id: string; body: Locked; who: string }, boolean];
   inboxDone: [{ id: string }, null];
   allow: [{ who: string; most: number }, boolean];
-  money: [{ id: string; kind: 'sold' | 'loose'; body: string }, null];
+  money: [{ id: string; kind: 'sold' | 'loose' | 'question'; body: string }, null];
   sales: [object, InboxItem[]];
+  questions: [object, InboxItem[]];
+  filesList: [object, string[]];
+  /** What's in it goes along beside the command, not inside it. */
+  filePut: [{ id: string; most: number }, boolean];
+  fileGet: [{ id: string }, Uint8Array<ArrayBuffer> | null];
+  fileDrop: [{ id: string }, null];
+  filesGone: [object, null];
 }
 type Name = keyof Commands;
 export type Command = { [K in Name]: { do: K } & Commands[K][0] }[Name];
-/** An object holds one member, the shelf or the inbox, and never more than one. */
-export interface MembersDesk { member: MemberStore; shelf: ShelfStore; inbox: InboxStore }
+/** An object holds one member, the shelf, one course's files or the inbox, and never more than one. */
+export interface MembersDesk { member: MemberStore; shelf: ShelfStore; inbox: InboxStore; files: FileStore }
 
-export async function runCommand(c: Command, { member, shelf, inbox }: MembersDesk): Promise<unknown> {
+export async function runCommand(c: Command, { member, shelf, inbox, files }: MembersDesk, bytes?: Uint8Array<ArrayBuffer>): Promise<unknown> {
   switch (c.do) {
     case 'mine': return member.mine(c.check);
     case 'may': return member.may(c.check, c.course);
@@ -131,10 +150,16 @@ export async function runCommand(c: Command, { member, shelf, inbox }: MembersDe
     case 'shelfDrop': shelf.drop(c.id); return null;
     case 'shelfAbout': return c.ids.map((id) => shelf.about(id));
     case 'shelfLesson': return shelf.lesson(c.course, c.id);
-    case 'inbox': return inbox.items().filter((i) => i.kind === 'ask');
+    case 'inbox': return inbox.only('ask');
     case 'allow': return inbox.allow(c.who, c.most);
     case 'money': await inbox.money(c.id, c.kind, c.body); return null;
-    case 'sales': return inbox.sales();
+    case 'sales': return inbox.only('sold', 'loose');
+    case 'questions': return inbox.only('question');
+    case 'filesList': return files.list();
+    case 'filePut': return !!bytes && files.put(c.id, bytes, c.most);
+    case 'fileGet': return files.get(c.id);
+    case 'fileDrop': files.drop(c.id); return null;
+    case 'filesGone': await files.removeAll(); return null;
     case 'inboxAsk': return inbox.ask(c.id, c.body, c.who);
     case 'inboxDone': inbox.done(c.id); return null;
   }
@@ -173,8 +198,8 @@ function findRoute(request: Request): { name: RouteName; parts: string[] } | nul
   return null;
 }
 
-/** `send` passes one command to one object: a member's, the shelf or the inbox. */
-export async function handleMembersRequest(request: Request, env: MembersEnv, send: (object: string, command: Command) => Promise<unknown>): Promise<Response> {
+/** `send` passes one command to one object: a member's, the shelf, a course's files or the inbox. A file comes back as bytes. */
+export async function handleMembersRequest(request: Request, env: MembersEnv, send: (object: string, command: Command, bytes?: Uint8Array<ArrayBuffer>) => Promise<unknown>): Promise<Response> {
   const url = new URL(request.url), api = url.pathname.startsWith('/api/');
   if ((env.PUBLISH_TOKEN || '').length < 32) return json({ error: 'The members’ area is not configured.' }, 503);
   if (url.protocol !== 'https:' && url.hostname !== 'localhost') return page('Use https', '<p>This page only works at an address starting with https.</p>', 400);
@@ -186,7 +211,7 @@ export async function handleMembersRequest(request: Request, env: MembersEnv, se
   // Forms must come from this exact address. A neighbour on workers.dev counts as the same site, so SameSite isn't enough.
   // Stripe isn't a browser: what it sends is signed instead.
   if (request.method === 'POST' && ROUTES[route.name].who !== 'stripe' && request.headers.get('origin') !== url.origin) return refused();
-  const ask = <K extends Name>(object: string, name: K, about: Commands[K][0]) => send(object, { do: name, ...about } as Command) as Promise<Commands[K][1]>;
+  const ask = <K extends Name>(object: string, name: K, about: Commands[K][0], bytes?: Uint8Array<ArrayBuffer>) => send(object, { do: name, ...about } as Command, bytes) as Promise<Commands[K][1]>;
   try {
     if (route.name === 'stripe') return await fromStripe(request, env, ask);
     return await (api ? forBiscuit(request, env, route, ask) : forPeople(request, env, route, ask));
@@ -195,7 +220,7 @@ export async function handleMembersRequest(request: Request, env: MembersEnv, se
     return api ? json({ error: 'The members’ area can’t answer right now. Try again later.' }, 503) : page('Please try again later', '<p>We can’t open this right now. Nothing’s been lost.</p>', 503);
   }
 }
-type Ask = <K extends Name>(object: string, name: K, about: Commands[K][0]) => Promise<Commands[K][1]>;
+type Ask = <K extends Name>(object: string, name: K, about: Commands[K][0], bytes?: Uint8Array<ArrayBuffer>) => Promise<Commands[K][1]>;
 type Route = { name: RouteName; parts: string[] };
 
 async function forPeople(request: Request, env: MembersEnv, { name, parts }: Route, ask: Ask): Promise<Response> {
@@ -259,7 +284,7 @@ async function forPeople(request: Request, env: MembersEnv, { name, parts }: Rou
     return page('You’ve asked for your money back', `<p>${esc(o.business)} will refund it to the card you paid with, and the course closes when they do. They’ll email you to say they’ve seen this.</p><p><a href="/">Go back to your courses</a></p>`);
   }
 
-  const [id, lessonId] = parts;
+  const [id, lessonId, wanted] = parts;
   /** The one way into a course. Its own storage says yes before the course is looked for. */
   const opened = async (): Promise<{ done: string[]; course: CourseAbout } | Response> => {
     // Asked even for nonsense, so somebody who isn't signed in gets one answer whatever they type.
@@ -273,17 +298,49 @@ async function forPeople(request: Request, env: MembersEnv, { name, parts }: Rou
   if (got instanceof Response) return got;
   const { done, course } = got;
   if (name === 'course') return page(course.title, courseHtml(id, course, done));
+  if (name === 'certificate' || name === 'makeCertificate') {
+    if (!course.certificate) return nothing();
+    if (!course.lessons.every((l) => done.includes(l.id))) return page('Not yet', `<p>There’s a certificate when you’ve finished every lesson. <a href="/c/${id}">Go back to the course</a>.</p>`, 403);
+    if (name === 'certificate') return page('Your certificate', certificateForm(id));
+    const who = oneLine(new URLSearchParams((await read(request, MAX_FORM)) || '').get('name'), 101), s = sayer(course.place);
+    if (!who || who.length > 100) return page('Your certificate', certificateForm(id, 'Type your name.'), 400);
+    return page('Your certificate', `<p class="noprint"><a href="/c/${id}">Back to the course</a>. To keep it, print it or save it as a PDF from your browser.</p>${certificateBody({ name: who, title: course.title, business: course.business, on: s.date(s.day(Date.now())) })}`);
+  }
   if (!course.lessons.some((l) => l.id === lessonId)) return nothing();
   if (!lessonOpens(course, done, lessonId)) return page('Not yet', `<p>Finish the lessons before this one first. <a href="/c/${id}">Go back to the course</a>.</p>`, 403);
-  const form = `finish|${id}|${lessonId}`;
+  const form = `finish|${id}|${lessonId}`, asking = `ask|${id}|${lessonId}`;
+  if (name === 'question') {
+    const f = new URLSearchParams((await read(request, MAX_ASK)) || ''), text = long(f.get('text'), MAX_QUESTION), back = `<p><a href="/c/${id}/${lessonId}">Go back to the lesson</a></p>`;
+    if (!timingSafeEqualStr(f.get('token') || '', await formToken(me.secret, asking))) return refused();
+    if (!text) return page('That was empty', `<p>Type your question first.</p>${back}`, 400);
+    if (!(await ask(INBOX, 'allow', { who: `ask|${me.member}`, most: QUESTIONS_EACH }))) return page('Please wait', `<p>That’s a lot of questions. Try again in 10 minutes.</p>${back}`, 429);
+    const q = newPortalId();
+    await ask(INBOX, 'money', { id: q, kind: 'question', body: JSON.stringify({ member: me.member, course: id, lesson: lessonId, text: await lockAsk(env.PUBLISH_TOKEN, q, { text, at: Date.now() }) }) });
+    return page('Your question’s been sent', `<p>${esc(course.business)} will answer by email.</p>${back}`);
+  }
+  // Marked here, because the page is never told the answer.
+  let wrong: number | undefined;
   if (name === 'finish') {
-    if (!timingSafeEqualStr(await sent(), await formToken(me.secret, form))) return refused();
-    const lessons = course.lessons.map((l) => l.id);
-    if (!(await ask(me.member, 'finish', { check, course: id, lesson: lessonId, lessons }))) return nothing();
-    return goTo(`/c/${id}`);
+    const f = new URLSearchParams((await read(request, MAX_FORM)) || '');
+    if (!timingSafeEqualStr(f.get('token') || '', await formToken(me.secret, form))) return refused();
+    const q = done.includes(lessonId) ? undefined : (await ask(SHELF, 'shelfLesson', { course: id, id: lessonId }))?.check, said = /^\d$/.test(f.get('answer') || '') ? Number(f.get('answer')) : -1;
+    if (q && said !== q.answer) wrong = said;
+    else {
+      const lessons = course.lessons.map((l) => l.id);
+      if (!(await ask(me.member, 'finish', { check, course: id, lesson: lessonId, lessons }))) return nothing();
+      return goTo(q ? `/c/${id}/${lessonId}` : `/c/${id}`);
+    }
   }
   const l = await ask(SHELF, 'shelfLesson', { course: id, id: lessonId });
-  return l ? page(l.title, lessonHtml(id, course, l, done, await formToken(me.secret, form))) : nothing();
+  if (!l) return nothing();
+  if (name === 'file') {
+    // Only one that's in this lesson, which they've already been let into.
+    const pic = l.pic?.id === wanted, f = l.files?.find((x) => x.id === wanted), bytes = pic || f ? await ask(filesOf(id), 'fileGet', { id: wanted }) : null;
+    if (!bytes) return nothing();
+    const show = pic && isJpeg(bytes);
+    return new Response(bytes, { headers: { 'Content-Type': show ? 'image/jpeg' : 'application/octet-stream', 'Content-Disposition': show ? 'inline' : download(f?.name ?? 'picture.jpg'), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'same-origin', 'X-Robots-Tag': 'noindex, nofollow', 'Strict-Transport-Security': 'max-age=31536000' } });
+  }
+  return page(l.title, lessonHtml(id, course, l, done, { token: await formToken(me.secret, form), ask: await formToken(me.secret, asking), wrong }), wrong === undefined ? 200 : 400, {}, undefined, !!l.pic);
 }
 
 /** What's in a course, and an order for it. An order opens nothing: that takes Stripe's word (fromStripe). */
@@ -352,10 +409,24 @@ async function forBiscuit(request: Request, env: MembersEnv, { name, parts }: Ro
       if (problems.length) return bad(problems.join(' '));
       if (course.sale && !course.sale.pay) return bad('Its payment page is missing, or isn’t one this members’ area can use.');
       if (course.sale && !env.STRIPE_WEBHOOK_SECRET) return json({ error: 'Your members’ area can’t hear from Stripe yet, so nobody’s payment would be noticed.' }, 409);
+      const need = filesIn(course), have = need.length ? await ask(filesOf(id), 'filesList', {}) : [];
+      if (!need.every((f) => have.includes(f))) return json({ error: 'Some of its pictures or files haven’t arrived. Publish it again.' }, 409);
       const print = await coursePrint(course);
       return (await ask(SHELF, 'shelfPut', { id, course, print })) ? json({ published: true, print }) : json({ error: 'There’s no more room for courses. Take one down first.' }, 409);
     }
-    case 'dropCourse': await ask(SHELF, 'shelfDrop', { id }); return json({ removed: true });
+    // Nobody can open it before its files go.
+    case 'dropCourse': await ask(SHELF, 'shelfDrop', { id }); await ask(filesOf(id), 'filesGone', {}); return json({ removed: true });
+    case 'files': return json({ files: await ask(filesOf(id), 'filesList', {}) });
+    case 'putFile': {
+      const b = await readBytes(request, MAX_COURSE_FILE);
+      if (!b) return json({ error: 'A file can be up to 5 MB.' }, 413);
+      if (!b.length || (await fileId(b)) !== second) return bad('That file didn’t arrive whole. Try again.');
+      // Room for the new version of a course beside the one that's up.
+      return (await ask(filesOf(id), 'filePut', { id: second, most: MAX_FILES * 2 }, b)) ? json({ kept: true }) : json({ error: 'There’s no more room for files in that course.' }, 409);
+    }
+    case 'dropFile': await ask(filesOf(id), 'fileDrop', { id: second }); return json({ removed: true });
+    case 'questions': return json({ items: await ask(INBOX, 'questions', {}) });
+    case 'doneQuestion': await ask(INBOX, 'inboxDone', { id }); return json({ done: true });
     case 'member': return json(await ask(id, 'about', {}));
     case 'removeMember': await ask(id, 'removeMember', {}); return json({ removed: true });
     case 'addLink': {
