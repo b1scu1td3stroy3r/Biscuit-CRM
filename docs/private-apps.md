@@ -1,6 +1,6 @@
 # Apps only some people can read
 
-**Status, 29 December 2026: steps 1 and 2 are built, and experimental.** You can make a new private app with boards, items, comments, photos, forms, approvals and recorded time. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It's step 5 of [building your own apps](app-builder.md), and it settles how that step fits with [bigger companies](groups-and-bigger-companies.md).
+**Status, 30 December 2026: steps 1 to 3 are built, and experimental.** You can make a new private app with boards, items, comments, photos, forms, approvals and recorded time, or a private copy of one you have. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It's step 5 of [building your own apps](app-builder.md), and it settles how that step fits with [bigger companies](groups-and-bigger-companies.md).
 
 A private app is for a few people and one subject, such as grievances, pay reviews or a sale you haven't announced. Colleagues who aren't in it never receive what's in it.
 
@@ -19,11 +19,12 @@ You need team sync, and yourself on the team list.
 | Choose between two changes | If two people change the same item while apart, the later one shows, with the other beside it. Either of you can choose |
 | Use a form | Open a board and press **Forms**. Only the group can fill it in, or be asked to agree it |
 | Record time | On an item, or under **Time**. Only the group sees it, and it can't be for a customer or billed |
+| Make a private copy of an app you have | Open the app and press **Private copy**. See [below](#a-private-copy-of-an-app-you-have) |
 | Get one back from a backup | It opens on your computer only. If its group has gone, make a new one and lock it for that, at the top of **Apps and boards** |
 
 **Things to know:**
 
-- **An app or board you have already can't be made private,** because colleagues have had what's in it.
+- **An app or board you have already can't be made private,** because colleagues have had what's in it. You can make a private copy, and carry on in that.
 - **Put at least two people in the group.** The key is only in your browsers. If you're alone in it and lose the computer, only your backup has the app.
 - **Update everyone in the group first.** An older version doesn't show private apps, or shows them without their forms, requests and time.
 - **Each step needs somebody in the group.** If a form has to go to a director and the only one in the group sent it, Biscuit CRM says nobody can agree it. Add someone, or ask a person by name.
@@ -65,6 +66,24 @@ An item on a different board, open to everyone, also had the private item's name
 
 So locking the board and its items isn't enough. The other places have to be closed too, and that's most of the work.
 
+## A private copy of an app you have
+
+**It can't take back what colleagues have already had.** It's for what you add from now on.
+
+It takes someone who could change the app, and a group they made. Before anything's copied, Biscuit CRM says what will go in it and what won't.
+
+| Copied | Not copied |
+| :--- | :--- |
+| Boards, items, comments and photos | Boards in the app that you can't open |
+| Forms, and what's been agreed on them | Requests still waiting to be agreed. Whoever they're with may not be in the group, so send those again |
+| The front page | Recorded time, or the same hours would count twice |
+| Your automations, switched off | Automation steps that add something outside the app |
+
+- **The old app stays as it is.** From then on they're separate. If nobody needs the old one, open each of its boards and delete them.
+- **Deleting the old one doesn't touch the copy.** Everything in the copy has a new ID, and each photo is encrypted again with a new key.
+- **If a photo can't be fetched, nothing's copied.** You can then choose to go on without it.
+- **If a form asks for somebody who isn't in the group,** you're told, so you can choose someone who is.
+
 ## What was decided
 
 | # | Question | Decision |
@@ -73,7 +92,7 @@ So locking the board and its items isn't enough. The other places have to be clo
 | 2 | Can one board in an app be private? | **No, the whole app or none of it.** Otherwise links and totals between its boards would give things away |
 | 3 | Who's in charge? | **Whoever makes the group, and only them,** as for locked details. The MD isn't let in automatically |
 | 4 | Do other people see that it's there? | **Not on screen.** Someone who looks in the shared folder could tell that a locked app exists, but not its name |
-| 5 | Can an app you already have be made private? | **Not at first.** Everything it ever held is still in the shared folder. Later, Biscuit CRM could make a private copy, and say plainly that the old one can't be taken back |
+| 5 | Can an app you already have be made private? | **No, but you can make a private copy.** Colleagues have had everything the old one held, and it's been in the shared folder. Biscuit CRM says so before it copies anything |
 | 6 | Can people outside the group fill in its forms? | **Not yet, but it's worth adding.** "Report a concern" needs it. They'd be able to send, but not read |
 | 7 | What can leave the app? | **Nothing by itself.** See [below](#closing-the-other-places) |
 | 8 | If two people change the same item while apart? | **The later one shows, with the other beside it to choose from,** as for locked details |
@@ -142,7 +161,7 @@ Each is its own pull request, and useful without the next.
 
 1. **New private apps** (built)**:** boards, items, comments, photos and links out, with every place in the table above closed.
 2. **Forms, approvals and time** (built) inside the group.
-3. **A private copy** of an app you already have.
+3. **A private copy** (built) of an app you already have.
 4. **Forms from people outside the group,** who can send but not read.
 
 Steps 1 to 3 stay marked experimental until somebody outside the project has tried to break them.
@@ -156,6 +175,7 @@ Steps 1 to 3 stay marked experimental until somebody outside the project has tri
 - People were added and taken out, used a second computer, changed the same thing while apart, and restored old backups.
 - Someone in the group tried to change boards outside it. Someone taken out tried their old key, and tried sending an ordinary item with a private one's ID.
 - Forms were sent, agreed in turn, turned down, taken back and decided by two people at once. Unlocked requests that claimed something private was agreed were ignored, and the group's key couldn't be used to make a request, form or time record outside the app.
+- An app everybody had was copied, then the old one deleted. The copy kept everything, photos too, and nobody outside the group received any of it.
 - Each safeguard was then broken on purpose, to see a test fail.
 
 **In Chrome** (29 December 2026): three separate browsers with made-up people, sharing through a simple WebDAV server on one computer, with codes checked between them. Two were in the group. The third was a director on the version before this one, and had none of it on her computer or in the shared files. One person changed an item with no internet while the other changed it too, and chose between them afterwards. Then one was taken out, and it went from their computer. Adding the older version to the group showed nothing there, and broke nothing.

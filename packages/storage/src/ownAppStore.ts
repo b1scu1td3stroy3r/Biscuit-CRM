@@ -69,7 +69,7 @@ export async function saveApp(me: EmployeeProfile, d: AppDesign, id?: string): P
     const people = await db.employees.toArray(), apps = await allApps(), was = id ? apps.find((a) => a.id === id) : undefined;
     if (id && !was) throw new Error('That app no longer exists.');
     if (was && !(canOpen(was.scope, me, people) && canChangeApp(was, me))) throw new Error('Only someone who manages people can change this app.');
-    if (was && was.scope !== d.scope && (isLocked(was.scope) || isLocked(d.scope))) throw new Error(isLocked(was.scope) ? 'Who a private app is for can’t change. Change who’s in its group instead.' : 'An app you have already can’t be made private, because colleagues have had what’s in it. Make a new one.');
+    if (was && was.scope !== d.scope && (isLocked(was.scope) || isLocked(d.scope))) throw new Error(isLocked(was.scope) ? 'Who a private app is for can’t change. Change who’s in its group instead.' : 'An app you have already can’t be made private, because colleagues have had what’s in it. Make a private copy of it, from its own page.');
     if (was?.scope !== d.scope || !isLocked(d.scope)) checkGroup(d.scope, me, people);
     if (was && justMe(d) && !justMe(was)) throw new Error('Other people already have this app, so it can’t become just yours.');
     if (!was) await checkRoom();

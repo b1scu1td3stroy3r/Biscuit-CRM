@@ -28,6 +28,7 @@ import { AppFromFile, AppText, OpenAppFile } from './AppFromFile';
 import { isLocked } from '../packages/storage/src/privateApps';
 import { Photos } from './BoardPhotos';
 import { ClashNote, Padlock, Strays } from './PrivateApps';
+import { Copied, CopyMade, PrivateCopy } from './PrivateCopy';
 import { AppEditor, AppPage, AppPic, appScopes, IconPicker, WhoFor } from './OwnApps';
 import { BoardForms, ItemStanding } from './TeamForms';
 import Portfolio from './Portfolio';
@@ -61,7 +62,8 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   /** An item to go to once the app that's open has been left. */
   const next = useRef<{ board: string; item: string } | null>(null);
   const [editing, setEditing] = useState<{ app?: WorkApp; start?: { name: string; boards: string[]; scope: string } } | null>(null);
-  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); if (next.current) { setGoto(next.current.item); setOpen(next.current.board); next.current = null; } }, [appId]);
+  const [copying, setCopying] = useState<WorkApp | null>(null), [copied, setCopied] = useState<Copied | null>(null);
+  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setCopying(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); if (next.current) { setGoto(next.current.item); setOpen(next.current.board); next.current = null; } }, [appId]);
   const [app, setApp] = useState<BoardApp | null>(null);
   /** An app somebody saved, being looked at before it's made. */
   const [file, setFile] = useState<AppText | null>(null);
@@ -86,7 +88,7 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   useOpenRecord('boardItem', (id) => {
     const [board, item] = id.split(':');
     if (appId) { next.current = { board, item }; return onApp(null); }
-    setEditing(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setGoto(item); setOpen(board);
+    setEditing(null); setCopying(null); setFile(null); setDesign(null); setApp(null); setPortfolio(false); setGoto(item); setOpen(board);
   });
   const act: Act = async (f) => { setError(''); try { await f(); if (me) runBoardRules(me).catch(() => {}); return true; } catch (e) { if (e instanceof NeedsMore) return new Promise<boolean>((done) => setAsk({ need: e, done })); setError(why(e)); return false; } };
 
@@ -103,11 +105,12 @@ export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { 
   if (app) return <AppSetup me={me} people={d.people} app={app} dashboards={dashboards} onClose={(r) => { setApp(null); if (r) { setDesign(null); setMade(r); onApp(r.id); } }} />;
   if (file) return <AppFromFile me={me} people={d.people} scopes={scopesFor(me, d.people)} from={file} onClose={(id) => { setFile(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
   if (editing) return <AppEditor me={me} {...editing} apps={d.apps} taken={d.taken} boards={d.boards} people={d.people} scopes={scopesFor(me, d.people)} onClose={(id) => { setEditing(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
+  if (copying) return <PrivateCopy me={me} app={copying} people={d.people} onClose={(c) => { setCopying(null); if (c) { setDesign(null); setMade(null); setCopied(c); onApp(c.id); } }} />;
   const tab = !!here && !!inside?.boards.includes(here.board.id);
   const view = here && <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} back={tab ? null : inside ? inside.name : portfolio ? 'All projects' : 'Apps and boards'} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
   const asking = ask && <Ask key={ask.need.fields.join()} d={d} need={ask.need} onDone={(ok) => { ask.done(ok); setAsk(null); }} onMore={(need) => setAsk({ need, done: ask.done })} />;
-  if (inside && (!here || tab)) return <><AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
-    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })}>{view}</AppPage>{asking}<RowLists rows={d.rows} /></>;
+  if (inside && (!here || tab)) return <><AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={copied?.id === inside.id && !here ? <CopyMade c={copied} onOld={() => onApp(copied.from.id)} /> : made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
+    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })} onCopy={() => setCopying(inside)}>{view}</AppPage>{asking}<RowLists rows={d.rows} /></>;
   if (view) return <>{view}{asking}<RowLists rows={d.rows} /></>;
 
   if (portfolio) return <Portfolio boards={d.boards} people={d.people} onBack={() => setPortfolio(false)} onOpen={(b, i) => { setGoto(i); setOpen(b); }} />;

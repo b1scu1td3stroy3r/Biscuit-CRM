@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**A private copy of an app you have** (30 December 2026, experimental)
+- An app's page has **Private copy**. It makes a new app with the same boards, items, comments, photos and forms, which only a group you choose can read. ([guide](docs/private-apps.md#a-private-copy-of-an-app-you-have))
+- It can't take back what colleagues have already had, and says so first.
+- The old app stays as it is, and deleting it doesn't touch the copy.
+- Fixed: after locking a restored private app for a new group, something agreed could wrongly say it had been changed since.
+
 **Forms, approvals and time in private apps** (29 December 2026, experimental)
 - Boards in a private app can have forms. Only its group can fill them in, agree them or see that they're there. ([guide](docs/private-apps.md))
 - Requests to agree something, with the answers, are encrypted for the group. Directors outside it aren't asked.
