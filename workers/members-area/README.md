@@ -32,6 +32,9 @@ If the token gets out, delete `biscuit-members-key.txt` if it's still there and 
 | `GET /` | A signed-in device | What they can open |
 | `GET /c/<course>`, `GET /c/<course>/<lesson>` | A signed-in device, if they can open that course | The course, or a lesson |
 | `POST /c/<course>/<lesson>` | The same | Marks the lesson as finished |
+| `GET /c/<course>/<lesson>/f/<file>` | The same, if it's in that lesson | A picture, or a file to download |
+| `POST /ask/<course>/<lesson>` | The same | Sends the business a question, locked |
+| `GET, POST /certificate/<course>` | The same, once every lesson's done | A certificate with the name they type, which isn't kept |
 | `POST /sign-out` | A signed-in device | Signs it out |
 | `GET, POST /new-link` | Anyone | Asks for a new link. The answer is the same whoever asks |
 | `GET /in/<link>` | Anyone with an unused link | A page with one button. Opening it uses nothing up |
@@ -44,6 +47,8 @@ If the token gets out, delete `biscuit-members-key.txt` if it's still there and 
 | `POST /stripe` | Stripe, signed | Says an order has been paid. The only thing that opens a course somebody's bought |
 | `GET /api/courses` | Biscuit CRM | What's published, with a fingerprint of each to spot a change |
 | `PUT, DELETE /api/courses/<id>` | Biscuit CRM | Publishes a course, or takes it down |
+| `GET /api/courses/<id>/files`, `PUT, DELETE /api/courses/<id>/files/<id>` | Biscuit CRM | Its pictures and files, each named by the fingerprint of what's in it |
+| `GET, DELETE /api/questions…` | Biscuit CRM | What people have asked about lessons |
 | `GET, DELETE /api/members/<id>` | Biscuit CRM | Someone's devices, courses and finished lessons, or removes them |
 | `PUT, DELETE /api/members/<id>/access/<id>` | Biscuit CRM | Adds a link, or removes a link or device |
 | `PUT, DELETE /api/members/<id>/courses/<id>` | Biscuit CRM | Lets them open a course until a time or for good, or ends it now |

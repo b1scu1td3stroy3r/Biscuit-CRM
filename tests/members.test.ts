@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cleanCourse, coursePrint, lessonOpens } from '../packages/storage/src/memberCourse';
-import { handleMembersRequest, MEMBERS_COOKIE, ROUTES, runCommand, type Command, type MembersDesk, type RouteName } from '../packages/storage/src/members';
-import { MAX_COURSES, MAX_GRANTS, MEMBER_KEEP, MemberStore, SHELF, ShelfStore } from '../packages/storage/src/membersStore';
+import { cleanCourse, coursePrint, fileId, lessonOpens, MAX_COURSE_FILE, MAX_FILES } from '../packages/storage/src/memberCourse';
+import { handleMembersRequest, MEMBERS_COOKIE, QUESTIONS_EACH, ROUTES, runCommand, type Command, type MembersDesk, type RouteName } from '../packages/storage/src/members';
+import { MAX_COURSES, MAX_GRANTS, MEMBER_KEEP, FileStore, MemberStore, filesOf, SHELF, ShelfStore } from '../packages/storage/src/membersStore';
 import { saleRef } from '../packages/storage/src/courseSale';
 import { signPayload } from '../packages/storage/src/edgeWorkerRelay';
 import { formToken, linkAddress, newPortalId, newPortalSecret, openAsk, secretCheck } from '../packages/storage/src/portalKeys';
@@ -11,6 +11,8 @@ import { sqlite } from './portalObjects';
 const WHSEC = 'whsec_for_tests_0123456789';
 const HOST = 'https://members.test', TOKEN = 'publishing-token-for-tests-0123456789', DAY = 86_400_000;
 
+/** Through JSON, as it is between a Worker and its storage. A file goes as it is. */
+const wire = (r: unknown) => (r instanceof Uint8Array ? r : JSON.parse(JSON.stringify(r ?? null)));
 describe.skipIf(!sqlite)('the members’ area', () => {
   let time: number;
   /** Stands in for Durable Objects: one database for each name, made the first time it's asked for. */
@@ -26,24 +28,24 @@ describe.skipIf(!sqlite)('the members’ area', () => {
         deleteAll: async () => { db = new sqlite.DatabaseSync(':memory:'); o!.alarm = null; },
       };
       const names = () => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
-      o = { member: new MemberStore(storage, () => time), shelf: new ShelfStore(storage), inbox: new InboxStore(storage, () => time), alarm: null, tables: () => names().length, everything: () => JSON.stringify(names().map((t: any) => db.prepare(`SELECT * FROM ${t.name}`).all())) };
+      o = { member: new MemberStore(storage, () => time), shelf: new ShelfStore(storage), files: new FileStore(storage), inbox: new InboxStore(storage, () => time), alarm: null, tables: () => names().length, everything: () => JSON.stringify(names().map((t: any) => db.prepare(`SELECT * FROM ${t.name}`).all())) };
       objects.set(name, o);
     }
     return o;
   };
-  const call = (path: string, init: { method?: string; cookie?: string; origin?: string | null; token?: string; body?: string } = {}) => {
+  const call = (path: string, init: { method?: string; cookie?: string; origin?: string | null; token?: string; body?: string | Uint8Array<ArrayBuffer> } = {}) => {
     const headers: Record<string, string> = {}, origin = init.origin === undefined && init.method === 'POST' ? HOST : init.origin;
     if (origin) headers.origin = origin;
     if (init.cookie) headers.cookie = `${MEMBERS_COOKIE}=${init.cookie}`;
     if (init.token) headers.authorization = `Bearer ${init.token}`;
     // Through JSON both ways, as it is between a Worker and its storage.
-    return handleMembersRequest(new Request(HOST + path, { method: init.method, headers, body: init.body }), { PUBLISH_TOKEN: TOKEN, STRIPE_WEBHOOK_SECRET: WHSEC }, async (name, c) => {
+    return handleMembersRequest(new Request(HOST + path, { method: init.method, headers, body: init.body }), { PUBLISH_TOKEN: TOKEN, STRIPE_WEBHOOK_SECRET: WHSEC }, async (name, c, bytes) => {
       asked.push([name, c.do]);
       if (broken) throw new Error('over the limit');
-      return JSON.parse(JSON.stringify((await runCommand(JSON.parse(JSON.stringify(c)), of(name))) ?? null));
+      return wire(await runCommand(JSON.parse(JSON.stringify(c)), of(name), bytes));
     });
   };
-  const biscuit = (method: string, path: string, body?: unknown) => call(`/api/${path}`, { method, token: TOKEN, body: body === undefined ? undefined : JSON.stringify(body) });
+  const biscuit = (method: string, path: string, body?: unknown) => call(`/api/${path}`, { method, token: TOKEN, body: body === undefined ? undefined : body instanceof Uint8Array ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body) });
 
   interface Person { id: string; access: string; link: string; linkSecret: string; cookie: string }
   const secretOf = (p: Person) => p.cookie.split('.')[1];
@@ -132,8 +134,18 @@ describe.skipIf(!sqlite)('the members’ area', () => {
     return { id, course, cookie, member, ref: member + id };
   }
   const stripeSays = (o: { ref: string; course: string }, over = {}) => ({ type: 'checkout.session.completed', created: Math.floor(Date.now() / 1000), data: { object: { id: `cs_test_${newPortalId().replace(/[-_]/g, 'a')}`, payment_status: 'paid', payment_intent: 'pi_abcdefgh12', amount_total: 2000, currency: 'gbp', client_reference_id: o.ref, metadata: { course: o.course }, ...over } } });
-  const handle = (r: Request) => handleMembersRequest(r, { PUBLISH_TOKEN: TOKEN, STRIPE_WEBHOOK_SECRET: WHSEC }, async (name, c) => { asked.push([name, c.do]); return JSON.parse(JSON.stringify((await runCommand(JSON.parse(JSON.stringify(c)), of(name))) ?? null)); });
+  const handle = (r: Request) => handleMembersRequest(r, { PUBLISH_TOKEN: TOKEN, STRIPE_WEBHOOK_SECRET: WHSEC }, async (name, c, bytes) => { asked.push([name, c.do]); return wire(await runCommand(JSON.parse(JSON.stringify(c)), of(name), bytes)); });
   const paidFor = async (o: { ref: string; course: string }) => { const body = JSON.stringify(stripeSays(o)); return (await (await handle(new Request(`${HOST}/stripe`, { method: 'POST', body, headers: { 'stripe-signature': await signPayload(WHSEC, body) } }))).json()).settled; };
+  const bytesOf = (s: string) => new TextEncoder().encode(s), JPEG = new Uint8Array([0xff, 0xd8, 0xff, ...bytesOf('Marker picture')]);
+  /** A course with everything in it: a picture, a file and a question in the first lesson, and another file in the second, which has to wait. */
+  async function rich(name = 'Rich') {
+    const id = newPortalId(), lessons = [newPortalId(), newPortalId()], file = bytesOf(`Marker file ${name}`), later = bytesOf(`Marker later ${name}`), pic = await fileId(JPEG), one = await fileId(file), two = await fileId(later);
+    for (const [f, b] of [[pic, JPEG], [one, file], [two, later]] as const) expect((await biscuit('PUT', `courses/${id}/files/${f}`, b)).status).toBe(200);
+    const course = { ...words(name, lessons, { inOrder: true, certificate: true }), lessons: [{ id: lessons[0], title: 'One marker', body: 'Marker words', pic: { id: pic, alt: 'A <marker> dial' }, files: [{ id: one, name: 'Guide é.pdf', size: file.length }], check: { q: 'Marker question?', options: ['Left', 'MARKER-RIGHT', ''], answer: 1, why: 'MARKER-WHY' } }, { id: lessons[1], title: 'Two marker', body: 'Marker words', files: [{ id: two, name: 'b.txt', size: later.length }] }] };
+    expect((await biscuit('PUT', `courses/${id}`, course)).status).toBe(200);
+    return { id, name, lessons, pic, one, two, course };
+  }
+  const answer = async (p: Person, c: { id: string; lessons: string[] }, n: string, lesson = c.lessons[0]) => call(`/c/${c.id}/${lesson}`, { method: 'POST', cookie: p.cookie, body: new URLSearchParams({ token: await formToken(secretOf(p), `finish|${c.id}|${lesson}`), answer: n }).toString() });
   const ATTACKS: Record<RouteName, () => Promise<Attack[]>> = {
     home: async () => [...Object.values(swaps()), (await exes())[2], (await exes())[3]].map((cookie) => () => call('/', { cookie })),
     course: () => into((c) => `/c/${c}`),
@@ -189,6 +201,28 @@ describe.skipIf(!sqlite)('the members’ area', () => {
     markOrder: async () => { const o = await order(); await paidFor(o); const path = `members/${o.member}/orders/${o.id}`; return [...api('PUT', path, { mark: 'taken' }), ...badIds('PUT', (id) => `members/${id}/orders/${o.id}`, { mark: 'taken' }), ...['who', 'session', 'paid', '', null, 'taken = 1, who'].map((mark) => () => biscuit('PUT', path, { mark }))]; },
     sales: async () => api('GET', 'sales'),
     doneSale: async () => [...api('DELETE', `sales/${newPortalId()}`), ...badIds('DELETE', (id) => `sales/${id}`)],
+    file: async () => {
+      const c = await rich(), other = await rich('Other'), at = (l: string, f: string, course = c.id) => `/c/${course}/${l}/f/${f}`, get = (p: string, cookie: string | undefined = pat.cookie): Attack => () => call(p, { cookie });
+      await grant(pat, c as any);
+      return [...[...Object.values(swaps()), sam.cookie, ...(await exes())].map((k): Attack => () => call(at(c.lessons[0], c.one), { cookie: k })),
+        // One in another lesson, in a lesson that isn't open yet, in a course they haven't got, or through the one they have.
+        get(at(c.lessons[0], c.two)), get(at(c.lessons[1], c.two)), get(at(other.lessons[0], other.one, other.id)), get(at(c.lessons[0], other.one)), get(at(other.lessons[0], other.one)), get(at(plumbing.lessons[0], c.one, plumbing.id)), get(at(c.lessons[0], newPortalId())), get(at(c.lessons[0], 'x')), get(at(c.lessons[0], '..%2f..')), get(`/files/${c.one}`), () => call(at(c.lessons[0], c.one), { token: TOKEN })];
+    },
+    question: async () => {
+      const l = plumbing.lessons[0], mine = await formToken(secretOf(pat), `ask|${plumbing.id}|${l}`), send = (o: { cookie?: string; token?: string; origin?: string | null; to?: string; text?: string } = {}): Attack => () => call(o.to ?? `/ask/${plumbing.id}/${l}`, { method: 'POST', cookie: 'cookie' in o ? o.cookie : pat.cookie, origin: o.origin, body: new URLSearchParams({ token: o.token ?? mine, text: o.text ?? 'Hello' }).toString() });
+      return [...[...Object.values(swaps()), sam.cookie, ...(await exes())].map((cookie) => send({ cookie })), ...['', 'x', await formToken(secretOf(pat), `finish|${plumbing.id}|${l}`), await formToken(secretOf(pat), `ask|${plumbing.id}|${plumbing.lessons[1]}`)].map((token) => send({ token })), ...origins.map((origin) => send({ origin })), send({ to: `/ask/${plastering.id}/${plastering.lessons[0]}` }), send({ to: `/ask/${plumbing.id}/${plastering.lessons[0]}` }), send({ text: '  ' }), send({ text: 'x'.repeat(30_000) })];
+    },
+    certificate: async () => { const c = await rich(); await grant(pat, c as any); return [...(await into((x) => `/certificate/${x}`)), () => call(`/certificate/${c.id}`, { cookie: pat.cookie })]; },
+    makeCertificate: async () => {
+      const c = await rich(); await grant(pat, c as any);
+      const send = (id: string, cookie: string | undefined, origin?: string | null): Attack => () => call(`/certificate/${id}`, { method: 'POST', cookie, origin, body: 'name=Pat' });
+      return [send(c.id, pat.cookie), send(plumbing.id, pat.cookie), send(plastering.id, pat.cookie), send(newPortalId(), pat.cookie), send(c.id, sam.cookie), ...Object.values(swaps()).map((k) => send(c.id, k)), ...origins.map((o) => send(c.id, pat.cookie, o))];
+    },
+    files: async () => [...api('GET', `courses/${plumbing.id}/files`), ...badIds('GET', (id) => `courses/${id}/files`)],
+    putFile: async () => { const b = bytesOf('Marker'), id = await fileId(b), path = `courses/${plumbing.id}/files/${id}`; return [...api('PUT', path), ...badIds('PUT', (x) => `courses/${x}/files/${id}`), ...badIds('PUT', (x) => `courses/${plumbing.id}/files/${x}`), () => biscuit('PUT', path, bytesOf('Something else')), () => biscuit('PUT', path, new Uint8Array(0)), () => biscuit('PUT', path, new Uint8Array(MAX_COURSE_FILE + 1))]; },
+    dropFile: async () => { const c = await rich(); return [...api('DELETE', `courses/${c.id}/files/${c.one}`), ...badIds('DELETE', (x) => `courses/${x}/files/${c.one}`)]; },
+    questions: async () => api('GET', 'questions'),
+    doneQuestion: async () => [...api('DELETE', `questions/${newPortalId()}`), ...badIds('DELETE', (id) => `questions/${id}`)],
     courses: async () => api('GET', 'courses'),
     putCourse: async () => [...api('PUT', `courses/${plumbing.id}`, words('Forged', [newPortalId()])), ...badIds('PUT', (id) => `courses/${id}`, words('Forged', [newPortalId()])), () => biscuit('PUT', `courses/${plumbing.id}`, {}), () => call(`/api/courses/${plumbing.id}`, { method: 'PUT', token: TOKEN, body: '{' }), () => call(`/api/courses/${plumbing.id}`, { method: 'PUT', token: TOKEN, body: 'x'.repeat(2 * 1024 * 1024 + 1) })],
     dropCourse: async () => [...api('DELETE', `courses/${plumbing.id}`), ...badIds('DELETE', (id) => `courses/${id}`)],
@@ -207,6 +241,56 @@ describe.skipIf(!sqlite)('the members’ area', () => {
     inbox: async () => api('GET', 'inbox'),
     doneInbox: async () => [...api('DELETE', `inbox/${newPortalId()}`), ...badIds('DELETE', (id) => `inbox/${id}`)],
   };
+  it('never puts an answer in a page until they’ve got it right, and marks it itself', async () => {
+    const c = await rich(); await grant(pat, c as any);
+    const page = async () => (await call(`/c/${c.id}/${c.lessons[0]}`, { cookie: pat.cookie })).text(), told = (h: string) => /MARKER-WHY|You got this right|data-|answer="?1|correct/i.test(h);
+    const before = await page(); expect([before.includes('MARKER-RIGHT'), before.includes('Marker question?'), told(before)]).toEqual([true, true, false]);
+    for (const n of ['0', '2', '9', '', 'x', '1x', '-1', '01']) { const r = await answer(pat, c, n), h = await r.text(); expect([r.status, told(h), h.includes('Not quite')], n).toEqual([400, false, true]); }
+    expect((await doneBy(pat))[c.id]).toEqual([]);
+    expect((await call(`/c/${c.id}/${c.lessons[1]}`, { cookie: pat.cookie })).status).toBe(403);
+    const r = await answer(pat, c, '1'); expect([r.status, r.headers.get('location')]).toEqual([303, `/c/${c.id}/${c.lessons[0]}`]);
+    const after = await page(); expect([after.includes('MARKER-WHY'), after.includes('<b>MARKER-RIGHT</b>')]).toEqual([true, true]);
+  });
+  it('shows a picture and hands over a file, and nothing that isn’t what it says', async () => {
+    const c = await rich(); await grant(pat, c as any);
+    const at = (f: string, l = c.lessons[0]) => call(`/c/${c.id}/${l}/f/${f}`, { cookie: pat.cookie }), pic = await at(c.pic), file = await at(c.one), lesson = await call(`/c/${c.id}/${c.lessons[0]}`, { cookie: pat.cookie }), html = await lesson.text();
+    expect([pic.status, pic.headers.get('content-type'), new Uint8Array(await pic.arrayBuffer())]).toEqual([200, 'image/jpeg', JPEG]);
+    expect([await file.text(), file.headers.get('content-type'), file.headers.get('content-disposition'), file.headers.get('x-content-type-options')]).toEqual(['Marker file Rich', 'application/octet-stream', `attachment; filename="Guide _.pdf"; filename*=UTF-8''Guide%20%C3%A9.pdf`, 'nosniff']);
+    expect([html.includes('alt="A &lt;marker&gt; dial"'), lesson.headers.get('content-security-policy')!.includes("img-src 'self'"), (await call(`/c/${plumbing.id}/${plumbing.lessons[0]}`, { cookie: pat.cookie })).headers.get('content-security-policy')!.includes('img-src')]).toEqual([true, true, false]);
+    // A "picture" that's really a web page is only ever downloaded.
+    const evil = bytesOf('<script>alert(1)</script>'), id = await fileId(evil); await biscuit('PUT', `courses/${c.id}/files/${id}`, evil);
+    expect((await biscuit('PUT', `courses/${c.id}`, { ...c.course, lessons: [{ ...c.course.lessons[0], pic: { id, alt: 'x' } }] })).status).toBe(200);
+    const bad = await at(id); expect([bad.headers.get('content-type'), bad.headers.get('content-disposition')!.startsWith('attachment')]).toEqual(['application/octet-stream', true]);
+    await answer(pat, c, '1'); await biscuit('DELETE', `members/${pat.id}/courses/${c.id}`); expect((await at(id)).status).toBe(404);
+  });
+  it('won’t publish a course whose files aren’t there, and takes them away with it', async () => {
+    const c = await rich(); await biscuit('DELETE', `courses/${c.id}/files/${c.one}`);
+    expect((await biscuit('PUT', `courses/${c.id}`, c.course)).status).toBe(409);
+    await biscuit('DELETE', `courses/${c.id}`); expect(of(filesOf(c.id)).tables()).toBe(0);
+    const big = new Uint8Array(MAX_COURSE_FILE).fill(7), id = await fileId(big); expect((await biscuit('PUT', `courses/${c.id}/files/${id}`, big)).status).toBe(200);
+    expect(of(filesOf(c.id)).files.get(id)).toEqual(big);
+    for (let i = 0; i < MAX_FILES * 2 - 1; i++) of(filesOf(c.id)).files.put(`f${i}`, bytesOf('x'), MAX_FILES * 2);
+    const more = bytesOf('one more'); expect((await biscuit('PUT', `courses/${c.id}/files/${await fileId(more)}`, more)).status).toBe(409);
+  });
+  it('sends a question locked, to the business and nobody else, and slows down a flood', async () => {
+    const l = plumbing.lessons[0], send = async (text: string) => (await call(`/ask/${plumbing.id}/${l}`, { method: 'POST', cookie: pat.cookie, body: new URLSearchParams({ token: await formToken(secretOf(pat), `ask|${plumbing.id}|${l}`), text }).toString() })).status;
+    expect(await send('SECRET-QUESTION')).toBe(200); expect(of(INBOX).everything()).not.toContain('SECRET-QUESTION');
+    const [i] = (await (await biscuit('GET', 'questions')).json()).items, x = JSON.parse(i.body); expect([x.member, x.course, x.lesson, ((await openAsk(TOKEN, i.id, x.text)) as any).text]).toEqual([pat.id, plumbing.id, l, 'SECRET-QUESTION']);
+    const got: number[] = []; for (let n = 0; n < QUESTIONS_EACH; n++) got.push(await send('again')); expect(got).toEqual([...Array(QUESTIONS_EACH - 1).fill(200), 429]);
+    // Each list has only its own, so an older Biscuit can't collect a question as something else and throw it away.
+    expect([(await (await biscuit('GET', 'inbox')).json()).items, (await (await biscuit('GET', 'sales')).json()).items]).toEqual([[], []]);
+  });
+  it('makes a certificate from what’s typed, once every lesson’s done, and keeps no name', async () => {
+    const c = await rich(); await grant(pat, c as any);
+    await answer(pat, c, '1'); await finish(pat, c as any, c.lessons[1]);
+    expect(await (await call(`/c/${c.id}`, { cookie: pat.cookie })).text()).toContain(`/certificate/${c.id}`);
+    const make = (name: string) => call(`/certificate/${c.id}`, { method: 'POST', cookie: pat.cookie, body: new URLSearchParams({ name }).toString() }), r = await make('<b>Zebedee</b> Quill'), h = await r.text();
+    expect([r.status, h.includes('&lt;b&gt;Zebedee&lt;/b&gt; Quill'), h.includes('isn’t a qualification'), (await make(' ')).status]).toEqual([200, true, true, 400]);
+    expect([...objects.values()].map((o) => o.everything()).join()).not.toContain('Zebedee');
+    // Finished or not, there isn't one unless the business wants there to be.
+    await biscuit('PUT', `courses/${c.id}`, { ...c.course, certificate: 'yes' });
+    expect([(await make('Pat')).status, (await call(`/certificate/${c.id}`, { cookie: pat.cookie })).status, (await (await call(`/c/${c.id}`, { cookie: pat.cookie })).text()).includes('certificate')]).toEqual([404, 404, false]);
+  });
   it('has attacks for every address', () => expect(Object.keys(ATTACKS).sort()).toEqual(Object.keys(ROUTES).sort()));
 
   for (const name of Object.keys(ROUTES) as RouteName[]) {
@@ -220,8 +304,8 @@ describe.skipIf(!sqlite)('the members’ area', () => {
         expect([r.status >= 400 && r.status < 500, /marker|Marker|Acme/.test(body), r.headers.get('set-cookie')], `${name} ${i}: ${r.status}`).toEqual([true, false, null]);
       }
       expect(all()).toBe(before);
-      // Nobody who's turned away gets as far as the words of a lesson.
-      expect(asked.filter(([, c]) => c === 'shelfLesson')).toEqual([]);
+      // Nobody who's turned away gets as far as the words of a lesson, or a file. (Whether a file's in a lesson they can open takes looking at the lesson.)
+      expect(asked.filter(([, c]) => c === 'fileGet' || (c === 'shelfLesson' && name !== 'file'))).toEqual([]);
       for (const [id, o] of objects) if (!known.has(id)) expect([o.tables(), o.alarm], 'an unknown ID left something behind').toEqual([0, null]);
     });
   }

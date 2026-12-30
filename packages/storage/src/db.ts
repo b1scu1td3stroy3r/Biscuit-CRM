@@ -732,6 +732,7 @@ export class BiscuitDB extends Dexie {
   customerCourses!: Table<import('./memberClient').OwnCourse, string>;
   courseAccess!: Table<import('./memberClient').CourseAccess, string>;
   courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  courseFiles!: Table<import('./courseFiles').CourseFilePart, string>;
   courseSales!: Table<import('./courseMoney').SoldCourse, string>;
   courseAsks!: Table<import('./memberClient').CourseAsk, string>;
   funnels!: Table<import('./funnels').Funnel, string>;
@@ -1155,6 +1156,10 @@ export class BiscuitDB extends Dexie {
     // Commission: rates, splits and agreed months. Only on this computer (commission.ts).
     this.version(71).stores({
       commission: 'id, kind'
+    });
+    // Pictures and files in lessons, in pieces (courseFiles.ts).
+    this.version(72).stores({
+      courseFiles: 'id, file'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

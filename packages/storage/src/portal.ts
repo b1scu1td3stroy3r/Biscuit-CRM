@@ -11,7 +11,7 @@
 
 import { CORS, json, timingSafeEqualStr } from './edgeWorkerRelay';
 import { formToken, lockAsk, lockFile, lockReply, openPortalFile, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
-import { addressHash, oneLine, page, read, readBytes } from './privatePage';
+import { addressHash, oneLine, page, read, readBytes, download } from './privatePage';
 import { digitsAdd } from './signingCode';
 import { canAnswer, canSign, cleanCopy, copyHtml, plainName, sayer, type PortalCopy } from './portalPage';
 import { checkHtml, freshEnough, MAX_NOTE, MAX_PO, orderBody, readChecked, readList } from './portalOrder';
@@ -136,8 +136,6 @@ export async function handlePortalRequest(request: Request, env: PortalEnv, send
   return new Response(answer.body, { status: answer.status, headers });
 }
 
-/** A name that's safe in a header. Browsers use the second one, which keeps accents. */
-const download = (name: string) => `attachment; filename="${name.replace(/[^\w. -]/g, '_') || 'file'}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`;
 const isLocked = (v: any, copy: boolean): v is Locked =>
   !!v && typeof v === 'object' && /^[\w-]{16}$/.test(v.iv) && typeof v.data === 'string' && /^[\w-]{22,}$/.test(v.data) && (copy ? /^[\w-]{87}$/.test(v.from) : v.from === undefined);
 

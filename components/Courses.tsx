@@ -131,7 +131,7 @@ export function OriginNote({ draft, today, onChange }: { draft: Draft; today: st
   return <div className="space-y-1 rounded-xl border border-slate-800 p-3 text-xs text-slate-300"><p>Facts last looked up on <b>{ukDate(o.checked)}</b>, from {o.sources.map((s, i) => <React.Fragment key={s.url}>{i > 0 && ', '}{webLink(s.url) ? <a className="underline" href={webLink(s.url)} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}</React.Fragment>)}. Read it yourself before you rely on it: it isn’t legal advice.</p>{dueACheck(o, today) && <p className="text-amber-200">That’s over a year ago. Rules change, so check these pages again. <button type="button" className="underline" onClick={() => onChange({ ...draft, origin: { ...o, checked: today } })}>I’ve checked them today</button></p>}</div>;
 }
 
-async function shrink(file: File): Promise<string> {
+export async function shrink(file: File): Promise<string> {
   const pic = await createImageBitmap(file).catch(() => { throw new Error('That picture couldn’t be opened. Try a JPEG or PNG.'); });
   const scale = Math.min(1, 1600 / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(pic.width * scale)); c.height = Math.max(1, Math.round(pic.height * scale));
