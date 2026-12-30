@@ -22,6 +22,8 @@ export interface PublicSurvey {
   business: string;
   privacyUrl: string;
   colour: string;
+  /** Asked of staff: one link for everybody, and nothing kept about who answered or when. */
+  staff?: true;
 }
 export interface Survey extends PublicSurvey {
   id: string;
@@ -35,6 +37,9 @@ export interface Survey extends PublicSurvey {
 export interface SurveyAnswer { key: string; label: string; value: string }
 /** What the relay passes back to Biscuit. */
 export interface SurveyReply { survey: string; invite: string; score: number; answers: SurveyAnswer[] }
+
+/** The same for staff. The ID is made up for each answer, and points at nobody. */
+export interface StaffReply { staff: string; id: string; score: number; answers: SurveyAnswer[] }
 
 export const MAX_QUESTIONS = 6;
 /** How long a link works. */
@@ -51,6 +56,7 @@ export function cleanSurvey(raw: unknown): { survey: PublicSurvey; problems: str
   const survey: PublicSurvey = {
     title: line(r.title, 120), intro: long(r.intro, 800), question: line(r.question, 160), low: line(r.low, 40), high: line(r.high, 40), questions,
     thanks: long(r.thanks, 500) || 'Thanks for telling us.', business: line(r.business, 120), privacyUrl: line(r.privacyUrl, 300), colour: /^#[0-9a-f]{6}$/i.test(String(r.colour)) ? String(r.colour) : '#1f2937',
+    ...(r.staff === true ? { staff: true as const } : {}),
   };
   const problems: string[] = [];
   if (!survey.title) problems.push('Give the survey a heading.');
@@ -104,6 +110,7 @@ export function renderSurvey(s: PublicSurvey, o: { error?: boolean; values?: Rec
     return `<label for="${id}">${esc(q.label)} <span class="o">(optional)</span></label>${q.type === 'long' ? `<textarea id="${id}" name="${id}" rows="4" maxlength="2000">${esc(was)}</textarea>` : `<select id="${id}" name="${id}"><option value="">Choose…</option>${(q.options || []).map((x) => `<option${x === was ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`}`;
   }).join('');
   const css = '<style>fieldset{border:0;padding:0;margin:1rem 0 0}legend{font-weight:600;padding:0}.r{display:flex;gap:.5rem;margin-top:.5rem}.s{flex:1;margin:0;text-align:center;font-weight:700}.s input{width:1.35rem;height:1.35rem;margin:0 auto .2rem;display:block}.s small{margin:0;font-weight:400;line-height:1.2}</style>';
+  const nobody = s.staff ? '<p class="n">This doesn’t ask who you are, or keep a record of who answered. People may still know you by what you write, so leave out names and anything only you would say.</p>' : '';
   const intro = s.intro ? `<p>${esc(s.intro).replace(/\n/g, '<br>')}</p>` : '';
-  return shell(`${s.title} | ${s.business}`, s.colour, false, `${css}<h1>${esc(s.title)}</h1>${intro}<div class="card">${o.error ? '<p class="n" role="alert">Choose a score from 1 to 5.</p>' : ''}<form method="post"><fieldset><legend>${esc(s.question)}</legend><div class="r">${scores}</div></fieldset>${rest}<button type="submit">Send</button><small>${esc(s.business)} will see that these answers are yours.${s.privacyUrl ? ` <a href="${esc(s.privacyUrl)}" target="_blank" rel="noopener noreferrer">Privacy notice</a>` : ''}</small></form></div>`).replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">');
+  return shell(`${s.title} | ${s.business}`, s.colour, false, `${css}<h1>${esc(s.title)}</h1>${intro}${nobody}<div class="card">${o.error ? '<p class="n" role="alert">Choose a score from 1 to 5.</p>' : ''}<form method="post"><fieldset><legend>${esc(s.question)}</legend><div class="r">${scores}</div></fieldset>${rest}<button type="submit">Send</button><small>${s.staff ? `${esc(s.business)} won’t be told who sent this.` : `${esc(s.business)} will see that these answers are yours.`}${s.privacyUrl ? ` <a href="${esc(s.privacyUrl)}" target="_blank" rel="noopener noreferrer">Privacy notice</a>` : ''}</small></form></div>`).replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">');
 }

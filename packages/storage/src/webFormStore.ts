@@ -317,7 +317,11 @@ export async function collectEnquiries(fetchImpl: typeof fetch = fetch): Promise
     let added = 0;
     await pullRelayEvents(s, async (e) => {
       if (!workspaceIsCurrent()) throw new Error('This browser has switched account.');
-      if (e.source === 'survey') { await (await import('./surveyStore')).receiveSurvey(e); return; }
+      if (e.source === 'survey') {
+        const staff = await (await import('./staffSurveys')).receiveStaff(e);
+        if (staff !== null) return staff ? undefined : ('leave' as const);
+        await (await import('./surveyStore')).receiveSurvey(e); return;
+      }
       // A job application never becomes a customer.
       if (applicationIn(e.body)) return (await (await import('./recruitmentStore')).receiveApplication(e)) ? undefined : ('leave' as const);
       if (await receive(e)) added++;
@@ -331,7 +335,7 @@ export async function collectEnquiries(fetchImpl: typeof fetch = fetch): Promise
 
 /** Every minute while Biscuit is open and there's a form. Returns a function that stops it. */
 export function startCollecting(everyMs = 60_000): () => void {
-  const run = async () => { if (loadRelaySettings() && ((await db.webForms.count()) || (await db.surveys.count()) || (await db.vacancies.count()))) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
+  const run = async () => { if (loadRelaySettings() && ((await db.webForms.count()) || (await db.surveys.count()) || (await db.staffSurveys.filter((x) => !!x.publishedAt || (!!x.closedAt && !x.openedAt)).count()) || (await db.vacancies.count()))) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
   // Also without a relay: applications are deleted on time either way.
   const tidy = async () => { if (workspaceIsCurrent()) await (await import('./recruitmentStore')).tidyRecruitment(); };
   const events = async () => { if (!workspaceIsCurrent() || !(await db.happenings.count())) return; const m = await import('./happeningStore'); await m.tidyGuests(); await m.syncAllGuests(); };

@@ -674,6 +674,15 @@ export class BiscuitDB extends Dexie {
   invoices!: Table<import('./invoicing').Invoice, string>;
   /** Part of people's pay, so never shared by team sync. */
   commission!: Table<import('./commission').CommissionRow, string>;
+  clockings!: Table<import('./clock').Clocking, string>;
+  shiftSwaps!: Table<import('./shiftSwaps').ShiftSwap, string>;
+  benefits!: Table<import('./benefits').Benefit, string>;
+  /** What people would be paid, and what they've been given. Never shared by team sync. */
+  plannedJobs!: Table<import('./plannedJobs').PlannedJob, string>;
+  /** What staff said, with nothing about who. Never shared by team sync. */
+  staffSurveys!: Table<import('./staffSurveys').StaffSurvey, string>;
+  staffAnswers!: Table<import('./staffSurveys').StaffAnswer, string>;
+  benefitsHeld!: Table<import('./benefits').Held, string>;
   projectCosts!: Table<import('./projectCosts').ProjectCost, string>;
   faults!: Table<import('./faults').Fault, string>;
   goodsBack!: Table<import('./goodsBack').GoodsBack, string>;
@@ -1168,10 +1177,20 @@ export class BiscuitDB extends Dexie {
     this.version(73).stores({
       projectCosts: 'id'
     });
-    // What adverts cost, and which leads are whose (adSpend.ts). 74 is taken by another change on its way.
+    // What adverts cost, and which leads are whose (adSpend.ts).
     this.version(75).stores({
       adSpend: 'id, source',
       adLinks: 'id'
+    });
+    // Clocking in, swapping shifts, jobs being planned, staff benefits and staff surveys. There's no 74.
+    this.version(76).stores({
+      clockings: 'id, employeeId',
+      shiftSwaps: 'id, shiftId',
+      plannedJobs: 'id',
+      benefits: 'id',
+      benefitsHeld: 'id, benefitId',
+      staffSurveys: 'id',
+      staffAnswers: 'id, surveyId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

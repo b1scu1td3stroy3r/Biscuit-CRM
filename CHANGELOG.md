@@ -8,6 +8,13 @@
 - The old app stays as it is, and deleting it doesn't touch the copy.
 - Fixed: after locking a restored private app for a new group, something agreed could wrongly say it had been changed since.
 
+**Clocking in, swapping shifts, planned jobs, benefits and staff surveys** (30 December 2026)
+- Employee Hub → **Clock in**: clock in, out and for breaks. Managers check the week against the rota and download it for payroll. Every change keeps what it said before. ([guide](docs/rota.md#clocking-in))
+- **Rota:** ask to swap a shift. The rota changes once a manager agrees.
+- **Planned jobs:** what a new job would cost this year and in a full one, before you advertise it. ([guide](docs/planned-jobs-and-benefits.md))
+- **Benefits:** what you offer, for everybody to read, and who has what, which only stays on your computer.
+- **Staff surveys:** one link for everybody, no names or times kept, and no results until it's closed and 5 people have answered. **Deploy your relay again** to use them. ([guide](docs/staff-surveys.md))
+
 **Which adverts pay off** (30 December 2026, experimental)
 - Add what you spent from a Google Ads or Meta file, and see the leads, customers and money each campaign brought in: Marketing → Adverts. ([guide](docs/marketing.md#adverts))
 - VAT is left out of both sides, and the same days are never counted twice.
