@@ -209,6 +209,7 @@ export default function AutoSnapshotEngine() {
       const verified = await backupTo(target);
       refreshVerified();
       setOffers(backupOffers());
+      if (older?.provider === provider) await target.list().then((files) => setOlder((o) => (o?.provider === provider ? { provider, files } : o)), () => setOlder(null)); // the open list would miss the new one
       setDriveMessage(`Backed up to ${target.label} and verified: ${verified.fileName}`);
     } catch (err: any) {
       setDriveMessage(err?.message || 'Backup failed.');
@@ -244,6 +245,7 @@ export default function AutoSnapshotEngine() {
     done();
     let next = '';
     if (encrypted) await adopt().then(() => { next = '\n\nBackups from this browser are encrypted.'; }, () => { next = '\n\nEncryption couldn’t be set up in this browser, so turn it on in Backups before you back up.'; });
+    if (result.switchedOff) next = `\n\nAutomations and messages to other apps are switched off, so nothing that’s already gone out is sent again. Switch them back on when you’re ready.${next}`;
     alert(`Restored ${result.rows} records across ${result.tables} tables. The page will now reload.${next}`);
     window.location.reload();
   };

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Fixes from an end-to-end test on two accounts** (30 December 2026)
+- Two people who import the same suppliers before sharing no longer get every supplier twice. Ones already listed twice stay until you sort them out.
+- Restoring a backup says when it has switched your automations and messages to other apps off, so you know to switch them back on.
+- Amounts below zero in Finance read -£183.28, not £-183.28.
+- The month-end check no longer sends a team that doesn’t share its accounts to another computer, where it wouldn’t run either.
+- The list of backups shows a new one straight away.
+
 **“Ask about your money” understands “can I cover my bills”** (29 December 2026)
 - Questions like can I cover my bills, can we afford the wages, or can I pay my suppliers now get the cash-flow answer, instead of being turned away.
 

@@ -208,7 +208,7 @@ describe('an email never goes twice', () => {
     store.set('biscuit_automation_device', here);
     await runAutomations(after(2));
     expect(mail.sent).toHaveLength(1);
-    await restoreSnapshot(snapshot);
+    expect((await restoreSnapshot(snapshot)).switchedOff).toBe(true); // so the person can be told
     await runAutomations(after(3));
     expect(mail.sent).toHaveLength(1);
     expect([(await db.automations.toArray())[0].enabled, (await last())[0]]).toEqual([false, 'stopped']);

@@ -73,7 +73,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'template', table: 'templates', key: 'auto' },
   { entityType: 'stockItem', table: 'inventory', key: 'auto', localOnly: COUNT_FIELDS },
   { entityType: 'giftAidClaim', table: 'giftAidClaims', key: 'auto' },
-  { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
+  { entityType: 'vendor', table: 'procurementVendors', key: 'text', madeApart: true },
   { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
   { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
   { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', matchBy: 'portalOrderId', refs: { contactId: { entityType: 'contact' } } },
@@ -992,9 +992,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
 const versionsOf = (r: SyncedRecord) => [{ version: r.version, deleted: r.deleted, data: r.data }, ...r.conflicts];
 
 /** Nothing for a person to choose between: the versions only differ in when they were saved. */
-export function sameContents(versions: { deleted: boolean; data: Record<string, unknown> }[]): boolean {
+export function sameContents(versions: { deleted: boolean; data: Record<string, unknown> }[], when: string[] = ['updatedAt']): boolean {
   if (versions.some((v) => v.deleted)) return false;
-  const text = (d: Record<string, unknown>) => JSON.stringify(Object.keys(d).filter((k) => k !== 'updatedAt' && d[k] !== undefined).sort().map((k) => [k, d[k]]));
+  const text = (d: Record<string, unknown>) => JSON.stringify(Object.keys(d).filter((k) => !when.includes(k) && d[k] !== undefined).sort().map((k) => [k, d[k]]));
   return new Set(versions.map((v) => text(v.data || {}))).size === 1;
 }
 
@@ -1014,7 +1014,8 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
+    // Two people can each have added a supplier from the same list, at different times.
+    const data = sameContents(versions, r.entityType === 'vendor' ? ['updatedAt', 'recordedAt'] : undefined) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

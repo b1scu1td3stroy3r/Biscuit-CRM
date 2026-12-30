@@ -241,9 +241,9 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
  * the team keeps them where this computer can't open them: a backup from before
  * that would bring them back.
  */
-export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number }> {
+export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number; switchedOff: boolean }> {
   const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined && !(inMoney() && MONEY_TABLES.includes(t.name)));
-  let rows = 0;
+  let rows = 0, switchedOff = false;
   await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns, db.webhooks, db.webhookSends, db.settings])], async () => {
     for (const table of targets) {
       let data = snapshot.tables[table.name];
@@ -257,6 +257,8 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
     }
     // The backup is behind what has been sent since, so automations would email people again. A person switches them back on.
     const at = new Date().toISOString();
+    const rules = (await db.settings.where('key').equals('biscuit_board_rules').toArray()).flatMap((r: any) => (Array.isArray(r.value) ? r.value : []));
+    switchedOff = [...(await db.automations.toArray()), ...(await db.webhooks.toArray()), ...rules].some((x: any) => x?.enabled);
     await db.automations.toCollection().modify({ enabled: false, held: [] });
     await db.settings.where('key').equals('biscuit_board_rules').modify((r: any) => { if (Array.isArray(r.value)) r.value = r.value.map((x: any) => (x && typeof x === 'object' ? { ...x, enabled: false, held: [] } : x)); });
     await db.webhooks.toCollection().modify({ enabled: false, stopped: 'Switched off because a backup was restored. Switch it on when you’re ready.' });
@@ -276,7 +278,7 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
   // Older backups hold some records as JSON blocks; move them into their tables.
   await reloadLocalDocs();
   await migrateLegacyRecords();
-  return { tables: targets.length, rows };
+  return { tables: targets.length, rows, switchedOff };
 }
 
 /** Escape a value for a Drive search query: backslashes first, then single quotes. */
