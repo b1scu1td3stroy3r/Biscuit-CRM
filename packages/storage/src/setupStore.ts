@@ -55,6 +55,8 @@ async function gather(picked: Part[], pictures: boolean): Promise<Record<string,
 
 const names = async () => new Set((await db.contacts.toArray()).map((c) => String(c.name ?? '').trim().toLowerCase()).filter(Boolean));
 
+const companies = async () => new Set((await db.contacts.toArray()).map((c) => String(c.company ?? '').trim()).filter(Boolean));
+
 export interface Made { file: SetupFile; text: string; look: Look[] }
 /** Makes one, without saving it anywhere, with what's in it to look over first. */
 export async function makeSetup(o: { name: string; about: string; picked: Part[]; pictures: boolean }): Promise<Made> {
@@ -65,7 +67,7 @@ export async function makeSetup(o: { name: string; about: string; picked: Part[]
   if (!contents(file.parts).length) throw new Error('There’s nothing here yet to put in one.');
   const text = JSON.stringify(file);
   if (text.length > MAX_SETUP) throw new Error('That’s too big for one set-up. Leave out the pictures or the courses.');
-  return { file, text, look: toCheck(file.parts, await names()) };
+  return { file, text, look: toCheck(file.parts, await names(), [...await companies()].filter((c) => c.toLowerCase() !== from.trim().toLowerCase())) };
 }
 export const setupFileName = (s: Pick<SetupFile, 'name'>) => `${s.name.normalize('NFC').replace(/[^\p{L}\p{M}\d _-]/gu, ' ').replace(/\s+/g, ' ').trim() || 'Set-up'}.biscuit-setup.json`;
 

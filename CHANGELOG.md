@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Two people working on the same thing** (30 December 2026)
+- An order that's been sent stays sent, even if somebody else was still picking it when they last shared. It could go back to Picked, be sent again, and take the stock twice.
+- Project costs are only shared if your team shares its accounts. They went to everyone in the team, with what an hour of work costs you. Once each computer has reloaded, what it sent is taken back.
+- If two people check the same return and you choose between their answers, the stock count now follows.
+- Set-ups to reuse points out customers' company names in your writing, not only people's names.
+- Half a penny in project costs is rounded up.
+- **Everyone needs to reload Biscuit CRM** for the first two.
+
 **A private copy of an app you have** (30 December 2026, experimental)
 - An app's page has **Private copy**. It makes a new app with the same boards, items, comments, photos and forms, which only a group you choose can read. ([guide](docs/private-apps.md#a-private-copy-of-an-app-you-have))
 - It can't take back what colleagues have already had, and says so first.

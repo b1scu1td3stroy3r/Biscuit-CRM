@@ -89,6 +89,26 @@ export async function checkBack(id: string, v: { good: number; rest?: keyof type
   return done;
 }
 
+/**
+ * Two people checked the same return apart and gave different answers. The stock went up
+ * once, by one of them. Once somebody has chosen the other answer, this puts the count
+ * right. `unsettled` holds the sync IDs of returns still waiting for a person to choose.
+ */
+export async function settleBack(unsettled: Set<string>): Promise<number> {
+  let put = 0;
+  for (const g of (await db.goodsBack.toArray()) as (GoodsBack & { syncId?: string })[]) {
+    if (g.status !== 'done' || !g.sku || unsettled.has(g.syncId ?? '')) continue;
+    const moves = await db.stockMovements.where('id').startsWith(`back-${g.id}`).toArray();
+    const off = Math.round((n(g.good) - moves.reduce((t, m) => t + n(m.onHandDelta), 0)) * 1000) / 1000;
+    if (!moves.length || !off) continue;
+    // To or from the same shelf and batch, if it went to one. The name's the same on every computer, so it happens once.
+    const at = moves.find((m) => m.id === `back-${g.id}`)?.parts, parts = at?.length === 1 ? [{ ...at[0], qty: off }] : undefined;
+    await moveStock({ id: `back-${g.id}-${moves.length}-${n(g.good)}`, sku: moves[0].sku, type: 'return', onHandDelta: off, reservedDelta: 0, short: true, parts, ref: g.orderNumber, note: `Put right, ${g.number}: ${n(g.good)} could be sold again`, by: g.checkedBy });
+    put++;
+  }
+  return put;
+}
+
 /** Written down by mistake. Only before they've been checked. */
 export async function notBack(id: string): Promise<void> {
   await db.transaction('rw', db.goodsBack, async () => {

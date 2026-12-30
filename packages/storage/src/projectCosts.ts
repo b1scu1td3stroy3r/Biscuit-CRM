@@ -43,7 +43,8 @@ export interface ProjectCost {
 export interface CostBill { id: string; type?: string; category?: string; counterparty?: string; reference?: string; invoiceNumber?: string; invoiceDate?: string; timestamp?: string; netAmount?: number; grossAmount?: number; vatAmount?: number }
 export interface Records { invoices: Invoice[]; credits: Pick<CreditNote, 'invoiceNumber' | 'refundDue' | 'amount' | 'grossAmount'>[]; jobs: Job[]; bills: CostBill[]; claims: ExpenseClaim[]; time: TimeEntry[] }
 
-const p = (n: unknown) => Math.round((Number(n) || 0) * 100), money = (n: number) => n / 100;
+/** Half a penny goes up. 1.5 hours at £23.45 is £35.175, which a computer keeps as a hair under. */
+const p = (n: unknown) => { const v = Number(n) || 0; return Math.round(v * 100 + 1e-6 * Math.sign(v)); }, money = (n: number) => n / 100;
 const now = () => new Date().toISOString();
 const isDay = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
 const day = (s?: string) => (s ?? '').slice(0, 10);

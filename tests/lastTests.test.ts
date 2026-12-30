@@ -36,6 +36,7 @@ it('suggests building boards in a builder’s own words', () => {
 it('lists what’s shared in proper English', () => {
   const all = SYNCED_TABLES.map((t) => several(ENTITY_LABELS[t.entityType]));
   expect(all.filter((x) => /[^e]ys\b|equipments|historys|\bit tickets/.test(x))).toEqual([]);
+  expect(all.filter((x) => /costses|settingses|backs\b|to rings|\ba courses|for a course$|somebody’s/.test(x))).toEqual([]);
   expect([several('Item for hire'), several('Reply from the portal'), several('Shelf')]).toEqual(['items for hire', 'replies from the portal', 'shelves']);
 });
 it('names hidden characters instead of printing them', () => {
