@@ -26,7 +26,7 @@ import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
-import { folderSyncStore, webDavSyncStore } from '../ownStorage';
+import { FOLDER_NEEDS_PERMISSION, folderState, folderSyncStore, webDavSyncStore } from '../ownStorage';
 import type { CanOpen, ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
@@ -691,6 +691,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const places = placesOf(s);
       let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
       let unreachable: StorageError | null = null;
+      // Chrome can take the permission back when the page reloads. Reading fails too, so this isn't someone who can only view.
+      if (s.provider === 'folder') {
+        const folder = await folderState('team');
+        if (folder.name && !folder.allowed) throw new Error(FOLDER_NEEDS_PERMISSION);
+      }
       for (const place of places) {
         if (s.provider === 'folder' || s.provider === 'webdav') {
           let gone = false;

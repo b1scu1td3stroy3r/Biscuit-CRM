@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A shared folder that needs permission again** (30 December 2026)
+- If your browser wants permission to use your team’s shared folder again, a notice on every screen now says you’re not getting each other’s changes. Before, only the Team sync screen did, so sharing could stop without anyone noticing.
+- The privacy page no longer says project dates are added to your calendar, because they aren’t.
+
 **Google: old permissions aren’t carried over** (30 December 2026)
 - Signing in with Google no longer brings back permissions Biscuit CRM has stopped asking for, such as the whole of your Google Drive. If you connected Google before 28 December, disconnect it and connect again.
 - After disconnecting Google, or on a new computer, press Allow email sending again if you send email from Biscuit CRM.
