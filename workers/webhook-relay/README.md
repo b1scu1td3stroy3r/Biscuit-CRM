@@ -44,7 +44,8 @@ screen, about 6,000 requests for each computer over an 8-hour day.
 - **`/c/<form>`**: live chat, for forms that have it on. `/c/<form>/widget.js` is the button for your
   website, and costs one request each time a page with it is opened. Visitors and Biscuit CRM each keep a
   WebSocket open, which costs nothing while it's quiet. Biscuit CRM gets a one-use pass for its own from
-  `POST /chats/ticket`, with `PULL_TOKEN`. When a chat ends it joins `/submissions`.
+  `POST /chats/ticket`, with `PULL_TOKEN`. When a chat ends it joins `/submissions`. If the form has automatic replies on,
+  your help articles answer first, here on the relay. Nothing's sent to anyone else.
 - **POST `/out`**: passes one of Biscuit CRM's webhooks on to the address you chose ([docs/webhooks.md](../../docs/webhooks.md)),
   with `PULL_TOKEN`. Only to public `https://` addresses, without following redirects. Nothing is stored, and Biscuit CRM
   is told only the other app's status number.

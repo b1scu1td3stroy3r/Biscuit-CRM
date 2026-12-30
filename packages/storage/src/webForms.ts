@@ -28,6 +28,8 @@ export interface PublicForm {
   colour: string;
   /** Offer live chat, with the form as what people get when nobody's here (chatRelay.ts). */
   chat?: boolean;
+  /** Answer chats from the business's help articles first (chatAnswers.ts). */
+  answers?: boolean;
   /** Offer times to book as well (bookingRelay.ts). */
   booking?: Booking;
   /** A second version to try against this one (abTest.ts). */
@@ -70,8 +72,12 @@ export interface WebForm extends PublicForm {
 
 export interface Answer { key: string; label: string; value: string }
 /** One thing said in a chat: by the visitor, or by the business. */
-export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string }
-export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string; /** Which version of the page they had, during a test (abTest.ts). */ version?: string; /** The funnel it was a page of (funnels.ts). */ funnel?: string }
+export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string; /** Not a person: an answer from the help articles, or passing them on to somebody. */ auto?: 'answer' | 'handover'; /** Help articles to read. */ links?: { id: string; title: string }[] }
+/** Whether somebody's needed: an automatic reply that passes them on isn't an answer. */
+export const needsPerson = (lines: ChatLine[]): boolean => { const l = lines[lines.length - 1]; return !!l && (l.from === 'them' || l.auto === 'handover'); };
+/** What a line says, with the articles it offered. */
+export const lineText = (l: ChatLine): string => [l.text, ...(l.links || []).map((x) => `• ${x.title}`)].join('\n');
+export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; /** They said an automatic reply answered it. */ solved?: boolean; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string; /** Which version of the page they had, during a test (abTest.ts). */ version?: string; /** The funnel it was a page of (funnels.ts). */ funnel?: string }
 
 export const FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_FIELDS = 12;
@@ -107,7 +113,7 @@ export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] 
     title: line(r.title, 120), intro: long(r.intro, 1500), points: list(r.points).slice(0, 6).map((p) => line(p, 160)).filter(Boolean), fields,
     button: line(r.button, 40) || 'Send', thanks: long(r.thanks, 500) || 'Thanks. We’ll be in touch soon.', business: line(r.business, 120),
     privacyUrl: line(r.privacyUrl, 300), marketing: line(r.marketing, 300), colour: /^#[0-9a-f]{6}$/i.test(String(r.colour)) ? String(r.colour) : '#1f2937',
-    ...(r.chat === true ? { chat: true } : {}),
+    ...(r.chat === true ? { chat: true, ...(r.answers === true ? { answers: true } : {}) } : {}),
   };
   const problems: string[] = [];
   const meet = cleanBooking(r.booking, line);

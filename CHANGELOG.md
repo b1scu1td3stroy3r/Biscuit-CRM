@@ -15,6 +15,12 @@
 **Team sync: retire the oldest change files** (29 December 2026)
 - The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
 
+**Automatic replies in live chat** (30 December 2026)
+- Tick **Answer from your help articles first** on a form with live chat, and visitors get an answer straight away, even when nobody's here. ([guide](docs/marketing.md#automatic-replies))
+- It isn't AI and costs nothing: it only says what you've written in your help articles.
+- Anyone can ask for a person, and people it couldn't help stay in your inbox.
+- **Deploy your relay again** to use it, and have everyone who answers chats reload Biscuit CRM.
+
 **Funnels** (30 December 2026)
 - Marketing → **Funnels** joins pages into steps: an offer, one of your forms, then a page to pay or book. ([guide](docs/marketing.md#funnels))
 - See how many people reach each page and which one loses the most, with no cookies.

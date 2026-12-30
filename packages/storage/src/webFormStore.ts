@@ -117,6 +117,7 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
   const s = loadRelaySettings();
   if (!s) throw new Error('Connect your relay first.');
   if (isSample()) throw new Error('This is the sample business, so nothing goes live from here.');
+  if (form.answers && !(await db.helpArticles.filter((a) => !!a.publishedAt).count())) throw new Error('Publish a help article first, under Customer Services, so there’s something to answer with.');
   if (form.test) form.test.id = await testId(form);
   // Asked first: an older relay would offer UK times.
   if (form.booking?.zone) await knowsZones(s, fetchImpl);
@@ -124,8 +125,9 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
   if (form.booking && !told?.booking) throw new Error('Your relay is an older version without bookings. Deploy it again, then publish. The form itself has gone live.');
   // A relay from before live chat takes the form and says nothing about the chat.
   if (form.chat && !told?.chat) throw new Error('Your relay is an older version without live chat. Deploy it again, then publish. The form itself has gone live.');
+  if (form.answers && !told?.answers) throw new Error('Your relay is an older version without automatic replies. Deploy it again, then publish. The form and chat have gone live without them.');
   if (form.test && !told?.test) throw new Error('Your relay is an older version without A/B tests, so everyone gets version A. Deploy it again, then publish. The form itself has gone live.');
-  const saved: WebForm = { ...f, chat: undefined, booking: undefined, test: undefined, ...form, url: `${relayBase(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
+  const saved: WebForm = { ...f, chat: undefined, answers: undefined, booking: undefined, test: undefined, ...form, url: `${relayBase(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
   await db.webForms.put(saved);
   return saved;
 }
@@ -188,7 +190,7 @@ export const chatCode = (f: Pick<WebForm, 'url' | 'id'>) => `<script src="${f.ur
 function cleanChat(raw: unknown, visitor: string): ChatLine[] {
   return (Array.isArray(raw) ? raw : []).slice(0, 200).filter((l) => l && typeof l === 'object').map((l: any, i) => {
     const us = l.from === 'us', at = Date.parse(l.at);
-    return { id: String(i), from: us ? 'us' as const : 'them' as const, name: us ? line(l.name, 40) || 'Us' : visitor, text: long(l.text, 1000), at: Number.isNaN(at) ? '' : new Date(at).toISOString() };
+    return { id: String(i), from: us ? 'us' as const : 'them' as const, name: us ? line(l.name, 40) || 'Us' : visitor, text: long(l.text, us && l.auto ? 1500 : 1000), ...(us && (l.auto === 'answer' || l.auto === 'handover') ? { auto: l.auto as 'answer' | 'handover' } : {}), at: Number.isNaN(at) ? '' : new Date(at).toISOString() };
   }).filter((l) => l.text);
 }
 
@@ -244,7 +246,7 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
     }
     const chat = cleanChat(raw.chat, who.name);
     const booking = cleanMeeting(raw.booking);
-    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), ...(booking ? { booking } : {}), marketing, ...(from ? { from } : {}), ...(version ? { version } : {}), ...(FORM_ID.test(String(raw.funnel)) ? { funnel: String(raw.funnel) } : {}), contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
+    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), ...(booking ? { booking } : {}), marketing, ...(from ? { from } : {}), ...(version ? { version } : {}), ...(FORM_ID.test(String(raw.funnel)) ? { funnel: String(raw.funnel) } : {}), contactId, added: !known, status: raw.solved === true && chat.length ? 'done' : 'new', updatedAt: new Date().toISOString() };
     await db.enquiries.add(enquiry);
     return enquiry;
   });

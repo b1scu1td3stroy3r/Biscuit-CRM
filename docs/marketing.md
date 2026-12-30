@@ -91,7 +91,21 @@ Tick **Live chat too** on a website form, publish it, then **Copy the chat butto
 - **Who they are:** anyone can type any name and email. If they match a customer you have, Biscuit CRM says so, but check before you share anything private.
 - **Limits:** 30 chats at once, 200 messages in each, 1,000 characters a message, and 20 messages a minute from a visitor. Chats and forms share the limits on how many can be sent.
 
-There are no files, typing signals or automatic replies.
+There are no files or typing signals.
+
+### Automatic replies
+
+Tick **Answer from your help articles first**, under **Live chat too**, and publish the form. You need at least one [help article](help-articles.md) live, and your relay [deployed again](../workers/webhook-relay/README.md#deploy).
+
+- **Even when nobody's here:** the button on your website says **Ask us a question**, and visitors get an answer from your articles straight away.
+- **It isn't AI.** It looks for matching words, so it only ever says what you've written. When one article clearly fits, it gives the answer. When several might, it offers up to three to read. It can still pick the wrong one, because it doesn't know what words mean.
+- **It always says what it is:** each one is marked **Automatic reply**.
+- **Passing people on:** it stops when they press **I need a person**, ask for one, complain or say something that sounds urgent, when nothing matches, and after 8 replies. If you're here, you'll hear a chime. If not, they're told you'll reply by email.
+- **When you answer,** the automatic replies stop for the rest of that chat.
+- **Afterwards:** if they press **That answered it**, the enquiry goes under **Dealt with**. Anyone who leaves without saying so stays in your inbox to answer. Either way, someone new becomes a lead.
+- **Good titles matter most.** Use the question as a customer would ask it, such as "What are your opening hours?".
+
+Don't rely on it for anything where a delay could hurt someone. It tells people to ring the emergency services if they use words such as "gas leak", but it can't spot every emergency.
 
 ## Automations
 

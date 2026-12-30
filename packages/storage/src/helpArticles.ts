@@ -70,6 +70,28 @@ export function findArticles<T extends PublicArticle>(all: T[], text: string, o:
   }).filter((x) => x.score > 0).sort((x, y) => y.score - x.score || x.a.title.localeCompare(y.a.title)).slice(0, o.most).map((x) => x.a);
 }
 
+/**
+ * The one article that answers a question, if it's clear which, and otherwise the
+ * nearest few. It matches words, not meaning, so it's only sure when most of the
+ * title was asked for, most of what was asked is in the title, and nothing else comes as close.
+ */
+export function pickAnswer<T extends PublicArticle>(all: T[], text: string): { sure: T | null; maybe: T[] } {
+  const want = new Set(words(text.slice(0, 1000))), maybe = findArticles(all, text, { every: false, most: 3 });
+  if (!maybe.length) return { sure: null, maybe };
+  const close = all.map((a) => { const t = [...new Set(words(a.title))], hit = t.filter((w) => want.has(w)).length; return { a, hit, share: t.length ? hit / t.length : 0 }; }).sort((x, y) => y.hit - x.hit || y.share - x.share);
+  const [top, next] = close;
+  const sure = (top.hit >= 2 || (top.hit === 1 && top.share === 1 && want.size === 1)) && top.share >= 0.6 && top.hit / want.size >= 0.5 && !(next && next.hit === top.hit && next.share === top.share);
+  return { sure: sure ? top.a : null, maybe };
+}
+
+/** The start of an article as plain words, stopping at the end of a line or sentence. */
+export function plainStart(body: string, most: number): { text: string; whole: boolean } {
+  const all = body.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/^#{1,3}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (all.length <= most) return { text: all, whole: true };
+  const cut = all.slice(0, most), at = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf('. ') + 1, cut.lastIndexOf('? ') + 1);
+  return { text: at > most / 3 ? cut.slice(0, at).trim() : `${cut.slice(0, cut.lastIndexOf(' ')).trim()}…`, whole: false };
+}
+
 // ---------------------------------------------------------------- the pages
 
 /** Bold and links, on text that's already safe to show. */

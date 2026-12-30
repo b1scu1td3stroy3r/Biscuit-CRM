@@ -44,7 +44,7 @@ export function conversation(i: Pick<InboxItem, 'kind' | 'id'>, w: Pick<InboxWor
   const about = list(e.answers).filter((a) => !['name', 'email', 'phone', 'company'].includes(a.key) && a.value.trim());
   return [
     ...(about.length ? [{ from: 'them' as const, text: about.map((a) => (a.key === 'message' ? a.value : `${a.label.replace(/[?:]\s*$/, '')}: ${a.value}`)).join('\n'), at: e.receivedAt }] : []),
-    ...list(e.chat).map((l) => ({ from: l.from, text: l.text, at: l.at })),
+    ...list(e.chat).filter((l) => !l.auto).map((l) => ({ from: l.from, text: l.text, at: l.at })),
     ...list(e.said).map((s) => ({ from: s.from, text: s.from === 'them' ? newPart(s.text) : s.text, at: s.at })),
   ];
 }
