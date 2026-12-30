@@ -724,6 +724,10 @@ export class BiscuitDB extends Dexie {
   portalAccess!: Table<import('./portalClient').PortalAccess, string>;
   surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
   surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
+  customerCourses!: Table<import('./memberClient').OwnCourse, string>;
+  courseAccess!: Table<import('./memberClient').CourseAccess, string>;
+  courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  courseAsks!: Table<import('./memberClient').CourseAsk, string>;
   funnels!: Table<import('./funnels').Funnel, string>;
   reviewPlaces!: Table<import('./reviews').ReviewPlace, string>;
   reviewAsks!: Table<import('./reviews').ReviewAsk, string>;
@@ -1123,8 +1127,15 @@ export class BiscuitDB extends Dexie {
       itItems: 'id, kind',
       securityIncidents: 'id'
     });
-    // Things customers have sent back, until they've been looked at (goodsBack.ts).
+    // Courses for customers, who can open them and how they get in (memberClient.ts).
     this.version(67).stores({
+      customerCourses: 'id',
+      courseAccess: 'id, contactId, memberId',
+      courseGrants: 'id, contactId, memberId, courseId',
+      courseAsks: 'id'
+    });
+    // Things customers have sent back, until they've been looked at (goodsBack.ts).
+    this.version(68).stores({
       goodsBack: 'id, status, orderId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
