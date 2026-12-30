@@ -38,7 +38,7 @@ const lastBackup = (id: string): string | null => {
   return at.at(-1) ?? null;
 };
 
-export default function Companies({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Companies({ open, onClose, onSetups }: { open: boolean; onClose: () => void; onSetups?: () => void }) {
   const [list, setList] = useState<Company[]>([]);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -132,6 +132,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
               <CountryFields where={where} currency={currency} clock={clock} onChange={(w, c, z) => { setWhere(w); setCurrency(c); setClock(z); }} />
               {(currency !== 'GBP' || where !== 'GB') && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX} Payroll, CIS and online subscriptions aren’t there either{cardCurrency(currency) ? '' : ', and Biscuit CRM can’t take card payments in that currency'}. {UK_SHAPED} You can still invoice in any currency. The currency can’t be changed once there’s an amount in it.</p>}
               <p className="text-xs text-slate-400">It starts empty, with the same passcode if you have one. Set up its backups, and encryption if you use it, before you put real records in.</p>
+              {onSetups && <button type="button" disabled={!!busy} onClick={onSetups} className="text-left text-sm text-slate-300 underline hover:text-white disabled:opacity-50">Setting up the same things for each one? Set-ups to reuse</button>}
             </form>
             <div className="space-y-2">
               <button type="button" disabled={!!busy} onClick={() => run('look', async () => { setFound(await findBackedUpCompanies()); setBusy(''); })} className="text-left text-sm text-slate-300 underline hover:text-white disabled:opacity-50">{busy === 'look' ? 'Looking…' : 'Used another company on a different computer? Look in your backups'}</button>

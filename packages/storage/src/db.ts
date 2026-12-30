@@ -733,6 +733,8 @@ export class BiscuitDB extends Dexie {
   customerCourses!: Table<import('./memberClient').OwnCourse, string>;
   courseAccess!: Table<import('./memberClient').CourseAccess, string>;
   courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  adSpend!: Table<import('./adSpend').AdSpend, string>;
+  adLinks!: Table<import('./adSpend').AdLink, string>;
   courseFiles!: Table<import('./courseFiles').CourseFilePart, string>;
   courseSales!: Table<import('./courseMoney').SoldCourse, string>;
   courseAsks!: Table<import('./memberClient').CourseAsk, string>;
@@ -1165,6 +1167,11 @@ export class BiscuitDB extends Dexie {
     // What belongs to each project, to add up what it's cost (projectCosts.ts).
     this.version(73).stores({
       projectCosts: 'id'
+    });
+    // What adverts cost, and which leads are whose (adSpend.ts). 74 is taken by another change on its way.
+    this.version(75).stores({
+      adSpend: 'id, source',
+      adLinks: 'id'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

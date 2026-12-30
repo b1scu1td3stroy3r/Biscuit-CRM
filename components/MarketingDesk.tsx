@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Filter, MessageSquareQuote, Share2, BookOpen } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Megaphone, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Filter, MessageSquareQuote, Share2, BookOpen } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   CONSENT_LABELS, Campaign, Consent, MERGE_FIELDS, Suppression, buildRecipients, campaignCode, campaignResult, newCampaign,
@@ -27,6 +27,7 @@ import CustomerGroups from './CustomerGroups';
 import { useGroups } from './useGroups';
 import Webhooks from './Webhooks';
 import ApiKeys from './ApiKeys';
+import AdResults from './AdResults';
 import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
 import Surveys from './Surveys';
@@ -69,7 +70,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
   const campaigns = useLive<Campaign>(() => db.campaigns.toArray());
   const suppressions = useLive<Suppression>(() => db.marketingSuppressions.toArray());
   const invoices = useLive<Invoice>(() => db.invoices.toArray());
-  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'funnels' | 'courses' | 'surveys' | 'reviews' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'funnels' | 'courses' | 'surveys' | 'reviews' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'adverts' | 'results'>('campaigns');
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [business, setBusiness] = useState({ name: '', address: '' });
@@ -93,7 +94,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['funnels', 'Funnels', Filter], ['courses', asks ? `Courses (${asks} asking)` : 'Courses', BookOpen], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['reviews', toReply ? `Reviews (${toReply} to answer)` : 'Reviews', MessageSquareQuote], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['funnels', 'Funnels', Filter], ['courses', asks ? `Courses (${asks} asking)` : 'Courses', BookOpen], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['reviews', toReply ? `Reviews (${toReply} to answer)` : 'Reviews', MessageSquareQuote], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['adverts', 'Adverts', Megaphone], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
             <button aria-pressed={tab === id} key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
@@ -131,6 +132,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'referrals' && <ReferralsPanel contacts={live} by={by} onOpenContact={onOpenContact} onChanged={onDataChanged} />}
       {tab === 'loyalty' && <LoyaltyTab contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
+      {tab === 'adverts' && <AdResults contacts={live} invoices={invoices} />}
       {tab === 'results' && <MarketingResults campaigns={campaigns} contacts={live} invoices={invoices} />}
 
       {editing && (

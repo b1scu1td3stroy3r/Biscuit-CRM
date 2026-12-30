@@ -8,6 +8,15 @@
 - The old app stays as it is, and deleting it doesn't touch the copy.
 - Fixed: after locking a restored private app for a new group, something agreed could wrongly say it had been changed since.
 
+**Which adverts pay off** (30 December 2026, experimental)
+- Add what you spent from a Google Ads or Meta file, and see the leads, customers and money each campaign brought in: Marketing → Adverts. ([guide](docs/marketing.md#adverts))
+- VAT is left out of both sides, and the same days are never counted twice.
+
+**Set-ups to reuse** (30 December 2026, experimental)
+- Save how one company is set up, and start the next from it with its own name and colour: More → Set-ups to reuse. ([guide](docs/set-ups.md))
+- Customers, money, staff, prices and web addresses never go in the file. You see what's in it before you save it.
+- Nothing's published or sent when you use one, and automations arrive switched off.
+
 **Forms, approvals and time in private apps** (29 December 2026, experimental)
 - Boards in a private app can have forms. Only its group can fill them in, agree them or see that they're there. ([guide](docs/private-apps.md))
 - Requests to agree something, with the answers, are encrypted for the group. Directors outside it aren't asked.
