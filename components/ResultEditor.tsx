@@ -65,7 +65,7 @@ export default function ResultEditor({ f, set }: { f: WebForm; set: (p: Partial<
 /** Answers it the way a visitor would, with the same sums the relay does. */
 function Try({ f }: { f: WebForm }) {
   const [a, setA] = useState<Record<string, string>>({}), { form } = cleanForm(f), asked = form.fields.filter((x) => x.type === 'choice' || x.type === 'number'), { answers, errors } = checkAnswers({ fields: asked }, (k) => a[k] ?? null);
-  const wrong = asked.find((x) => a[x.key] && errors[x.key]), ready = asked.every((x) => !x.required || a[x.key]) && !wrong, told = ready && form.result ? resultFor(form, answers) : null;
+  const wrong = asked.find((x) => a[x.key] && errors[x.key]), ready = asked.every((x) => !x.required || a[x.key]) && !wrong, r = form.result?.kind === 'calc' ? { ...form.result, currency: home(), locale: locale() } : form.result, told = ready && r ? resultFor({ ...form, result: r }, answers) : null;
   if (!asked.length) return null;
   return (
     <div role="group" aria-label="Try it" className="space-y-2 rounded-lg border border-slate-700 p-2.5"><h4 className="font-bold text-white">Try it</h4>

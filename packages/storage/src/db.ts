@@ -748,6 +748,8 @@ export class BiscuitDB extends Dexie {
   customerCourses!: Table<import('./memberClient').OwnCourse, string>;
   courseAccess!: Table<import('./memberClient').CourseAccess, string>;
   courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  adSpend!: Table<import('./adSpend').AdSpend, string>;
+  adLinks!: Table<import('./adSpend').AdLink, string>;
   courseFiles!: Table<import('./courseFiles').CourseFilePart, string>;
   courseSales!: Table<import('./courseMoney').SoldCourse, string>;
   courseAsks!: Table<import('./memberClient').CourseAsk, string>;
@@ -1181,8 +1183,13 @@ export class BiscuitDB extends Dexie {
     this.version(73).stores({
       projectCosts: 'id'
     });
-    // Clocking in, swapping shifts, jobs being planned, staff benefits and staff surveys.
-    this.version(74).stores({
+    // What adverts cost, and which leads are whose (adSpend.ts).
+    this.version(75).stores({
+      adSpend: 'id, source',
+      adLinks: 'id'
+    });
+    // Clocking in, swapping shifts, jobs being planned, staff benefits and staff surveys. There's no 74.
+    this.version(76).stores({
       clockings: 'id, employeeId',
       shiftSwaps: 'id, shiftId',
       plannedJobs: 'id',
@@ -1191,8 +1198,8 @@ export class BiscuitDB extends Dexie {
       staffSurveys: 'id',
       staffAnswers: 'id, surveyId'
     });
-    // Partners who are paid for sending customers, and loyalty points people have spent. 75 is adSpend's.
-    this.version(76).stores({
+    // Partners who are paid for sending customers, and loyalty points people have spent.
+    this.version(77).stores({
       partners: 'id',
       partnerPay: 'id, partnerId',
       pointsUsed: 'id, contactId'

@@ -77,6 +77,9 @@ export function cleanResult(raw: unknown, fields: FormField[], line: Line, long:
   return { problems: ['Choose a quiz or a calculator.'] };
 }
 
+/** For another business: a calculator with its prices taken out can't go live until it has some. */
+export const withoutPrices = (r: FormResult): FormResult => (r.kind === 'calc' ? { kind: 'calc', base: 0, each: {}, adds: {}, pct: {}, note: r.note, currency: 'GBP', locale: 'en-GB' } : r);
+
 /** What a number question will take. */
 export const NUMBER = /^\d{1,6}([.,]\d{1,2})?$/;
 export const asNumber = (v: string) => Number(v.replace(',', '.'));
