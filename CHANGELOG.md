@@ -9,6 +9,11 @@
 - **Benefits:** what you offer, for everybody to read, and who has what, which only stays on your computer.
 - **Staff surveys:** one link for everybody, no names or times kept, and no results until it's closed and 5 people have answered. **Deploy your relay again** to use them. ([guide](docs/staff-surveys.md))
 
+**Set-ups to reuse** (30 December 2026, experimental)
+- Save how one company is set up, and start the next from it with its own name and colour: More → Set-ups to reuse. ([guide](docs/set-ups.md))
+- Customers, money, staff, prices and web addresses never go in the file. You see what's in it before you save it.
+- Nothing's published or sent when you use one, and automations arrive switched off.
+
 **Forms, approvals and time in private apps** (29 December 2026, experimental)
 - Boards in a private app can have forms. Only its group can fill them in, agree them or see that they're there. ([guide](docs/private-apps.md))
 - Requests to agree something, with the answers, are encrypted for the group. Directors outside it aren't asked.
