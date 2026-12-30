@@ -17,6 +17,7 @@ import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields, useWorked, WorkedList } from './OwnFields';
 import { LockedDetails } from './LockedDetails';
+import { KeptHint, useKept } from './KeptDetails';
 import { BoardItems } from './BoardItems';
 import { useOpenRecord } from './openRecord';
 import { saveOwn } from '../packages/storage/src/ownFieldStore';
@@ -212,7 +213,7 @@ function Modal({ title, children, onClose, wide }: { title: string; children: Re
 function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; onClose: () => void; onSaved: (t: string) => void }) {
   const [f, setF] = useState<Partial<InventoryItem> & { opening?: number }>({ ...item });
   const [err, setErr] = useState<string | null>(null);
-  const isNew = !item.id, costs = useCosts();
+  const isNew = !item.id, costs = useCosts(), kept = useKept();
   const own = useOwnFields('stock'), [typed, setTyped] = useState<Drafts | null>(null);
   const drafts = typed ?? draftsOf(own ?? [], item.customFields), worked = useWorked('stock', item.id ?? 0);
   const save = async () => {
@@ -235,8 +236,9 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     if (own?.length) await saveOwn('stock', (await findItem(sku))!.id!, mine);
     onSaved(`${isNew ? 'Added' : 'Saved'} ${fields.name}.`);
   };
-  const num = (k: keyof typeof f, label: string, step = '1') => (
-    <label className="space-y-1 text-[11px] text-slate-400">{label}<input className={input} type="number" min={0} step={step} value={(f[k] as any) ?? ''} onChange={e => setF({ ...f, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+  /** `by`: only some people can change it. A new item can still have a price, for one of them to agree. */
+  const num = (k: keyof typeof f, label: string, step = '1', by?: string) => (
+    <label className="space-y-1 text-[11px] text-slate-400">{label}<input className={input} type="number" min={0} step={step} disabled={!isNew && !!by && !!kept[by] && !kept[by].may} value={(f[k] as any) ?? ''} onChange={e => setF({ ...f, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} />{by && <KeptHint k={kept[by]} isNew={isNew} waiting={!isNew && f[k] != null && !(item as any).kept?.[by]} />}</label>
   );
   return (
     <Modal title={isNew ? 'New stock item' : `Edit ${item.name}`} onClose={onClose}>
@@ -248,8 +250,8 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('reorderPoint', 'Reorder when available falls to')}
         {num('reorderQty', 'How many to order')}
         {costs.hidden ? <p className="space-y-1 text-[11px] text-slate-400">Cost price<span className="block text-slate-300">{costs.say}</span></p> : num('unitCost', `Cost price (${homeUnit()})`, '0.01')}
-        {num('unitPrice', `Selling price before ${taxWord()} (${homeUnit()})`, '0.01')}
-        {num('tillPrice', `Shop price at the till, ${taxWord()} included (${homeUnit()})`, '0.01')}
+        {num('unitPrice', `Selling price before ${taxWord()} (${homeUnit()})`, '0.01', 'price')}
+        {num('tillPrice', `Shop price at the till, ${taxWord()} included (${homeUnit()})`, '0.01', 'till')}
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">{TaxWord()} when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">{ukTax() ? 'Not set: quotes start at Standard 20%' : 'Not set: quotes start at your usual rate'}</option>{tillVat().map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>

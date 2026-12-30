@@ -21,7 +21,7 @@ import { ChatKey, Computer, LOCK_GRANT, openWith, PrivateRoom, sealFor } from '.
 
 export const LOCK_RULE = 'lockRule', LOCKED_VALUE = 'lockedValue', DEVICE_CAN = 'deviceCan';
 /** Never shown as a clash: there's nothing in them for a person to choose between. */
-export const LOCK_TYPES = new Set([LOCK_GRANT, LOCK_RULE, LOCKED_VALUE, DEVICE_CAN, 'sealedRow', 'openForm', 'sentForm']);
+export const LOCK_TYPES = new Set([LOCK_GRANT, LOCK_RULE, LOCKED_VALUE, DEVICE_CAN, 'sealedRow', 'openForm', 'sentForm', 'keepRule', 'keptValue']);
 /** The shared records that can have a locked detail. */
 export const LOCKABLE = [...new Set(['contact', 'job', 'stockItem', 'vendor', ...Object.keys(COSTS)])];
 

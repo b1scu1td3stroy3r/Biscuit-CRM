@@ -94,7 +94,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Find businesses:** search the map for local firms with their phone numbers, or the public register for limited companies, and add the ones worth contacting as prospects. Free, with no key for the map. See [finding-businesses.md](docs/finding-businesses.md).
 - **Formulas and your own scoring:** fields that work themselves out from others, such as a commission or the days until a renewal, and your own points for scoring leads. See [your-own-fields.md](docs/your-own-fields.md#fields-that-work-themselves-out).
 - **Your own fields:** add what your business needs to customers, jobs, stock and suppliers, and use customers' in groups, automations, sales steps, website forms and imports. See [your-own-fields.md](docs/your-own-fields.md).
-- **Who can see what:** hide what things cost you and your margins, lock one of your own fields, or keep a private note on customers, for a group of people. It's encrypted before it's shared, so nobody else in the team can read it. Experimental. See [field-permissions.md](docs/field-permissions.md).
+- **Who can see what:** hide what things cost you and your margins, lock one of your own fields, or keep a private note on customers, for a group of people. It's encrypted before it's shared, so nobody else in the team can read it. You can also choose who can change prices, credit limits and your own fields. Experimental. See [field-permissions.md](docs/field-permissions.md).
 - **Sales steps:** choose what has to happen before a customer moves to each stage, and who can agree to skip it. Biscuit CRM checks what it can see and someone ticks the rest. See [sales-steps.md](docs/sales-steps.md).
 - **Competitors and referrals:** who else a customer is talking to, why quotes were lost and how you do against each competitor, and who sent you each customer and what they're owed for it. See [competitors-and-referrals.md](docs/competitors-and-referrals.md).
 - **Sharing out leads:** by what they asked about, what they're worth, skill or area, in turn or by who has room, with a time to reply in and late ones passed on. See [lead-sharing.md](docs/lead-sharing.md).
@@ -267,8 +267,7 @@ What has actually been proven, and how. Updated for every release.
 - Filing real VAT returns: each business registers its own in-house HMRC application and adds it in Biscuit CRM ([docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md)). Built and tested against simulated HMRC responses; not yet tried with a real business's application. Biscuit CRM's own production approval isn't being pursued for now ([docs/hmrc-production.md](docs/hmrc-production.md)).
 - Proving the shared ledger (milestone 3, built) with a real VAT-registered business.
 - Welcome emails to new customers, changes coming back from Google Calendar (Biscuit CRM only sends to it), recurring calendar events, and sending refunds to Stripe (they're recorded in Biscuit CRM's books only).
-- Details only some people can see ([design](docs/field-permissions.md)), which is being built. For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
-- Details only some people can see ([design](docs/field-permissions.md)), which is being built.
+- For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
 - Sending Income Tax updates or CIS returns to HMRC. Biscuit CRM works out the figures; you send them with other software or on HMRC's site.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
