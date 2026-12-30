@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Quizzes, calculators, partners, points and levels** (30 December 2026)
+- Marketing → Website forms: **New quiz** gives people a result, and **New calculator** gives them an estimate. Both bring in leads. **Deploy your relay again** to use them. ([guide](docs/marketing.md#quizzes-and-calculators))
+- Marketing → **Partners**: people you pay a share of what the customers they send go on to pay. Each has a link of their own, and a director agrees each month. ([guide](docs/marketing.md#partners))
+- **Loyalty:** points to spend instead of a code, and levels such as Silver and Gold. ([guide](docs/loyalty.md#points))
+- Website forms can ask for a number.
+
 **Clocking in, swapping shifts, planned jobs, benefits and staff surveys** (30 December 2026)
 - Employee Hub → **Clock in**: clock in, out and for breaks. Managers check the week against the rota and download it for payroll. Every change keeps what it said before. ([guide](docs/rota.md#clocking-in))
 - **Rota:** ask to swap a shift. The rota changes once a manager agrees.

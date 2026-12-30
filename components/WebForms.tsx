@@ -15,6 +15,7 @@ import { cleanForm, FieldType, FormTest, FormField, MAX_FIELDS, renderForm, POST
 import { Booking, LENGTHS, newBooking, sayDay, sayTime } from '../packages/storage/src/booking';
 import { calendarChoices, calendarHere, chooseCalendar, sendBusyNow } from '../packages/storage/src/bookings';
 import { useOwnFields } from './OwnFields';
+import ResultEditor, { newCalc, newQuiz } from './ResultEditor';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { tagOf } from '../packages/storage/src/visits';
 import { bookingLink, chatCode, collectEnquiries, embedCode, endTest, Enquiry, loadOpenings, markSpam, newField, newWebForm, ownQuestion, publishForm, takeDown } from '../packages/storage/src/webFormStore';
@@ -23,7 +24,7 @@ const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-ce
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
 const card = 'p-4 rounded-xl border border-slate-800 bg-slate-900/60';
 const SOURCES = ['Website', 'Event', 'Social media', 'Advert', 'Other'];
-const TYPES: [FieldType, string][] = [['text', 'Short answer'], ['long', 'Long answer'], ['choice', 'Choice']];
+const TYPES: [FieldType, string][] = [['text', 'Short answer'], ['long', 'Long answer'], ['choice', 'Choice'], ['number', 'Number']];
 const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const GUIDE = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM/tree/main/workers/webhook-relay#deploy';
 
@@ -63,7 +64,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-xs text-slate-400 max-w-2xl">A form for your website, or a page of its own to link to. Each enquiry becomes a lead here. It waits, encrypted, on your own relay until Biscuit CRM is next open, for up to 7 days.</p>
-        <button onClick={() => setEditing(newWebForm(business))} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><Plus className="w-3.5 h-3.5" /> New form</button>
+        <div className="flex flex-wrap gap-2"><button onClick={() => setEditing(newWebForm(business))} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><Plus className="w-3.5 h-3.5" /> New form</button><button onClick={() => setEditing(newQuiz(business))} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> New quiz</button><button onClick={() => setEditing(newCalc(business))} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> New calculator</button></div>
       </div>
       {note && <div role="status" className={`p-2.5 rounded-lg text-xs border ${note.ok ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30' : 'bg-rose-500/10 text-rose-200 border-rose-500/30'}`}>{note.text}</div>}
       {!relay && <ConnectRelay onDone={() => setRelay(true)} />}
@@ -75,7 +76,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
           {[...forms].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(f => (
             <article key={f.id} className={`${card} space-y-3`}>
               <div className="flex items-start justify-between gap-2">
-                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? ['Live', f.chat && (f.answers ? 'with chat and automatic replies' : 'with chat'), f.booking && 'with bookings', f.test?.id && 'trying two versions'].filter(Boolean).join(', ') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
+                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? ['Live', f.chat && (f.answers ? 'with chat and automatic replies' : 'with chat'), f.booking && 'with bookings', f.result && (f.result.kind === 'quiz' ? 'a quiz' : 'a calculator'), f.test?.id && 'trying two versions'].filter(Boolean).join(', ') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
                 <button onClick={() => setEditing(f)} className={`${btn} bg-slate-800 text-slate-200`}>Edit</button>
               </div>
               {f.url ? (
@@ -290,11 +291,13 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
               <label className="space-y-1">Button<input className={input} value={f.button} onChange={e => set({ button: e.target.value })} /></label>
               <label className="space-y-1">Colour<input className="block w-full h-8 rounded-lg bg-slate-950 border border-slate-800" type="color" value={f.colour} onChange={e => set({ colour: e.target.value })} /></label>
             </div>
+            {f.result ? <ResultEditor f={f} set={set} /> : <>
             <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.chat} onChange={e => set({ chat: e.target.checked || undefined, ...(e.target.checked ? {} : { answers: undefined }) })} /><span><b className="text-white">Live chat too</b><span className="block text-[10px] text-slate-500">A button for your website. Visitors can chat while someone in Biscuit CRM has said they’re here. The rest of the time it opens this form.</span></span></label>
             {f.chat && <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.answers} onChange={e => set({ answers: e.target.checked || undefined })} /><span><b className="text-white">Answer from your help articles first</b><span className="block text-[10px] text-slate-500">Visitors get an automatic reply from the articles you’ve published, even when nobody’s here. It matches words and isn’t AI, so it only says what you’ve written. Anyone can ask for a person.</span></span></label>}
             <BookingEditor f={f} set={set} cal={cal} setCal={setCal} />
             <TestEditor f={f} set={set} />
-            <label className="block space-y-1">What they see afterwards<textarea rows={2} className={input} value={f.thanks} onChange={e => set({ thanks: e.target.value })} /></label>
+            </>}
+            <label className="block space-y-1">{f.result ? 'Under their result' : 'What they see afterwards'}<textarea rows={2} className={input} value={f.thanks} onChange={e => set({ thanks: e.target.value })} /></label>
           </div>
 
           <div className="space-y-3">

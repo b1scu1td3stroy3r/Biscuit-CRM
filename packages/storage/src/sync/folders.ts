@@ -20,7 +20,7 @@ const MONEY = [
 
 const EVERYONE = [
   // The business, and the team
-  'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'moneyFolder', 'employee', 'template', 'approval', 'leaveRequest', 'shift', 'clocking', 'shiftSwap', 'benefit',
+  'businessDetails', 'businessSetup', 'vatNumber', 'homeCurrency', 'taxRates', 'departmentTools', 'moneyFolder', 'employee', 'template', 'approval', 'leaveRequest', 'shift', 'clocking', 'shiftSwap', 'benefit', 'partner', 'partnerPay', 'pointsUsed',
   'trainingModule', 'trainingPic', 'trainingAssignment', 'staffSkill', 'oneToOne', 'goal', 'target', 'xpEvent', 'handbookPage', 'handbookRead',
   // Locked details, which are sealed before they're sent
   'deviceCan', 'lockRule', 'lockedValue', 'lockGrant', 'sealedRow',
