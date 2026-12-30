@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Google: old permissions aren’t carried over** (30 December 2026)
+- Signing in with Google no longer brings back permissions Biscuit CRM has stopped asking for, such as the whole of your Google Drive. If you connected Google before 28 December, disconnect it and connect again.
+- After disconnecting Google, or on a new computer, press Allow email sending again if you send email from Biscuit CRM.
+
 **Fixes from an end-to-end test on two accounts** (30 December 2026)
 - Two people who import the same suppliers before sharing no longer get every supplier twice. Ones already listed twice stay until you sort them out.
 - Restoring a backup says when it has switched your automations and messages to other apps off, so you know to switch them back on.

@@ -153,7 +153,7 @@ Researched against Google's and Microsoft's current documentation. Items marked 
 
 **Decision:** keep `drive.file` for sign-in, backups and Sheets. Ask for the full `drive` scope **only when someone turns team sync on** (`/api/auth/google/start?team=1`), the same way email sending asks for `gmail.send`. `lib/extraScopes.ts` holds both.
 
-**Off on biscuitcrm.app since 28 December 2026.** The public site no longer asks for `drive`, so that Google can verify Biscuit CRM for its other permissions first. Anyone who was syncing through Google Drive sees a notice on every screen; their records stay on their device, and changes not yet sent aren't lost. SharePoint, shared folders and WebDAV aren't affected. A copy you run yourself, with your own OAuth client, turns it on by building with `NEXT_PUBLIC_GOOGLE_TEAM_SYNC="true"`.
+**Off on biscuitcrm.app since 28 December 2026.** The public site no longer asks for `drive`, so that Google can verify Biscuit CRM for its other permissions first. Anyone who was syncing through Google Drive sees a notice on every screen; their records stay on their device, and changes not yet sent aren't lost. SharePoint, shared folders and WebDAV aren't affected. Since 30 December 2026, signing in again no longer brings the old `drive` permission back. Until somebody signs in again, their existing sign-in keeps it. A copy you run yourself, with your own OAuth client, turns it on by building with `NEXT_PUBLIC_GOOGLE_TEAM_SYNC="true"`.
 
 `drive` is a *restricted* scope. What that means in practice:
 
