@@ -42,3 +42,26 @@ test('restoring a backup says that automations are now off', async ({ page }) =>
   expect(said.at(-1)).toMatch(/^Restored \d+ records/);
   expect(said.at(-1)).toContain('Automations and messages to other apps are switched off');
 });
+
+test('every screen says so when the shared folder needs permission again', async ({ page }) => {
+  await ownBusiness(page);
+  // Chrome's private folder stands in for a shared drive, and has no permission to lose, so that part's pretend.
+  await page.addInitScript(() => { (FileSystemHandle.prototype as any).queryPermission = async () => localStorage.getItem('e2e_folder') || 'granted'; });
+  const folder = async (state: string) => {
+    await page.evaluate((s) => localStorage.setItem('e2e_folder', s), state);
+    await page.reload();
+    await page.getByRole('button', { name: 'Not now' }).click({ timeout: 5000 }).catch(() => {});
+  };
+  await page.evaluate(async () => {
+    const done = <T,>(q: IDBRequest<T>) => new Promise<T>((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+    const db = await done(indexedDB.open((await indexedDB.databases()).find((d) => d.name!.startsWith('biscuit_crm_db'))!.name!));
+    const value = await (await navigator.storage.getDirectory()).getDirectoryHandle('Shared drive', { create: true });
+    await done(db.transaction('settings', 'readwrite').objectStore('settings').put({ key: 'biscuit_team_folder', value })); db.close();
+    localStorage.setItem('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'folder', spaceId: 'co', spaceName: 'Company', actor: 'Robin Test' }));
+  });
+  await folder('prompt');
+  const notice = page.getByRole('alert').filter({ hasText: 'aren’t getting each other’s changes' });
+  await expect(notice).toContainText('Allow access again', { timeout: 30_000 });
+  await notice.getByRole('button', { name: 'Team sync' }).click();
+  await expect(page.getByRole('button', { name: 'Allow access again' }).first()).toBeVisible();
+});
