@@ -125,9 +125,11 @@ export async function folderState(use: FolderUse): Promise<{ name: string | null
   return { name: dir?.name ?? null, allowed: !!dir && (await folderPermission(dir, false)) };
 }
 
+export const FOLDER_NEEDS_PERMISSION = 'The browser needs your permission to use the team folder again. Open Team sync and press Allow access again. Your changes are safe on this device and will go out after that.';
+
 async function needFolder(): Promise<DirHandle> {
   const dir = await usableFolder('team', false);
-  if (!dir) throw new Error('The browser needs your permission to use the team folder again. Open Tools → Team sync and press Allow access again.');
+  if (!dir) throw new Error(FOLDER_NEEDS_PERMISSION);
   return dir;
 }
 
