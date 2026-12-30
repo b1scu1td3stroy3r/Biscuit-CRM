@@ -206,4 +206,34 @@ export class ShelfStore {
   about(id: string): CourseAbout | null { const [r] = this.used() ? this.run('SELECT course FROM courses WHERE id = ?', id) : []; return r ? JSON.parse(String(r.course)) : null; }
   lesson(course: string, id: string): CustomerLesson | null { const [r] = this.used() ? this.run('SELECT lesson FROM lessons WHERE course = ? AND id = ?', course, id) : []; return r ? JSON.parse(String(r.lesson)) : null; }
 }
+/** The object that holds one course's pictures and files. Nor is this a member's ID. */
+export const filesOf = (course: string) => `files.${course}`;
+const PART = 1_000_000; // a row can hold 2 MB
+
+/** Files by the fingerprint of what's in them. It knows nothing about who can open them: that's asked before it is. */
+export class FileStore {
+  constructor(private storage: PortalStorage) {}
+  private run(query: string, ...values: unknown[]) { return this.storage.sql.exec(query, ...values).toArray(); }
+  private used() { return this.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'parts'").length > 0; }
+  list(): string[] { return this.used() ? this.run('SELECT DISTINCT id FROM parts ORDER BY id').map((r) => String(r.id)) : []; }
+  /** Nothing here waits, so there's never half of one. */
+  put(id: string, data: Uint8Array<ArrayBuffer>, most: number): boolean {
+    this.run('CREATE TABLE IF NOT EXISTS parts (id TEXT NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (id, part))');
+    const have = this.list();
+    if (have.includes(id)) return true;
+    if (have.length >= most) return false;
+    for (let i = 0; i * PART < data.length; i++) this.run('INSERT INTO parts (id, part, data) VALUES (?, ?, ?)', id, i, data.slice(i * PART, (i + 1) * PART));
+    return true;
+  }
+  get(id: string): Uint8Array<ArrayBuffer> | null {
+    const parts = this.used() ? this.run('SELECT data FROM parts WHERE id = ? ORDER BY part', id).map((r) => new Uint8Array(r.data as ArrayBuffer)) : [];
+    if (!parts.length) return null;
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+  drop(id: string) { if (this.used()) this.run('DELETE FROM parts WHERE id = ?', id); }
+  async removeAll(): Promise<void> { if (this.used()) await this.storage.deleteAll(); }
+}
 export type CourseAbout = Omit<CustomerCourse, 'lessons'> & { lessons: { id: string; title: string }[] };

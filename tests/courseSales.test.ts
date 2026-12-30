@@ -9,7 +9,7 @@ import { db } from '../packages/storage/src/db';
 import { signPayload } from '../packages/storage/src/edgeWorkerRelay';
 import { saveInvoiceSettings, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { BUYS_EACH, handleMembersRequest, runCommand, type MembersDesk } from '../packages/storage/src/members';
-import { MEMBER_KEEP, MemberStore, ShelfStore } from '../packages/storage/src/membersStore';
+import { MEMBER_KEEP, FileStore, MemberStore, ShelfStore } from '../packages/storage/src/membersStore';
 import { InboxStore, SEND_LIFE, type PortalStorage } from '../packages/storage/src/portalStore';
 import { ACCOUNTS } from '../packages/storage/src/vat';
 import { sqlite } from './portalObjects';
@@ -21,6 +21,8 @@ import { abroad, bookCourses, checkSales, closePay, confirmationFor, courseMoney
 
 const HOST = 'https://members.test', TOKEN = 'publishing-token-for-tests-0123456789', WH = 'whsec_for_tests_0123456789', NOW = Date.parse('2027-02-01T10:00:00Z'), DAY = 86_400_000;
 
+/** Through JSON, as it is between a Worker and its storage. A file goes as it is. */
+const wire = (r: unknown) => (r instanceof Uint8Array ? r : JSON.parse(JSON.stringify(r ?? null)));
 describe.skipIf(!sqlite)('selling a course', () => {
   let objects: Map<string, MembersDesk & { everything: () => string; tables: () => number; alarm: number | null }>, env: any, made: any[], closed: string[], paidOn: Record<string, any[]>, stripeDown: boolean, seq = 0, ip = 0;
   const store = new Map<string, string>();
@@ -30,12 +32,12 @@ describe.skipIf(!sqlite)('selling a course', () => {
       let d = new sqlite.DatabaseSync(':memory:');
       const names = () => d.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
       const storage: PortalStorage = { sql: { exec: (q, ...v) => { const out = d.prepare(q).all(...v); return { toArray: () => out }; } }, getAlarm: async () => o!.alarm, setAlarm: async (at) => { o!.alarm = at; }, deleteAll: async () => { d = new sqlite.DatabaseSync(':memory:'); o!.alarm = null; } };
-      o = { member: new MemberStore(storage, Date.now), shelf: new ShelfStore(storage), inbox: new InboxStore(storage, Date.now), alarm: null, tables: () => names().length, everything: () => JSON.stringify(names().map((t: any) => d.prepare(`SELECT * FROM ${t.name}`).all())) };
+      o = { member: new MemberStore(storage, Date.now), shelf: new ShelfStore(storage), files: new FileStore(storage), inbox: new InboxStore(storage, Date.now), alarm: null, tables: () => names().length, everything: () => JSON.stringify(names().map((t: any) => d.prepare(`SELECT * FROM ${t.name}`).all())) };
       objects.set(name, o);
     }
     return o;
   };
-  const worker = (r: Request) => handleMembersRequest(r, env, async (name, c) => JSON.parse(JSON.stringify((await runCommand(JSON.parse(JSON.stringify(c)), of(name))) ?? null)));
+  const worker = (r: Request) => handleMembersRequest(r, env, async (name, c, bytes) => wire(await runCommand(JSON.parse(JSON.stringify(c)), of(name), bytes)));
   const via = (async (u: string, i: any) => { const { redirect: _, credentials: __, ...rest } = i; return worker(new Request(u, rest)); }) as unknown as typeof fetch;
   const all = () => [...objects.values()].map((o) => o.everything()).join();
   const stripe = async (b: any) => {

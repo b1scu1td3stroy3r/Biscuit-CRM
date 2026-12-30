@@ -7,6 +7,13 @@
 - Somebody who joins that team later no longer gets that person on their roster twice.
 - Everyone needs to reload Biscuit CRM to stop the re-sending.
 
+**Courses: pictures, files, questions and certificates** (30 December 2026, experimental)
+- Lessons can have a picture, files to download, and a question to get right before moving on. ([guide](docs/courses-for-customers.md))
+- Customers can ask you about a lesson. It arrives as a support ticket.
+- Tick a box to let people make a certificate at the end.
+- Pictures and questions come across when you start from a staff course.
+- **Deploy your members' area again** to use these.
+
 **Selling courses, in test mode** (30 December 2026, experimental)
 - Give a course a price, share its link, and people can buy it and start reading with Biscuit CRM closed. ([guide](docs/courses-for-customers.md#selling-a-course))
 - Buyers become customers, get a confirmation by email, and can ask for their money back within 14 days of it.

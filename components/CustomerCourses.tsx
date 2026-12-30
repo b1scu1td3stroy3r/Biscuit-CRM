@@ -5,22 +5,27 @@
 
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { AlertTriangle, ArrowDown, ArrowUp, BookOpen, Check, Laptop, Mail, Pencil, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, BookOpen, Check, Laptop, Mail, Pencil, Plus, RefreshCw, Trash2, Users, X, ImagePlus, Paperclip, Printer } from 'lucide-react';
 import { dayAt } from '../packages/storage/src/booking';
 import { locale } from '../packages/storage/src/country';
 import { MAX_LESSON, MAX_LESSONS } from '../packages/storage/src/courses';
 import { Contact, db } from '../packages/storage/src/db';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
-import { changesIn, connectMembers, type CourseAccess, type CourseAsk, type CourseEmail, type CourseGrant, deleteCourse, disconnectMembers, doneAsk, endCourse, endOfDay, fromStaffCourse, giveCourse, keepMembers, leftBehind, live, loadMembers, membersRun, newCourse, newLesson, type OwnCourse, publishCourse, putRight, readyCourse, removeCourseAccess, saveCourse, sendCourseLink, setUntil, type Stranger, takeDownCourse } from '../packages/storage/src/memberClient';
+import { changesIn, connectMembers, type CourseAccess, type CourseAsk, type CourseEmail, type CourseGrant, deleteCourse, disconnectMembers, doneAsk, endCourse, endOfDay, bringPics, fromStaffCourse, giveCourse, keepMembers, live, loadMembers, membersRun, newCourse, newLesson, type OwnCourse, publishCourse, putRight, readyCourse, removeCourseAccess, saveCourse, sendCourseLink, setUntil, type Stranger, takeDownCourse } from '../packages/storage/src/memberClient';
 import type { SoldCourse } from '../packages/storage/src/courseMoney';
 import { buyHtml, LIVE_SALES } from '../packages/storage/src/courseSale';
-import { courseHtml, lessonHtml, type CustomerCourse } from '../packages/storage/src/memberCourse';
+import { ACCEPT } from '../packages/storage/src/documents';
+import { addCourseFile, addCoursePic, picData } from '../packages/storage/src/courseFiles';
+import { certificateBody, courseHtml, lessonHtml, MAX_LESSON_FILES, type CustomerCourse, type CustomerLesson } from '../packages/storage/src/memberCourse';
 import { sameEmail } from '../packages/storage/src/portalClient';
 import { pageHtml } from '../packages/storage/src/portalPage';
 import { LINK_LIFE, MAX_ACCESS } from '../packages/storage/src/portalStore';
 import type { TrainingModule } from '../packages/storage/src/training';
 import { PriceEditor, Sold, TEST_ONLY } from './CourseSales';
 import { CopyButton } from './WebForms';
+import { newQuestion, QuestionEditor, shrink } from './Courses';
+import { printHtml } from '../lib/printWindow';
+import { sayer, placeHere } from '../packages/storage/src/portalHtml';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const quiet = `${btn} bg-slate-800 text-slate-200`;
@@ -65,13 +70,34 @@ function Connect({ onDone }: { onDone: () => void }) {
 
 // ------------------------------------------------------------- writing one
 
+/** Its picture, files and question: the parts not every lesson has. */
+function Extras({ l, name, onChange }: { l: CustomerLesson; name: string; onChange: (x: Partial<CustomerLesson>) => void }) {
+  const [pic, setPic] = useState<string | null>(null), { note, busy, act } = useAct();
+  useEffect(() => { let on = true; setPic(null); if (l.pic) picData(l.pic.id).then((d) => { if (on) setPic(d ?? ''); }).catch(() => {}); return () => { on = false; }; }, [l.pic?.id]);
+  const chosen = (e: React.ChangeEvent<HTMLInputElement>, f: (file: File) => Promise<string>) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) act(() => f(file)); };
+  return (
+    <div className="space-y-3">
+      {l.pic ? <div className="space-y-2">{pic === '' ? <p className="text-xs text-amber-200">Its picture hasn’t reached this computer yet.</p> : pic && <img src={pic} alt="" className="max-h-40 rounded-lg" />}
+        <label className={label}>What’s in the picture? (for people who can’t see it)<input className={input} maxLength={1000} value={l.pic.alt} onChange={(e) => onChange({ pic: { ...l.pic!, alt: e.target.value } })} /></label>
+        <button type="button" className={quiet} onClick={() => onChange({ pic: undefined })}>Take the picture out</button></div>
+        : <label className={`${quiet} cursor-pointer focus-within:ring-2`}><ImagePlus className="h-3 w-3" /> Add a picture<input type="file" accept="image/*" disabled={busy} className="sr-only" aria-label={`Picture for ${name}`} onChange={(e) => chosen(e, async (f) => { onChange({ pic: { id: await addCoursePic(await shrink(f)), alt: '' } }); return ''; })} /></label>}
+      {l.files && <ul className="space-y-1 text-xs text-slate-300">{l.files.map((f) => <li key={f.id} className="flex items-center gap-2"><Paperclip className="h-3 w-3 shrink-0" /><span className="min-w-0 flex-1 break-words">{f.name}</span><button type="button" aria-label={`Take ${f.name} out`} className="p-1 text-slate-400 hover:text-rose-300" onClick={() => { const left = l.files!.filter((x) => x.id !== f.id); onChange({ files: left.length ? left : undefined }); }}><X className="h-3 w-3" /></button></li>)}</ul>}
+      {(l.files?.length ?? 0) < MAX_LESSON_FILES && <label className={`${quiet} cursor-pointer focus-within:ring-2`}><Paperclip className="h-3 w-3" /> Add a file, up to 5 MB<input type="file" accept={ACCEPT} disabled={busy} className="sr-only" aria-label={`File for ${name}`} onChange={(e) => chosen(e, async (f) => { const x = await addCourseFile(new Uint8Array(await f.arrayBuffer()), f.name); if (!l.files?.some((y) => y.id === x.id)) onChange({ files: [...(l.files ?? []), x] }); return ''; })} /></label>}
+      <NoteBox note={note} />
+      {l.check ? <QuestionEditor q={l.check} name="Question before moving on" onChange={(q) => onChange({ check: { ...q, why: q.why ?? '' } })} onRemove={() => onChange({ check: undefined })} /> : <button type="button" className={quiet} onClick={() => onChange({ check: { ...newQuestion(), why: '' } })}><Plus className="h-3 w-3" /> Ask a question before they move on</button>}
+    </div>
+  );
+}
+
 function Editor({ first, people, on, by, onClose }: { first: OwnCourse; people: number; on: boolean; by?: string; onClose: (said?: string) => void }) {
   const [c, setC] = useState(first), [at, setAt] = useState<string | null>(first.lessons[0]?.id ?? null), [ready, setReady] = useState<{ course: CustomerCourse; problems: string[] } | null>(null);
   const { note, busy, act } = useAct();
   useEffect(() => { let here = true; readyCourse(c).then((r) => here && setReady(r)).catch(() => {}); return () => { here = false; }; }, [c]);
   const set = (x: Partial<OwnCourse>) => setC({ ...c, ...x }), lesson = (id: string, x: Partial<OwnCourse['lessons'][number]>) => set({ lessons: c.lessons.map((l) => (l.id === id ? { ...l, ...x } : l)) });
   const shift = (i: number, n: number) => { const to = [...c.lessons]; [to[i], to[i + n]] = [to[i + n], to[i]]; set({ lessons: to }); };
-  const changes = ready ? changesIn(ready.course, c.live?.course) : [], shown = ready?.course.lessons.find((l) => l.id === at);
+  const changes = ready ? changesIn(ready.course, c.live?.course) : [], shown = ready?.course.lessons.find((l) => l.id === at), [shownPic, setShownPic] = useState('');
+  const picId = shown?.pic?.id;
+  useEffect(() => { let on = true; setShownPic(''); if (picId) picData(picId).then((d) => { if (on) setShownPic(d ?? ''); }).catch(() => {}); return () => { on = false; }; }, [picId]);
   const close = () => { if (c === first || confirm('Close without saving? What you’ve changed will be lost.')) onClose(); };
   const publish = () => {
     if (!confirm(`${c.live ? 'Publish these changes?' : 'Publish this course?'}\n\n${changes.map((x) => `• ${x}`).join('\n')}\n\n${people ? `${count(people, 'person', 'people')} can open it, and will see this straight away.` : c.sale ? 'Anyone with its link can buy it.' : 'Nobody can open it until you add them.'} Everyone who has it sees the same words, so check there are no customers’ details in it.`)) return;
@@ -86,6 +112,7 @@ function Editor({ first, people, on, by, onClose }: { first: OwnCourse; people: 
             <label className={label}>Title<input className={input} maxLength={140} value={c.title} onChange={(e) => set({ title: e.target.value })} /></label>
             <label className={label}>What it’s about<textarea rows={3} className={input} maxLength={1500} value={c.about} onChange={(e) => set({ about: e.target.value })} /></label>
             <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={c.inOrder} onChange={(e) => set({ inOrder: e.target.checked })} /> Each lesson opens when they’ve finished the one before</label>
+            <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={!!c.certificate} onChange={(e) => set({ certificate: e.target.checked || undefined })} /> They can make a certificate at the end</label>
             <PriceEditor sale={c.sale} onChange={(sale) => set({ sale })} />
             <fieldset className="min-w-0 space-y-2"><legend className="mb-1 text-xs font-bold text-white">Lessons</legend>
               {c.lessons.map((l, i) => { const name = l.title || `lesson ${i + 1}`; return (
@@ -100,6 +127,7 @@ function Editor({ first, people, on, by, onClose }: { first: OwnCourse; people: 
                     <label className={label}>Lesson title<input className={input} maxLength={140} value={l.title} onChange={(e) => lesson(l.id, { title: e.target.value })} /></label>
                     <label className={label}>The lesson<textarea rows={10} className={input} maxLength={MAX_LESSON} value={l.body} onChange={(e) => lesson(l.id, { body: e.target.value })} /><span className="block text-slate-400">Leave a blank line between paragraphs. ## starts a heading, - a bullet, 1. a step, and ** goes either side of bold words.</span></label>
                     <label className={label}>A video or page to look at (optional)<input className={input} placeholder="https://" value={l.link ?? ''} onChange={(e) => lesson(l.id, { link: e.target.value || undefined })} /><span className="block text-slate-400">It opens in a new tab. Anyone who’s sent this link can watch, whether or not they have the course.</span></label>
+                    <Extras l={l} name={name} onChange={(x) => setC((was) => ({ ...was, lessons: was.lessons.map((y) => (y.id === l.id ? { ...y, ...x } : y)) }))} />
                   </div>}
                 </div>); })}
               <button type="button" disabled={c.lessons.length >= MAX_LESSONS} onClick={() => { const l = newLesson(); set({ lessons: [...c.lessons, l] }); setAt(l.id); }} className={quiet}><Plus className="h-3 w-3" /> Add a lesson</button>
@@ -107,7 +135,7 @@ function Editor({ first, people, on, by, onClose }: { first: OwnCourse; people: 
           </div>
           <div className="min-w-0 space-y-3">
             <h3 className="text-xs font-bold text-white">What they’ll see</h3>
-            {ready && <iframe title="What they’ll see" sandbox="" className="h-[50vh] w-full rounded-xl border border-slate-700 bg-white" srcDoc={shown ? pageHtml(shown.title || 'No title yet', lessonHtml('x', ready.course, shown, [], '')) : pageHtml(ready.course.title || 'No title yet', ready.course.sale ? buyHtml({ ...ready.course, sale: ready.course.sale }, '') : courseHtml('x', ready.course, []))} />}
+            {ready && <iframe title="What they’ll see" sandbox="" className="h-[50vh] w-full rounded-xl border border-slate-700 bg-white" srcDoc={shown ? pageHtml(shown.title || 'No title yet', lessonHtml('x', ready.course, shown, [], { token: '', ask: '', src: (f) => (f === shown.pic?.id ? shownPic : '#') })) : pageHtml(ready.course.title || 'No title yet', ready.course.sale ? buyHtml({ ...ready.course, sale: ready.course.sale }, '') : courseHtml('x', ready.course, []))} />}
             <p className="text-[11px] text-slate-400">{at ? `Close the lesson on the left to see ${c.sale ? 'the page where people buy it' : 'the course’s first page'}.` : 'Open a lesson on the left to see that instead.'}</p>
             {ready && ready.problems.length > 0 ? <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><p className="font-bold">Before you can publish</p><ul className="list-disc pl-4">{ready.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>
               : c.live && <div className="rounded-lg border border-slate-800 p-2.5 text-xs text-slate-300">{changes.length ? <><p className="font-bold text-white">Not published yet</p><ul className="list-disc pl-4">{changes.map((x) => <li key={x}>{x}</li>)}</ul></> : 'This is exactly what’s published.'}</div>}
@@ -154,6 +182,7 @@ function Person({ g, contact, course, access, by }: { g: CourseGrant; contact?: 
       </li>)}</ul>
       <NoteBox note={note} />
       {when !== null ? <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); act(async () => { await setUntil(g.id, untilOf(when)); setWhen(null); return `They can open it ${lastDay(untilOf(when))}.`; }); }}><UntilPicker name={`${name} has it`} value={when} onChange={setWhen} /><button disabled={busy} className={main}>Save</button><button type="button" onClick={() => setWhen(null)} className={quiet}>Cancel</button></form> : <div className="flex flex-wrap gap-1.5">
+        {contact && !contact.isDeleted && course.live && done === lessons.length && <button className={quiet} onClick={() => { const s = sayer(placeHere()), c = course.live!.course; printHtml(pageHtml('Certificate', certificateBody({ name: contact.name || nameOf(contact), title: c.title, business: c.business, on: s.date(s.day(Date.now())) }), '', s.lang)); }}><Printer className="h-3 w-3" /> Print a certificate</button>}
         {contact && !contact.isDeleted && on && <button disabled={busy || !isEmail(email) || inUse.length >= MAX_ACCESS} onClick={() => { if (confirm(`Email a sign-in link to ${email}?\n\nWhoever uses it first gets every course ${name} has. Check the address is right.`)) act(async () => send(await sendCourseLink(contact.id!, by))); }} className={quiet}><Mail className="h-3 w-3" /> Send another link</button>}
         <button disabled={busy} onClick={() => setWhen(g.until && on ? dayAt(g.until - 1) : '')} className={quiet}>Change how long</button>
         <button disabled={busy} onClick={() => { if (confirm(`Take “${course.title}” away from ${name}?\n\nThey can’t open it from now on. They aren’t told.`)) act(async () => { await endCourse(g.id); return ''; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Take it away</button>
@@ -230,7 +259,7 @@ export default function CustomerCourses({ by, seesMoney = false }: { by?: string
         <p className="max-w-2xl text-xs text-slate-400">Write a course or a guide, choose which customers can open it, and see how far each of them has got. They read it on a private page and sign in with a link you email them, so there’s no password. {LIVE_SALES ? 'You can sell them too.' : 'You can try selling one, in Stripe’s test mode.'} <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="underline">How it works</a></p>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setEditing(newCourse())} className={main}><Plus className="h-3.5 w-3.5" /> New course</button>
-          {d.staff.length > 0 && <select aria-label="Start from a staff course" className={`${input} w-auto max-w-[14rem]`} value="" onChange={(e) => { const m = d.staff.find((x) => x.id === e.target.value); if (m) { const left = leftBehind(m); setEditing(fromStaffCourse(m)); if (left.pictures || left.questions) act(async () => `This is a copy of the words. ${[left.pictures && count(left.pictures, 'picture'), left.questions && count(left.questions, 'question')].filter(Boolean).join(' and ')} didn’t come across.`); } }}><option value="">Start from a staff course…</option>{d.staff.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}</select>}
+          {d.staff.length > 0 && <select aria-label="Start from a staff course" className={`${input} w-auto max-w-[14rem]`} value="" onChange={(e) => { const m = d.staff.find((x) => x.id === e.target.value); if (m) act(async () => { const { course, missing } = await bringPics(fromStaffCourse(m), m); setEditing(course); return [missing && `${count(missing, 'picture')} didn’t come across, because ${missing === 1 ? 'it hasn’t' : 'they haven’t'} reached this computer.`, m.quiz?.length && 'The quiz at the end didn’t come across. You can put a question in any lesson instead.'].filter(Boolean).join(' '); }); }}><option value="">Start from a staff course…</option>{d.staff.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}</select>}
         </div>
       </div>
       <p role="note" className="flex max-w-2xl gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> Experimental. Nobody outside the project has tried to break in yet, so don’t put anything in a course that would matter if it got out.</p>

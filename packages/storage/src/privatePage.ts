@@ -9,13 +9,13 @@ import { newPortalSecret } from './portalKeys';
 import { pageHtml } from './portalPage';
 
 /** A page with no scripts, that can't be framed, kept or searched for. */
-export function page(title: string, body: string, status = 200, headers: Record<string, string> = {}, lang?: string): Response {
+export function page(title: string, body: string, status = 200, headers: Record<string, string> = {}, lang?: string, /** Only pages that show the site's own pictures need this. */ pictures = false): Response {
   const nonce = newPortalSecret();
   return new Response(pageHtml(title, body, nonce, lang), {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; ${pictures ? "img-src 'self'; " : ''}form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       // Not no-referrer: with that, browsers send "Origin: null" with this page's own forms, and those are refused.
       'Referrer-Policy': 'same-origin',
       'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
@@ -48,3 +48,6 @@ export async function read(request: Request, max: number): Promise<string | null
 export const oneLine = (s: string | null, max: number) => (s || '').replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, max);
 /** Enough to recognise an address for 10 minutes, and not to learn it. IPv6 goes by network, because one person has billions. */
 export const addressHash = (request: Request, token: string) => { const ip = request.headers.get('cf-connecting-ip') || ''; return hmacHex(token, `ask|${ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip}`); };
+
+/** A name that's safe in a header. Browsers use the second one, which keeps accents. */
+export const download = (name: string) => `attachment; filename="${name.replace(/[^\w. -]/g, '_') || 'file'}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`;
