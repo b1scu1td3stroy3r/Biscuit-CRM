@@ -71,7 +71,8 @@ beforeEach(async () => {
   });
   await settle(jo, sam, rae);
 });
-const nothing = async (d: Device) => { expect(await d.everything()).not.toContain('MARK'); };
+// Long on purpose: what's encrypted looks random, and a four-letter word turns up in it by chance.
+const nothing = async (d: Device) => { expect(await d.everything()).not.toContain('PRIVATEMARK'); };
 const person = async (d: Device, n: string) => (await d.db.employees.toArray()).find((p) => p.name === n)!;
 type StepFor = { kind: 'rank'; rank: 1 | 2 | 3 } | { kind: 'manager' };
 /** Jo's private app, with a form anybody can send. Column names are the group's business, so one's asked in other words. */
@@ -80,8 +81,8 @@ async function make(steps: StepFor[] = [], open = true) {
   await settle(jo, sam, rae);
   const at = await jo.on(async (me) => {
     await jo.rules.knowGroups();
-    const a = await jo.apps.saveApp(me, { name: 'MARKAPP', icon: 'key', scope: SCOPE(g), boards: [{ name: 'MARKCASES', template: 'blank' }] }), b = a.boards[0], st = (await jo.wb.loadWorkBoards(me))[0].board.fields[0];
-    await jo.wb.saveWorkBoard(me, { name: 'MARKCASES', scope: SCOPE(g), fields: [st, { id: 'txt', name: 'MARKCOLUMN', type: 'notes' }, { id: 'who', name: 'About', type: 'person' }, { id: 'pic', name: 'MARKPICS', type: 'photo' }, { id: 'kind', name: 'Kind', type: 'status', options: [{ id: 'k1', label: 'Pay', tone: 'grey' }, { id: 'k2', label: 'MARKBOSS', tone: 'grey', manager: true }] }] }, b);
+    const a = await jo.apps.saveApp(me, { name: 'PRIVATEMARKAPP', icon: 'key', scope: SCOPE(g), boards: [{ name: 'PRIVATEMARKCASES', template: 'blank' }] }), b = a.boards[0], st = (await jo.wb.loadWorkBoards(me))[0].board.fields[0];
+    await jo.wb.saveWorkBoard(me, { name: 'PRIVATEMARKCASES', scope: SCOPE(g), fields: [st, { id: 'txt', name: 'PRIVATEMARKCOLUMN', type: 'notes' }, { id: 'who', name: 'About', type: 'person' }, { id: 'pic', name: 'PRIVATEMARKPICS', type: 'photo' }, { id: 'kind', name: 'Kind', type: 'status', options: [{ id: 'k1', label: 'Pay', tone: 'grey' }, { id: 'k2', label: 'PRIVATEMARKBOSS', tone: 'grey', manager: true }] }] }, b);
     await jo.forms.saveTeamForm(me, { id: 'form-one-1', boardId: b, name: 'Report a concern', scope: SCOPE(g), ...(open ? { open: true } : {}), questions: [{ field: 'txt', ask: 'What happened?', must: true }, { field: 'who' }, { field: 'pic' }, { field: 'kind' }], steps: steps.map((who, n) => ({ id: `s${n}`, who })), updatedAt: '', updatedBy: '' } as any);
     return { b, st };
   });
@@ -98,7 +99,7 @@ describe('sending from outside', () => {
     await make();
     const [f] = (await forms(rae)).open;
     expect([f.form.name, f.by, f.readers, f.sure, f.form.questions.map((q) => [q.field, !!q.must]), f.board.fields.map((x) => x.name), f.board.fields[2].options!.map((o) => o.label)]).toEqual(['Report a concern', 'Jo', ['Jo', 'Sam'], true, [['txt', true], ['who', false], ['kind', false]], ['What happened?', 'About', 'Kind'], ['Pay']]);
-    await nothing(rae); expect(folder()).not.toContain('MARK');
+    await nothing(rae); expect(folder()).not.toContain('PRIVATEMARK');
     // The group has it already, as one of its own.
     for (const d of [jo, sam]) { const x = await forms(d); expect([x.open.length, x.forms.length]).toEqual([0, 1]); }
   });
@@ -234,7 +235,7 @@ describe('someone trying to cheat', () => {
     const id = sent()[0].id, eve = await attacker(); eve.remove('co', 'sentForm', id); await eve.sync('co');
     await settle(jo, sam); expect(await items(jo)).toEqual([]);
     await rae.sync(); expect((await forms(rae)).uncollected.length).toBe(1);
-    const again = await attacker(); again.put('co', 'sentForm', id, { x: 'a', y: 'b', keys: [], box: 'EVIL' }); await again.sync('co');
+    const again = await attacker(); again.put('co', 'sentForm', id, { x: 'a', y: 'b', keys: [], box: 'EVILFORGED' }); await again.sync('co');
     await settle(rae, jo, sam, rae);
     expect((await items(jo)).map((i) => i.values.txt)).toEqual(['SECRETWORDS']);
     expect((await forms(rae)).uncollected).toEqual([]);
@@ -242,7 +243,7 @@ describe('someone trying to cheat', () => {
   it('nobody can send one in a colleague’s name, or send somebody else’s again', async () => {
     const { g } = await make(), { sealTo } = await import('../packages/storage/src/sync/privateChannels'), [f] = (await forms(rae)).open, eve = await attacker(), her = f.to;
     const raes = eve.list('chatKey').find((r) => (r.data as any).person.name === 'Rae')!.id.replace('chatkey-', ''), [owner, cid] = g.split('|');
-    const say = (from: string, item = crypto.randomUUID(), more: any = {}) => ({ cid, owner, from, item, form: 'form-one-1', answers: { txt: 'EVIL' }, said: [], at: new Date().toISOString(), ...more });
+    const say = (from: string, item = crypto.randomUUID(), more: any = {}) => ({ cid, owner, from, item, form: 'form-one-1', answers: { txt: 'EVILFORGED' }, said: [], at: new Date().toISOString(), ...more });
     eve.put('co', 'sentForm', 'sent-evil-1', { ...(await sealTo(her, 'sent-evil-1', say(raes))) });
     await send(rae); await rae.sync(); await eve.sync('co');
     // The same locked words under another name don't open.
@@ -254,7 +255,7 @@ describe('someone trying to cheat', () => {
     const { g, b } = await make([], false), { sealTo } = await import('../packages/storage/src/sync/privateChannels'), [owner, cid] = g.split('|');
     const mine = await jo.on((me) => jo.wb.addItem(me, b, 'Safe')); await settle(jo, sam);
     const to = await jo.on(async () => ((await jo.db.settings.get('biscuit_chat_team'))!.value as any).computers), from = to.find((c: any) => c.person.name === 'Rae').fp;
-    const put = async (id: string, more: any) => { const data = await sealTo(to, id, { cid, owner, from, item: crypto.randomUUID(), form: 'form-one-1', answers: { txt: 'EVIL' }, said: [], at: new Date().toISOString(), ...more }); await rae.on(async () => { const had = ((await rae.db.settings.get('biscuit_open_outbox'))?.value as any[]) ?? []; await rae.db.settings.put({ key: 'biscuit_open_outbox', value: [...had, { id, space: 'co', at: '', accounts: [], data }], updatedAt: '' } as any); }); };
+    const put = async (id: string, more: any) => { const data = await sealTo(to, id, { cid, owner, from, item: crypto.randomUUID(), form: 'form-one-1', answers: { txt: 'EVILFORGED' }, said: [], at: new Date().toISOString(), ...more }); await rae.on(async () => { const had = ((await rae.db.settings.get('biscuit_open_outbox'))?.value as any[]) ?? []; await rae.db.settings.put({ key: 'biscuit_open_outbox', value: [...had, { id, space: 'co', at: '', accounts: [], data }], updatedAt: '' } as any); }); };
     await put('sent-bad-1', { answers: { txt: 'FIRST' } }); await settle(rae, jo);
     expect((await items(jo)).map((i) => i.name)).toEqual(['Safe']);
     await jo.on(async (me) => { const f = (await jo.db.teamForms.get('form-one-1'))!; await jo.db.teamForms.put({ ...f, open: true }); void me; });
