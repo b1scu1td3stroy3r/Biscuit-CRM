@@ -87,6 +87,16 @@ export async function ticketMoney(h: Happening, guests: Guest[]): Promise<Ticket
   return { sales: paid.filter((g) => !inBooks(g) && !g.refunded), backs: paid.filter((g) => inBooks(g) && g.refunded && g.booked !== 2 && !has.has(SOURCE.ticketRefund(g.pay!.id!))), owed: guests.filter((g) => owedBack(h, g)), test: guests.filter((g) => g.pay?.id && g.pay.test).length };
 }
 
+/** A card sale that's waiting for Stripe's payout, or a refund of one. `key` is the same whoever does it, so it counts once. */
+export function cardSale(p: { amount: number; at: string }, what: string, code: VatCode, refunded: string | undefined, key: { reference: string; source: string; posting: string }): JournalEntry[] {
+  const { gross, net, vat: tax } = ticketVat(p.amount, code), back = !!refunded, memo = `${back ? 'Refund: ' : ''}${what}`;
+  const base = { entryDate: dayHere(refunded ?? p.at), reference: key.reference, createdAt: new Date().toISOString(), reconciled: false }, sale = { vatCode: code, vatRate: rateFor(code), grossAmount: gross, reconciled: true }, dr = (a: string, b: string) => (back ? { debitAccount: b, creditAccount: a } : { debitAccount: a, creditAccount: b });
+  return posting([
+    { ...base, memo, ...dr(ACCOUNTS.debtors, ACCOUNTS.sales), amount: net, ...sale },
+    ...(tax ? [{ ...base, memo: `${TaxWord()} on ${memo}`, ...dr(ACCOUNTS.debtors, ACCOUNTS.outputVat), amount: tax, ...sale }] : []),
+    { ...base, memo, ...dr(STRIPE_BALANCE, ACCOUNTS.debtors), amount: gross, vatCode: 'outside_scope', vatRate: 0 },
+  ] as JournalEntry[], key.source, key.posting) as JournalEntry[];
+}
 /** One sale for each booking, on the day it was paid, into the account that waits for Stripe's payouts. No names go in the books. */
 export async function bookTickets(id: string): Promise<{ sales: number; backs: number; total: number }> {
   needBooks('Ticket sales go in the books');
@@ -94,17 +104,12 @@ export async function bookTickets(id: string): Promise<{ sales: number; backs: n
   return db.transaction('rw', db.happenings, db.guests, db.journalEntries, async () => {
     const h = await db.happenings.get(id);
     if (!h) throw new Error('That event isn’t here any more.');
-    const code: VatCode = vat ? ticketCode(h) : ukTax() ? 'outside_scope' : 'exempt', m = await ticketMoney(h, await db.guests.where('eventId').equals(id).toArray()), now = new Date().toISOString();
+    const code: VatCode = vat ? ticketCode(h) : ukTax() ? 'outside_scope' : 'exempt', m = await ticketMoney(h, await db.guests.where('eventId').equals(id).toArray());
     let total = 0;
     const put = (g: Guest, back: boolean) => {
-      const p = g.pay!, { gross, net, vat: tax } = ticketVat(p.amount!, code), day = dayHere(back ? g.refunded! : p.at!), what = `${back ? 'Refund: ' : ''}${g.n} × ${h.title}`;
-      const base = { entryDate: day, reference: ref(p.id!), createdAt: now, reconciled: false }, sale = { vatCode: code, vatRate: rateFor(code), grossAmount: gross, reconciled: true }, dr = (a: string, b: string) => (back ? { debitAccount: b, creditAccount: a } : { debitAccount: a, creditAccount: b });
+      const p = g.pay!;
       total += (back ? -1 : 1) * p.amount!;
-      return posting([
-        { ...base, memo: what, ...dr(ACCOUNTS.debtors, ACCOUNTS.sales), amount: net, ...sale },
-        ...(tax ? [{ ...base, memo: `${TaxWord()} on ${what}`, ...dr(ACCOUNTS.debtors, ACCOUNTS.outputVat), amount: tax, ...sale }] : []),
-        { ...base, memo: what, ...dr(STRIPE_BALANCE, ACCOUNTS.debtors), amount: gross, vatCode: 'outside_scope', vatRate: 0 },
-      ] as JournalEntry[], back ? SOURCE.ticketRefund(p.id!) : SOURCE.ticket(p.id!), `ticket-${back ? 'refund-' : ''}${p.id}`); // the same name whoever does it, so it counts once
+      return cardSale({ amount: p.amount!, at: p.at! }, `${g.n} × ${h.title}`, code, back ? g.refunded! : undefined, { reference: ref(p.id!), source: back ? SOURCE.ticketRefund(p.id!) : SOURCE.ticket(p.id!), posting: `ticket-${back ? 'refund-' : ''}${p.id}` });
     };
     await db.journalEntries.bulkAdd([...m.sales.flatMap((g) => put(g, false)), ...m.backs.flatMap((g) => put(g, true))]);
     for (const g of [...m.sales, ...m.backs]) await db.guests.update(g.id, { booked: m.backs.includes(g) ? 2 : 1, updatedAt: later(g.updatedAt) });

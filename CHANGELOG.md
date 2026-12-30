@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Selling courses, in test mode** (30 December 2026, experimental)
+- Give a course a price, share its link, and people can buy it and start reading with Biscuit CRM closed. ([guide](docs/courses-for-customers.md#selling-a-course))
+- Buyers become customers, get a confirmation by email, and can ask for their money back within 14 days of it.
+- **Only Stripe's test payments work for now.** Real ones are switched off until the refund wording and the tax have been checked.
+- **Deploy your members' area again** to try it.
+
 **A shared folder that needs permission again** (30 December 2026)
 - If your browser wants permission to use your team’s shared folder again, a notice on every screen now says you’re not getting each other’s changes. Before, only the Team sync screen did, so sharing could stop without anyone noticing.
 - The privacy page no longer says project dates are added to your calendar, because they aren’t.

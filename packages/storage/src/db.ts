@@ -728,6 +728,7 @@ export class BiscuitDB extends Dexie {
   customerCourses!: Table<import('./memberClient').OwnCourse, string>;
   courseAccess!: Table<import('./memberClient').CourseAccess, string>;
   courseGrants!: Table<import('./memberClient').CourseGrant, string>;
+  courseSales!: Table<import('./courseMoney').SoldCourse, string>;
   courseAsks!: Table<import('./memberClient').CourseAsk, string>;
   funnels!: Table<import('./funnels').Funnel, string>;
   reviewPlaces!: Table<import('./reviews').ReviewPlace, string>;
@@ -1142,6 +1143,10 @@ export class BiscuitDB extends Dexie {
     // What's gone wrong, why, and whether the fix worked (faults.ts).
     this.version(69).stores({
       faults: 'id, state'
+    });
+    // Courses people have bought (courseMoney.ts).
+    this.version(70).stores({
+      courseSales: 'id, contactId, courseId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
