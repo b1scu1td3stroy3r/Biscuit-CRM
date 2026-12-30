@@ -147,6 +147,10 @@ export interface InventoryItem {
   barcode?: string;
   /** Follow it by batch, or by each one's serial number (warehouse.ts). */
   tracks?: import('./warehouse').Tracks;
+  /** The shelf people pick it from, how low that can get, and what to fill it to (warehouseRounds.ts). */
+  pickPlace?: string;
+  pickMin?: number;
+  pickFill?: number;
   /** Customers with ordering switched on can order it in the portal (portalShop.ts). */
   offered?: boolean;
   /** A random name for it in the portal, so its stock code never goes there. */
@@ -666,6 +670,7 @@ export class BiscuitDB extends Dexie {
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   invoices!: Table<import('./invoicing').Invoice, string>;
+  goodsBack!: Table<import('./goodsBack').GoodsBack, string>;
   itItems!: Table<import('./itRegister').ItItem, string>;
   securityIncidents!: Table<import('./itRegister').Incident, string>;
   peopleChecklists!: Table<import('./peopleOps').PeopleChecklist, string>;
@@ -1128,6 +1133,10 @@ export class BiscuitDB extends Dexie {
       courseAccess: 'id, contactId, memberId',
       courseGrants: 'id, contactId, memberId, courseId',
       courseAsks: 'id'
+    });
+    // Things customers have sent back, until they've been looked at (goodsBack.ts).
+    this.version(68).stores({
+      goodsBack: 'id, status, orderId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
