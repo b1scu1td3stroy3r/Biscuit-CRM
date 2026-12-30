@@ -84,6 +84,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // What people are paid stays on the device that recorded it: a space is open to every department in it.
   { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
+  { entityType: 'projectCost', table: 'projectCosts', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // Claims and receipts are shared once they're sent for approval, never while they're being written.
   { entityType: 'expenseClaim', table: 'expenseClaims', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (c) => c.status === 'draft' },
   { entityType: 'expenseReceipt', table: 'expenseReceipts', key: 'text', isPrivate: (r) => !r.sent },
@@ -226,7 +227,7 @@ export function several(label: string): string {
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', socialPost: 'Social media post', socialPic: 'Picture for a post', website: 'Website', webPage: 'Website page', webPic: 'Website picture', happening: 'Event', guest: 'Event guest', tillShift: 'Till', tillSale: 'Till sale', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  courseSale: 'Course sale',
+  courseSale: 'Course sale', projectCost: 'Project’s costs',
   customerCourse: 'Course for customers', courseAccess: 'Way into a course', courseGrant: 'Somebody’s course', courseAsk: 'Request for a course link', funnel: 'Funnel', goodsBack: 'Goods sent back', fault: 'Fault', itItem: 'IT record', reviewPlace: 'Review page', reviewAsk: 'Review request', publicReview: 'Review', creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',

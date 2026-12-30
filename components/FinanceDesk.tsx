@@ -68,6 +68,8 @@ import CashFlowPanel from './CashFlowPanel';
 import AccountantPack from './AccountantPack';
 import AskBiscuit from './AskBiscuit';
 import BudgetsPanel from './BudgetsPanel';
+import ProjectCosts from './ProjectCosts';
+import WhatIf from './WhatIf';
 import CisPanel from './CisPanel';
 import ReportsPanel from './ReportsPanel';
 import IncomeTaxPanel from './IncomeTaxPanel';
@@ -115,7 +117,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates' | 'payroll';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'project_costs' | 'what_if' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates' | 'payroll';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -306,7 +308,7 @@ export default function FinanceDesk({
     await db.journalEntries.bulkAdd(entries);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'project_costs' | 'what_if' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return startOn && (ukTax() || !UK_ONLY.has(startOn)) ? startOn : 'dashboard';
@@ -978,6 +980,8 @@ export default function FinanceDesk({
       { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
       { id: 'cash_flow', label: 'Cash Flow', icon: TrendingUp },
       { id: 'budgets', label: 'Budgets', icon: PoundSterling },
+      { id: 'project_costs', label: 'Project costs', icon: Building2 },
+      { id: 'what_if', label: 'What if', icon: TrendingUp },
     ] },
     { label: 'Books and tax', tabs: [
       { id: 'ledger', label: 'Ledger', icon: FileSpreadsheet },
@@ -1737,6 +1741,8 @@ export default function FinanceDesk({
       {activeTab === 'cash_flow' && <CashFlowPanel />}
       {activeTab === 'assets' && <FixedAssets />}
       {activeTab === 'budgets' && <BudgetsPanel />}
+      {activeTab === 'project_costs' && <ProjectCosts />}
+      {activeTab === 'what_if' && <WhatIf />}
       {activeTab === 'reports' && <ReportsPanel />}
       {activeTab === 'cis' && <CisPanel />}
       {activeTab === 'income_tax' && <IncomeTaxPanel />}

@@ -30,7 +30,7 @@ describe('the list', () => {
     expect([...new Set(kinds.map(([, k]) => k).filter((k) => !/^[A-Z_]+$/.test(k) && !k.startsWith("'")))].sort()).toEqual(['SORTS[sort].type', 'kind', 'r.entityType', 'spec.entityType', 'type']);
   });
   it('keeps the books and bank details in Money', () => {
-    expect([...FOLDER_OF].filter(([, f]) => f === 'money').map(([k]) => k).sort()).toEqual(['bankLine', 'bankRule', 'bankVote', 'booksOnly', 'giftAidClaim', 'journalEntry', 'ledgerSharing', 'transaction']);
+    expect([...FOLDER_OF].filter(([, f]) => f === 'money').map(([k]) => k).sort()).toEqual(['bankLine', 'bankRule', 'bankVote', 'booksOnly', 'giftAidClaim', 'journalEntry', 'ledgerSharing', 'projectCost', 'transaction']);
   });
   it('stops at a kind it doesn’t know, rather than guess', () => { expect(() => folderOf('somethingNew')).toThrow(/folders\.ts/); expect(() => folderOf('constructor')).toThrow(); });
   it('is what every engine the app makes goes by', () => {

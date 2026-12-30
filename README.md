@@ -49,6 +49,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Expenses and mileage:** staff claim with a photo of the receipt, a manager approves, and the repayment matches the bank. Mileage at HMRC's approved rates.
   - **Receipts read for you:** fill in an expense or a supplier's bill from a photo, on your own computer.
   - **Time and budgets:** hours on customers' work turned into invoices, and monthly budgets against the ledger. See [time-budgets-receipts.md](docs/time-budgets-receipts.md).
+  - **Project costs and "what if":** what a whole project has cost against its price, and what a price rise, a new person or a lost customer would do to the next 12 months. See [project-costs-and-what-if.md](docs/project-costs-and-what-if.md).
   - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
   - **Subcontractors, CIS and reports:** tax held back under the Construction Industry Scheme, statements and the figures for the monthly return, and profit and loss or a balance sheet with periods side by side. See [cis-and-reports.md](docs/cis-and-reports.md).

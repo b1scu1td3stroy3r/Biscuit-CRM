@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Project costs, and "what if"** (30 December 2026)
+- Money → **Project costs**: add up the jobs, bills, expenses and time on a whole project, and see what's left of its price. ([guide](docs/project-costs-and-what-if.md))
+- It warns you before a project goes over what you expected, and says so if a cost is missing.
+- Money → **What if**: try a price rise, a lost customer, somebody new or a loan, and see the next 12 months with and without it.
+- Neither changes your books. No accountant has checked them yet.
+
 **Selling courses, in test mode** (30 December 2026, experimental)
 - Give a course a price, share its link, and people can buy it and start reading with Biscuit CRM closed. ([guide](docs/courses-for-customers.md#selling-a-course))
 - Buyers become customers, get a confirmation by email, and can ask for their money back within 14 days of it.

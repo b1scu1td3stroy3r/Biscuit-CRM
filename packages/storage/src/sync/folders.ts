@@ -12,6 +12,8 @@ export type Folder = 'everyone' | 'money';
 const MONEY = [
   'journalEntry', 'bankLine', 'ledgerSharing',
   'transaction', 'giftAidClaim',
+  // What's on a project, and what suppliers charged for it.
+  'projectCost',
   // Suppliers' bank details, and who confirmed them.
   'bankRule', 'bankVote', 'booksOnly',
 ];
