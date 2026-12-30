@@ -98,7 +98,7 @@ import { CreditNote, isRefundTo, KnownRefund, Refund, REFUND_CATEGORY, refundsKn
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { fetchHomeRate, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { NO_TAX, RATE_FROM, home, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, RATE_FROM, home, homeMoney, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
 
 /** What a supplier's bill was for, and what's held back from it. */
 /** Finance's screens that are only about the UK. */
@@ -922,8 +922,8 @@ export default function FinanceDesk({
       ['Gross Intake (Receivables)', `${homeSign()}${metrics.intake.toFixed(2)}`],
       ['Total Outgoings (Overheads & Payroll)', `${homeSign()}${metrics.outgoings.toFixed(2)}`],
       ['Carrier Shipping Deductions', `${homeSign()}${metrics.shippingCosts.toFixed(2)}`],
-      ['Net Settled Revenue', `${homeSign()}${metrics.netRevenue.toFixed(2)}`],
-      [`Money in less money out, with ${taxWord()}`, `${homeSign()}${metrics.operatingProfit.toFixed(2)}`],
+      ['Net Settled Revenue', homeMoney(metrics.netRevenue)],
+      [`Money in less money out, with ${taxWord()}`, homeMoney(metrics.operatingProfit)],
       ['', ''],
       ['TRANSACTION LEDGER BREAKDOWN', ''],
       ['Date', 'Type', 'Category', 'Reference', 'Counterparty', `Gross (${homeUnit()})`, `${TaxWord()} (${homeUnit()})`, `Net (${homeUnit()})`, 'Payment Method', 'Status']
@@ -1256,7 +1256,7 @@ export default function FinanceDesk({
             <DollarSign className="w-4 h-4 text-sky-400" />
           </div>
           <div className="text-2xl font-black text-sky-400 font-mono">
-            {homeSign()}{metrics.netRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {homeMoney(metrics.netRevenue)}
           </div>
           <p className="text-[11px] text-slate-500">Gross intake minus carrier logistics fees</p>
         </div>
@@ -1268,7 +1268,7 @@ export default function FinanceDesk({
             <TrendingUp className="w-4 h-4 text-purple-400" />
           </div>
           <div className={`text-2xl font-black font-mono ${metrics.operatingProfit >= 0 ? 'text-purple-300' : 'text-rose-400'}`}>
-            {homeSign()}{metrics.operatingProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {homeMoney(metrics.operatingProfit)}
           </div>
           <p className="text-[11px] text-slate-500">With {taxWord()}, so it isn’t your profit. See Reports for that</p>
         </div>
@@ -1935,7 +1935,7 @@ export default function FinanceDesk({
                   <PoundSterling className="w-4 h-4 text-emerald-400" />
                 </div>
                 <div className={`text-2xl font-black font-mono ${box5_netVatPayable >= 0 ? 'text-emerald-400' : 'text-sky-400'}`}>
-                  {homeSign()}{box5_netVatPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {homeMoney(box5_netVatPayable)}
                 </div>
                 <p className="text-[11px] text-slate-500">
                   {box5_netVatPayable >= 0 ? 'To pay HMRC for this quarter' : 'To claim back from HMRC'}
@@ -1972,47 +1972,47 @@ export default function FinanceDesk({
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 1</td>
                       <td className="py-3 px-4 font-sans text-slate-200">VAT due in the period on sales and other outputs</td>
-                      <td className="py-3 px-4 text-right text-emerald-400 font-bold">{homeSign()}{boxValues.box1.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-emerald-400 font-bold">{homeMoney(boxValues.box1)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 2</td>
                       <td className="py-3 px-4 font-sans text-slate-200">VAT due on goods bought from the EU into Northern Ireland. Biscuit CRM doesn’t work this out</td>
-                      <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{boxValues.box2.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-slate-400">{homeMoney(boxValues.box2)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40 bg-slate-950/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 3</td>
                       <td className="py-3 px-4 font-sans font-bold text-white">Total VAT due (sum of Box 1 and Box 2)</td>
-                      <td className="py-3 px-4 text-right text-emerald-400 font-bold">{homeSign()}{boxValues.box3.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-emerald-400 font-bold">{homeMoney(boxValues.box3)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 4</td>
                       <td className="py-3 px-4 font-sans text-slate-200">VAT reclaimed in the period on purchases and other inputs</td>
-                      <td className="py-3 px-4 text-right text-rose-400 font-bold">{homeSign()}{boxValues.box4.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-rose-400 font-bold">{homeMoney(boxValues.box4)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40 bg-purple-950/20 border-y border-purple-500/30">
                       <td className="py-3.5 px-4 font-bold text-purple-300">Box 5</td>
                       <td className="py-3.5 px-4 font-sans font-bold text-white">Net VAT to be paid to HMRC or reclaimed by you (Box 3 minus Box 4)</td>
-                      <td className="py-3.5 px-4 text-right font-black text-sm text-purple-200">{homeSign()}{boxValues.box5.toFixed(2)}</td>
+                      <td className="py-3.5 px-4 text-right font-black text-sm text-purple-200">{homeMoney(boxValues.box5)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 6</td>
                       <td className="py-3 px-4 font-sans text-slate-200">Total value of sales and all other outputs excluding any VAT</td>
-                      <td className="py-3 px-4 text-right text-slate-200">{homeSign()}{boxValues.box6.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-slate-200">{homeMoney(boxValues.box6)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 7</td>
                       <td className="py-3 px-4 font-sans text-slate-200">Total value of purchases and all other inputs excluding any VAT</td>
-                      <td className="py-3 px-4 text-right text-slate-200">{homeSign()}{boxValues.box7.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-slate-200">{homeMoney(boxValues.box7)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 8</td>
                       <td className="py-3 px-4 font-sans text-slate-200">Goods sold from Northern Ireland to the EU, without VAT. Biscuit CRM doesn’t work this out</td>
-                      <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{boxValues.box8.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-slate-400">{homeMoney(boxValues.box8)}</td>
                     </tr>
                     <tr className="hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-bold text-purple-300">Box 9</td>
                       <td className="py-3 px-4 font-sans text-slate-200">Goods bought from the EU into Northern Ireland, without VAT. Biscuit CRM doesn’t work this out</td>
-                      <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{boxValues.box9.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right text-slate-400">{homeMoney(boxValues.box9)}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -2889,7 +2889,7 @@ export default function FinanceDesk({
                 <div>
                   <div className="flex justify-between py-2 border-b border-slate-800 font-bold text-slate-100">
                     <span>1. TURNOVER / REVENUE</span>
-                    <span>{homeSign()}{statutoryMetrics.revenue.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
+                    <span>{homeMoney(statutoryMetrics.revenue)}</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-800 text-slate-400">
                     <span>2. COST OF SALES (COGS)</span>
@@ -2897,7 +2897,7 @@ export default function FinanceDesk({
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-700 font-bold text-emerald-400">
                     <span>GROSS PROFIT</span>
-                    <span>{homeSign()}{statutoryMetrics.grossProfit.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
+                    <span>{homeMoney(statutoryMetrics.grossProfit)}</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-800 text-slate-400 mt-2">
                     <span>3. ADMINISTRATIVE OVERHEADS</span>
@@ -2905,14 +2905,14 @@ export default function FinanceDesk({
                   </div>
                   <div className="flex justify-between py-3 border-t-2 border-slate-600 font-bold text-sm text-sky-400 mt-4">
                     <span>NET OPERATING SURPLUS / (DEFICIT)</span>
-                    <span>{homeSign()}{statutoryMetrics.netProfit.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
+                    <span>{homeMoney(statutoryMetrics.netProfit)}</span>
                   </div>
                 </div>
               ) : (
                 <div>
                   <div className="flex justify-between py-2 border-b border-slate-800 font-bold text-slate-100">
                     <span>CURRENT & FIXED ASSETS</span>
-                    <span>{homeSign()}{statutoryMetrics.assets.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
+                    <span>{homeMoney(statutoryMetrics.assets)}</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-800 text-slate-400">
                     <span>CURRENT LIABILITIES & CREDITORS</span>
@@ -2920,11 +2920,11 @@ export default function FinanceDesk({
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-700 font-bold text-emerald-400">
                     <span>TOTAL NET ASSETS</span>
-                    <span>{homeSign()}{statutoryMetrics.netAssets.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
+                    <span>{homeMoney(statutoryMetrics.netAssets)}</span>
                   </div>
                   <div className="flex justify-between py-3 border-t-2 border-slate-600 font-bold text-sm text-sky-400 mt-4">
                     <span>SHAREHOLDERS' FUNDS & RESERVES</span>
-                    <span>{homeSign()}{statutoryMetrics.shareholdersFunds.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
+                    <span>{homeMoney(statutoryMetrics.shareholdersFunds)}</span>
                   </div>
                 </div>
               )}

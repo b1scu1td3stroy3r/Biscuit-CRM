@@ -55,6 +55,12 @@ export interface TableSpec {
    * same thing anyway, and whose details to keep. Only used if one row fits.
    */
   matchAlso?: (mine: Row, theirs: Row) => 'ours' | 'theirs' | null;
+  /**
+   * Two computers can each make the same one, with the same ID, before they share
+   * anything. The first time they meet, neither is an edit of the other: if they
+   * differ, somebody is asked, rather than whoever shares last winning.
+   */
+  madeApart?: boolean;
   /** Made by Biscuit rather than a person, so it gives way to one that wasn't. */
   automatic?: (row: Row) => boolean;
   /** Records that must never leave the device, such as someone's wages. */
@@ -361,7 +367,8 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
       // instead of silently replacing a colleague's change.
       const now = engine.get(syncId);
       const missed = !forgotten && now && row.syncVersion && row.syncVersion !== now.version && (now.deleted || fingerprint(syncableData(spec, now.data)) !== row.syncHash);
-      const saved = engine.put(spaceId, spec.entityType, syncId, data, missed ? { basedOn: row.syncVersion } : {});
+      const apart = spec.madeApart && now && !now.deleted && !row.syncVersion;
+      const saved = engine.put(spaceId, spec.entityType, syncId, data, apart ? { basedOn: null } : missed ? { basedOn: row.syncVersion } : {});
       await local.update(keyOf(row), { syncHash: hash, syncVersion: saved.version });
       recorded++;
     }

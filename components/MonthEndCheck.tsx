@@ -48,7 +48,7 @@ export default function MonthEndCheck() {
   const ok = !!from && !!to && from <= to, says = typed(statement), out = says === undefined || !m ? 0 : (pence(says) - pence(m.bank.statement)) / 100;
   const run = async () => {
     setBusy(true); setNote('');
-    try { const r = await loadMonthEnd(from, to); setM(r); if (!r) setNote('Your team doesn’t share its accounts, so this computer only has some of them. Do this on the computer the books are kept on, or share the accounts in Team sync.'); } catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
+    try { const r = await loadMonthEnd(from, to); setM(r); if (!r) setNote('Your team doesn’t share its accounts, so each computer only has some of them and the check can’t run on any. Share the accounts in Team sync, then come back.'); } catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
   };
   const change = (a: string, b: string) => { setDates([a, b]); setM(null); };
