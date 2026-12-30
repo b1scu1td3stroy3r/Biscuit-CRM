@@ -104,6 +104,8 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Documents:** small files kept in Biscuit CRM and links to the rest in your own storage, with older versions and a warning before something runs out. See [documents-and-handbook.md](docs/documents-and-handbook.md).
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
+  - **Clocking in and swapping shifts:** hours against the rota for a manager to check, and swaps that change the rota once they're agreed. No location and no scores. See [rota.md](docs/rota.md#clocking-in).
+  - **Planned jobs and benefits:** what a new job would cost before you advertise it, and what staff get besides their pay. Pay, and who has what, are never shared by team sync. See [planned-jobs-and-benefits.md](docs/planned-jobs-and-benefits.md).
   - **Appraisals:** goals, feedback and a PDF to sign, kept on the manager's computer and never put in the team's shared space. See [people-and-management.md](docs/people-and-management.md#appraisals).
   - **Handbook:** how things are done, for staff only, with who's read what.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress. [Courses](docs/courses.md) with several lessons, six ready-made ones to start from, and certificates.

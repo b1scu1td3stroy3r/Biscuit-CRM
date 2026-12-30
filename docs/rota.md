@@ -32,4 +32,34 @@ Hours are worked out on [your business's clock](countries.md#time-zones), so a n
 
 Published shifts are shared in your team's space: the name, times, break, and where or what. Anyone who can open the space can read them, so don't put anything private in a shift's note.
 
-**Not yet:** people swapping shifts or saying when they're free, wages worked out from the rota, or a check of the 48-hour average over 17 weeks.
+## Swapping shifts
+
+Under **Your next shifts**, press **Ask to swap a shift** and choose anybody, or one person. A colleague can just do it, or give one of theirs in return. Whoever writes both people's rota then agrees it, after seeing the same warnings as above.
+
+- **The rota doesn't change until it's agreed.** Either of them can change their mind before that.
+- If either shift changes after they've said yes, it can't be agreed. They have to ask again.
+- Nobody agrees a swap they're part of, unless there's nobody else who could.
+- The reason is optional, and your team can read it, so don't put anything private in it.
+- Nobody's emailed. It shows on the Rota tab, once team sync has run.
+
+## Clocking in
+
+Employee Hub → **Clock in**. Press it when you start, for a break, and when you finish.
+
+- **Forgot?** After 16 hours Biscuit CRM asks when you really finished. It never guesses.
+- **Mistakes:** change the times, or add ones that were never clocked, with a reason. What it said before is kept, with who changed it.
+- **Managers** see everybody's week against the rota, put things right, and press **Check**. After that only a manager can change it, and it has to be checked again. Nobody checks their own hours, unless there's nobody else who could.
+- **For payroll** downloads the week, including anything that hasn't been checked, which it says. Biscuit CRM doesn't work out pay.
+
+It says how far from the rota somebody started or finished once it's more than 5 minutes. It doesn't score anybody.
+
+**Good to know**
+
+- It keeps times and nothing else: no location, no pictures. It can't tell where somebody was, or that it was them who pressed it.
+- Times come from that computer's own clock. If the clock's wrong, so are they.
+- Breaks are taken off the hours. Add them back in payroll if you pay for them.
+- Clocked times are shared with your team, like the rota. Tell people before you start using it, and say what it's for.
+
+The rules are in `clock.ts` and `shiftSwaps.ts` in `packages/storage/src` (db v74).
+
+**Not yet:** one shared screen for everybody to clock in on, people saying when they're free, wages worked out from the rota, or a check of the 48-hour average over 17 weeks.

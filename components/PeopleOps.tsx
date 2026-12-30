@@ -14,6 +14,8 @@ import {
 import { cancelChecklist, deleteCompliance, finishChecklist, saveCompliance, setItemNote, startChecklist, tickItem } from '../packages/storage/src/peopleOpsStore';
 import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/leaveSettings';
 import Recruitment from './Recruitment';
+import PlannedJobs from './PlannedJobs';
+import Benefits from './Benefits';
 import { hasAnything, ItItem, whatTheyHave } from '../packages/storage/src/itRegister';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
@@ -24,12 +26,12 @@ const stateStyle: Record<string, string> = {
   ok: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30', no_expiry: 'bg-slate-800 text-slate-300 border-slate-700',
 };
 
-export default function PeopleOps({ me, canHire, canContract }: { me: { name: string }; canHire: boolean; canContract: boolean }) {
+export default function PeopleOps({ me, canHire, canContract, seesPay = false }: { me: { name: string }; canHire: boolean; canContract: boolean; /** Planned jobs and benefits say what people are paid or given. */ seesPay?: boolean }) {
   const [staff, setStaff] = useState<EmployeeProfile[]>([]);
   const [lists, setLists] = useState<PeopleChecklist[]>([]);
   const [records, setRecords] = useState<ComplianceRecord[]>([]);
   const [leave, setLeave] = useState<LeaveRequest[]>([]);
-  const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies'>('checklists');
+  const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies' | 'planned' | 'benefits'>('checklists');
   const [items, setItems] = useState<ItItem[]>([]);
   const [error, setError] = useState('');
   const [start, setStart] = useState<{ kind: 'onboarding' | 'offboarding'; employeeId: string; date: string }>({ kind: 'onboarding', employeeId: '', date: addDays(today(), 7) });
@@ -92,11 +94,14 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
         <button aria-pressed={view === 'vacancies'} onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <UserPlus className="w-4 h-4" /> Vacancies
         </button>
+        {seesPay && ([['planned', 'Planned jobs'], ['benefits', 'Benefits']] as const).map(([id, name]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${view === id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>{name}</button>)}
       </div>
 
+      {view === 'planned' && seesPay && <PlannedJobs by={me.name} onVacancy={() => setView('vacancies')} />}
+      {view === 'benefits' && seesPay && <Benefits />}
       {view === 'vacancies' && <Recruitment by={me.name} canHire={canHire} canContract={canContract} />}
 
-      {view !== 'vacancies' && due.length > 0 && (
+      {(view === 'checklists' || view === 'compliance') && due.length > 0 && (
         <section aria-label="Needs attention" className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
           <h3 className="text-xs font-bold text-amber-200 flex items-center gap-1.5 mb-2"><AlertTriangle className="w-4 h-4" /> Needs attention ({due.length})</h3>
           <ul className="space-y-1 text-[11px]">
