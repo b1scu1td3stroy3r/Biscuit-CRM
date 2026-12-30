@@ -40,7 +40,7 @@ export function cleanCourse(raw: unknown): { course: CustomerCourse; problems: s
     if (x?.link && !link) problems.push(`The link in ${name} must start with https://.`);
     return l;
   });
-  const sold = r.sale ? cleanSale(r.sale) : null;
+  const sold = r.sale ? cleanSale(r.sale, undefined, cleanPlace(r.place)) : null;
   problems.push(...(sold?.problems ?? []));
   const course: CustomerCourse = { business: line(r.business, 120), title: line(r.title, 140), about: long(r.about, 1500), inOrder: r.inOrder === true, place: cleanPlace(r.place), lessons, ...(sold ? { sale: sold.sale } : {}) };
   if (!course.business) problems.push('Add your business name in Finance → Invoices → Settings, so people know whose course it is.');

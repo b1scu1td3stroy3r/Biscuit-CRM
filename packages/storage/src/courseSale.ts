@@ -45,10 +45,10 @@ export function payPage(url: unknown, live = LIVE_SALES): 'test' | 'live' | null
   // A business can have its own address for these.
   return live && /^https:\/\/[a-z0-9.-]+\/[\w/-]{6,200}$/i.test(u) ? 'live' : null;
 }
-export function cleanSale(raw: any, live = LIVE_SALES): { sale: CourseSale; problems: string[] } {
+export function cleanSale(raw: any, live = LIVE_SALES, place: Place = {}): { sale: CourseSale; problems: string[] } {
   const coin = cardCurrency(raw?.currency), [least, most] = ticketRange(coin ?? 'gbp'), price = Number.isInteger(raw?.price) ? raw.price : 0, days = raw?.days === null ? null : Number(raw?.days), url = line(raw?.privacyUrl, 500), problems: string[] = [];
   const sale: CourseSale = { price, currency: coin ?? 'gbp', days, vat: raw?.vat === true, seller: { address: long(raw?.seller?.address, 400), email: line(raw?.seller?.email, 200), phone: line(raw?.seller?.phone, 60) }, privacyUrl: /^https:\/\/[^\s"'<>]+$/.test(url) ? url : '', pay: payPage(raw?.pay, live) ? String(raw.pay) : '' };
-  const say = (n: number) => (n / 100).toLocaleString('en-GB', { style: 'currency', currency: sale.currency.toUpperCase() });
+  const say = (n: number) => sayer(place).money(n / 100, sale.currency.toUpperCase());
   if (!coin) problems.push('Courses can’t be sold in that currency yet.');
   else if (price < least || price > most) problems.push(`A course can cost from ${say(least)} to ${say(most)}.`);
   if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= MAX_DAYS)) problems.push('Say how many days they have it for, or choose for good.');

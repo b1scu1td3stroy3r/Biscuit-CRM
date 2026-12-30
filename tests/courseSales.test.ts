@@ -46,7 +46,7 @@ describe.skipIf(!sqlite)('selling a course', () => {
   };
   const forSale = async (over: Partial<OwnCourse> = {}) => publishCourse({ ...newCourse(), title: 'Tying knots', about: 'How to.', lessons: [{ ...newLesson(), title: 'Reef knot', body: 'SECRET-WORDS' }], sale: { price: 2400, days: 30, vatCode: 'standard', privacyUrl: '' }, ...over }, 'Jo', via, undefined, stripe);
   const cookieOf = (r: Response) => (r.headers.get('set-cookie') || '').split(';')[0];
-  const get = async (path: string, cookie = '') => { const r = await worker(new Request(HOST + path, { headers: { cookie } })); return { status: r.status, html: (await r.text()).replace(/<style[^]*?<\/style>/, ''), to: r.headers.get('location') }; };
+  const get = async (path: string, cookie = '') => { const r = await worker(new Request(HOST + path, { headers: { cookie } })); return { status: r.status, html: await r.text(), to: r.headers.get('location') }; };
   /** Fills in the form as a browser would, and gets as far as Stripe's address. */
   async function order(id: string, who = { name: 'Lee Buyer', email: 'lee@example.com' }, cookie = '') {
     const { html } = await get(`/buy/${id}`), shown = /name="shown" value="([^"]+)"/.exec(html)![1];
@@ -238,6 +238,8 @@ describe.skipIf(!sqlite)('selling a course', () => {
   it('won’t put one up that couldn’t be paid for', async () => {
     const sell = (over: any) => forSale({ sale: { price: 2400, days: 30, vatCode: 'standard', privacyUrl: '', ...over } });
     await expect(sell({ price: 5 })).rejects.toThrow('from £1.00 to £1,000.00'); await expect(sell({ days: 0 })).rejects.toThrow('how many days'); await expect(sell({ privacyUrl: 'http://x' })).rejects.toThrow('https://');
+    // Written the way the business's own country writes money.
+    expect(cleanSale({ price: 5, currency: 'eur', days: null }, false, { country: 'IE', currency: 'EUR' }).problems[0]).toContain('€1.00');
     env = { PUBLISH_TOKEN: TOKEN }; await expect(forSale()).rejects.toThrow('can’t hear from Stripe');
     env = { PUBLISH_TOKEN: TOKEN, STRIPE_WEBHOOK_SECRET: WH }; const old = (async (u: string, i: any) => (u.endsWith('/api/stripe') ? new Response('{"error":"Not found."}', { status: 404 }) : via(u, i))) as typeof fetch;
     await expect(publishCourse({ ...newCourse(), title: 'T', lessons: [{ ...newLesson(), title: 'a', body: 'b' }], sale: { price: 2400, days: null, vatCode: 'standard', privacyUrl: '' } }, 'Jo', old, undefined, stripe)).rejects.toThrow('older version');
