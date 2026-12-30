@@ -486,9 +486,10 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       } else {
         delete incoming.id;
       }
-      await local.add(incoming);
+      const key = await local.add(incoming);
+      if (incoming.id == null && key != null) incoming.id = key;
       // Two people's copies of one thing can arrive together, so the second has to find the first.
-      const m = spec.key === 'text' ? matchOf(incoming) : null;
+      const m = keyOf(incoming) != null ? matchOf(incoming) : null;
       if (m && !byMatch.has(m)) byMatch.set(m, incoming);
       meta.known[r.id] = true;
       applied.added++;
@@ -544,10 +545,13 @@ export function buildRefIndex(rowsByType: Record<string, Row[]>): RefIndex {
     const b = new Map<string, unknown>();
     for (const r of rows) {
       if (!r.syncId || r.id == null || r.isDeleted) continue;
-      a.set(String(r.id), r.syncId);
+      const aliases: string[] = Array.isArray(r.syncAliases) ? r.syncAliases : [];
+      // Somebody added on two computers has two IDs. Every computer has to use the same one in
+      // links to them, or each would correct the other's for ever, so it's the first in order.
+      a.set(String(r.id), aliases.reduce((x, y) => (y < x ? y : x), r.syncId as string));
       b.set(r.syncId, r.id);
       // A teammate's record for the same person points here too.
-      if (Array.isArray(r.syncAliases)) for (const alias of r.syncAliases) if (!b.has(alias)) b.set(alias, r.id);
+      for (const alias of aliases) if (!b.has(alias)) b.set(alias, r.id);
     }
     toSync.set(type, a);
     toLocal.set(type, b);

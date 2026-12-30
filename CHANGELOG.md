@@ -14,6 +14,11 @@
 - Money → **What if**: try a price rise, a lost customer, somebody new or a loan, and see the next 12 months with and without it.
 - Neither changes your books. No accountant has checked them yet.
 
+**Team sync: somebody added on two computers before sharing** (30 December 2026)
+- If the same person was on two computers’ rosters before they started sharing, those computers no longer keep re-sending every quote, task, leave request and board that names them, once a minute. It used up storage requests and could turn an ordinary deletion into a question about two versions.
+- Somebody who joins that team later no longer gets that person on their roster twice.
+- Everyone needs to reload Biscuit CRM to stop the re-sending.
+
 **Courses: pictures, files, questions and certificates** (30 December 2026, experimental)
 - Lessons can have a picture, files to download, and a question to get right before moving on. ([guide](docs/courses-for-customers.md))
 - Customers can ask you about a lesson. It arrives as a support ticket.
