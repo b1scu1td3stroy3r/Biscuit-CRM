@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Courses for customers** (30 December 2026, experimental)
+- Marketing → **Courses**: write a course or a guide, choose which customers can open it and for how long, and see which lessons they've finished. ([guide](docs/courses-for-customers.md))
+- Customers read it on a private page and sign in with a link you email them, so there's no password.
+- You can start from a course written for staff.
+- It says so if what's online isn't what you published.
+- It needs a members' area on your own free Cloudflare account. You can't charge for a course yet.
+
 **“Ask about your money” understands “can I cover my bills”** (29 December 2026)
 - Questions like can I cover my bills, can we afford the wages, or can I pay my suppliers now get the cash-flow answer, instead of being turned away.
 
