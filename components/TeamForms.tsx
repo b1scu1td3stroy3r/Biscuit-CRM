@@ -11,13 +11,14 @@ import type { ApprovalRequest } from '../packages/storage/src/approvals';
 import { decideApproval } from '../packages/storage/src/approvals';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
-import { asking, askOf, canCount, formProblem, inTheWay, MAX_STEPS, Question, RANK_LABEL, readAnswers, sayWho, Step, TeamForm, Who } from '../packages/storage/src/teamForms';
+import { asking, askOf, canAskOutside, canCount, formProblem, inTheWay, MAX_STEPS, Question, RANK_LABEL, readAnswers, sayWho, Step, TeamForm, Who } from '../packages/storage/src/teamForms';
 import { deleteTeamForm, FormHere, FormsData, loadForms, formOn, saveTeamForm, sendForm, Standing, standing, takeBack } from '../packages/storage/src/teamFormStore';
 import { runBoardRules } from '../packages/storage/src/boardRules';
 import { canApprove, refTo } from '../packages/storage/src/workBoardStore';
 import { Field, Ref, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 
 import { inGroup, isLocked } from '../packages/storage/src/privateApps';
+import { canOpenForms, OpenForm, sendOutside } from '../packages/storage/src/outsideFormStore';
 import { ClashNote, Padlock } from './PrivateApps';
 import { Photos } from './BoardPhotos';
 import { cleanPics, picsIn } from '../packages/storage/src/boardPics';
@@ -25,6 +26,7 @@ import { dropPics } from '../packages/storage/src/boardPicStore';
 import { isLinkType, LinkType } from '../packages/storage/src/boardLinks';
 import { refToRow } from '../packages/storage/src/boardLinkStore';
 import { BoardScope, scopeLabel } from '../packages/storage/src/whiteboard';
+import { syncSoon } from '../packages/storage/src/sync/teamSync';
 import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-slate-100 focus:border-amber-400 focus:outline-hidden sm:text-sm';
@@ -34,6 +36,7 @@ const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const uk = (at: string) => at.slice(0, 10).split('-').reverse().join('/');
+const names = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] ?? '');
 const TONE: Record<Standing['state'], string> = { none: 'text-slate-400', waiting: 'text-amber-300', agreed: 'text-emerald-300', refused: 'text-rose-300', back: 'text-slate-400' };
 
 export default function TeamForms({ me, onBoards }: { me: EmployeeProfile | null; onBoards: () => void }) {
@@ -45,6 +48,8 @@ export default function TeamForms({ me, onBoards }: { me: EmployeeProfile | null
   if (!d) return <p className="text-sm text-slate-400">Loading forms…</p>;
   const here = d.forms.find((f) => f.form.id === open);
   if (here) return <Fill key={here.form.id} me={me} h={here} people={d.people} onClose={(t) => { setOpen(null); setSaid(t ?? ''); }} />;
+  const out = d.open.find((f) => f.key === open);
+  if (out) return <Fill key={out.key} me={me} h={{ form: out.form, board: out.board, problem: null, lists: {} }} outside={out} people={d.people} onClose={(t) => { setOpen(null); setSaid(t ?? ''); }} />;
   return (
     <section aria-label="Forms" className="max-w-3xl space-y-5 text-slate-100">
       <div><h1 className="text-xl font-bold">Forms</h1><p className="text-xs text-slate-400">Checks, requests and reports for your team.</p></div>
@@ -53,8 +58,14 @@ export default function TeamForms({ me, onBoards }: { me: EmployeeProfile | null
       <div className="space-y-2">
         {d.forms.length > 0 && <h2 className="text-sm font-bold">Fill one in</h2>}
         <ul className="grid gap-2 sm:grid-cols-2">{d.forms.map(({ form, problem }) => <li key={form.id}><button disabled={!!problem} onClick={() => { setSaid(''); setOpen(form.id); }} className={`${card} flex h-full w-full items-start gap-3 text-left enabled:hover:border-amber-400 disabled:opacity-60`}><ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" /><span><span className="block text-sm font-bold">{form.name}{isLocked(form.scope) && <> <Padlock /></>}</span>{form.about && <span className="block text-xs text-slate-400">{form.about}</span>}{problem && <span className="block text-xs text-amber-300">Needs putting right on its board first.</span>}</span></button></li>)}</ul>
-        {!d.forms.length && <div className={`${card} space-y-3 text-sm`}><p>No forms yet. Make one from a board: open it, press <b>Forms</b>, and choose what to ask. Each one sent becomes an item there.</p><button onClick={onBoards} className={`${btn} bg-amber-500 text-slate-950`}>Go to Boards</button></div>}
+        {!d.forms.length && !d.open.length && <div className={`${card} space-y-3 text-sm`}><p>No forms yet. Make one from a board: open it, press <b>Forms</b>, and choose what to ask. Each one sent becomes an item there.</p><button onClick={onBoards} className={`${btn} bg-amber-500 text-slate-950`}>Go to Boards</button></div>}
       </div>
+      {d.open.length > 0 && <div className="space-y-2">
+        <h2 className="text-sm font-bold">Send in private</h2>
+        <p className="text-xs text-slate-400">These go to a few people. Nobody else can read what you send.</p>
+        <ul className="grid gap-2 sm:grid-cols-2">{d.open.map((f) => <li key={f.key}><button onClick={() => { setSaid(''); setOpen(f.key); }} className={`${card} flex h-full w-full items-start gap-3 text-left hover:border-amber-400`}><ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" /><span className="min-w-0"><span className="block break-words text-sm font-bold">{f.form.name} <Padlock /></span>{f.form.about && <span className="block break-words text-xs text-slate-400">{f.form.about}</span>}<span className="block break-words text-xs text-slate-400">Read by {names(f.readers)}</span></span></button></li>)}</ul>
+      </div>}
+      {d.uncollected.length > 0 && <p className="text-xs text-slate-400">Sent in private and not collected yet: {d.uncollected.length}, sent {[...new Set(d.uncollected.map(uk))].join(', ')}. It’s collected when someone who can read it next opens Biscuit CRM. Open Biscuit CRM here now and then until this has gone, in case it needs sending again.</p>}
       {d.sent.length > 0 && <div className={card}><h2 className="text-sm font-bold">What you’ve sent</h2><ul className="mt-1 divide-y divide-slate-800 text-sm">{d.sent.map((s) => <Sent key={s.item.id} s={s} me={me} />)}</ul></div>}
     </section>
   );
@@ -118,7 +129,7 @@ export function ItemStanding({ item, me, people }: { item: WorkItem; me: Employe
 
 // ------------------------------------------------------------- filling it in
 
-function Fill({ me, h, people, onClose }: { me: EmployeeProfile; h: FormHere; people: EmployeeProfile[]; onClose: (said?: string) => void }) {
+function Fill({ me, h, outside, people, onClose }: { me: EmployeeProfile; h: FormHere; /** In a private app this person isn't in. */ outside?: OpenForm; people: EmployeeProfile[]; onClose: (said?: string) => void }) {
   const [id] = useState(newRecordId);
   const [title, setTitle] = useState(''), [a, setA] = useState<Record<string, unknown>>({}), [tried, setTried] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -131,6 +142,7 @@ function Fill({ me, h, people, onClose }: { me: EmployeeProfile; h: FormHere; pe
     setTried(true); setError('');
     if (bad.size || (form.title && !title.trim())) return setError('Some answers still need looking at.');
     setBusy(true);
+    if (outside) { try { await sendOutside(outside.key, title, a); syncSoon(0); onClose('Sent, and locked. You can’t open it again from here, so if you need a record, keep your own.'); } catch (e) { setError(why(e)); setBusy(false); } return; }
     try { await sendForm(me, { id, formId: form.id, title, answers: a }); runBoardRules(me).catch(() => {}); onClose(form.steps.length ? 'Sent. You can see who’s agreed it below.' : 'Sent. Thank you.'); } catch (e) { setError(why(e)); setBusy(false); }
   };
   const ask = (text: string, need?: boolean) => <>{text}{need && <span className="text-slate-400"> (needed)</span>}</>;
@@ -138,12 +150,24 @@ function Fill({ me, h, people, onClose }: { me: EmployeeProfile; h: FormHere; pe
     <form aria-label={form.name} noValidate onSubmit={(e) => { e.preventDefault(); send(); }} className="max-w-xl space-y-5 text-slate-100">
       <button type="button" onClick={leave} className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ChevronLeft className="h-3.5 w-3.5" /> All forms</button>
       <div><h1 className="text-xl font-bold">{form.name}</h1>{form.about && <p className="text-sm text-slate-400">{form.about}</p>}</div>
+      {outside && <WhoGets f={outside} />}
       {form.title && <label className="block space-y-1.5 text-sm font-semibold">{ask(form.title, true)}<input className={input} maxLength={200} value={title} onChange={(e) => { setError(''); setTitle(e.target.value); }} />{tried && !title.trim() && <span className="block text-xs font-normal text-rose-300">This one’s needed.</span>}</label>}
       {shown.map(({ q, f }) => <Answer key={f.id} f={f} text={ask(askOf(q, f), q.must)} name={askOf(q, f)} help={q.help} v={a[f.id]} put={(v) => put(f.id, v)} people={people} contacts={contacts} list={h.lists[f.id]} bad={tried ? bad.get(f.id) : undefined} onError={setError} />)}
       {form.steps.length > 0 && <p className="text-xs text-slate-400">Goes to {form.steps.map((s) => sayWho(s.who).replace(/^(Their|A) /, (x) => (x === 'Their ' ? 'your ' : 'a '))).join(', then ')} to agree{form.steps.some((s) => s.over) ? ', depending on your answers' : ''}.</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button disabled={busy} className={`${btn} !px-6 !py-3 !text-sm bg-emerald-500 text-slate-950`}>Send</button><button type="button" onClick={leave} className={quiet}>Cancel</button></div>
     </form>
+  );
+}
+
+/** What someone needs to know before they write anything. */
+function WhoGets({ f }: { f: OpenForm }) {
+  return (
+    <section aria-label="Who can read this" className="space-y-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 text-xs text-slate-300">
+      <p><b className="text-emerald-200">Only {names(f.readers)} can read what you send.</b> They’ll see it’s from you. {f.by} made this form.</p>
+      <p>It’s locked before it leaves this computer. Someone who looks in your team’s shared folder could tell that you’ve sent something, and when, but not what it says or who it’s for. They might guess.</p>
+      {!f.sure && <p className="text-amber-200">Your shared folder can’t prove who anyone is. If it matters, ask {f.by} in person whether they made this form.</p>}
+    </section>
   );
 }
 
@@ -178,9 +202,9 @@ export function BoardForms({ me, board, people, scopes }: { me: EmployeeProfile;
   const fresh = (): TeamForm => ({ id: newRecordId(), boardId: board.id, name: '', scope: board.scope, questions: [], steps: [], updatedAt: '', updatedBy: '' });
   return (
     <section aria-label="Forms for this board" className={`${card} space-y-3`}>
-      <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-bold">Forms</h3><p className="text-xs text-slate-400">{isLocked(board.scope) ? 'A quick way to add to this board. This app is private, so only its group can fill them in, agree them or see that they’re there.' : 'A quick way for people to add to this board, even if they can’t open it. They fill them in under Forms, which works well on a phone.'}</p></div><button onClick={() => setEdit(fresh())} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New form</button></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-bold">Forms</h3><p className="text-xs text-slate-400">{isLocked(board.scope) ? 'A quick way to add to this board. This app is private, so only its group can fill them in, unless you let other people send one.' : 'A quick way for people to add to this board, even if they can’t open it. They fill them in under Forms, which works well on a phone.'}</p></div><button onClick={() => setEdit(fresh())} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New form</button></div>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      <ul className="divide-y divide-slate-800 text-sm">{forms.map((f) => { const bad = formProblem(f, board); return <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><b>{f.name}</b>{isLocked(board.scope) && <ClashNote id={f.id} />}<span className="block text-xs text-slate-400">{f.questions.length} {f.questions.length === 1 ? 'question' : 'questions'}, for {scopeLabel(f.scope, people)}{f.steps.length ? `. Agreed by ${f.steps.map((s) => sayWho(s.who).toLowerCase()).join(', then ')}` : ''}</span>{bad && <span className="block text-xs text-amber-300">{bad}</span>}</span><span className="flex gap-2"><button onClick={() => setEdit(f)} className={quiet}>Change</button><button aria-label={`Delete ${f.name}`} onClick={() => { if (confirm(`Delete “${f.name}”? What’s been sent stays on the board.`)) deleteTeamForm(me, f.id).catch((e) => setError(why(e))); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button></span></li>; })}</ul>
+      <ul className="divide-y divide-slate-800 text-sm">{forms.map((f) => { const bad = formProblem(f, board); return <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><b>{f.name}</b>{isLocked(board.scope) && <ClashNote id={f.id} />}<span className="block text-xs text-slate-400">{f.questions.length} {f.questions.length === 1 ? 'question' : 'questions'}, {f.open ? 'and people outside can send it, ' : ''}for {scopeLabel(f.scope, people)}{f.steps.length ? `. Agreed by ${f.steps.map((s) => sayWho(s.who).toLowerCase()).join(', then ')}` : ''}</span>{bad && <span className="block text-xs text-amber-300">{bad}</span>}</span><span className="flex gap-2"><button onClick={() => setEdit(f)} className={quiet}>Change</button><button aria-label={`Delete ${f.name}`} onClick={() => { if (confirm(`Delete “${f.name}”? What’s been sent stays on the board.`)) deleteTeamForm(me, f.id).catch((e) => setError(why(e))); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button></span></li>; })}</ul>
     </section>
   );
 }
@@ -205,6 +229,11 @@ function FormEditor({ me, board, people: everyone, scopes, start, onClose }: { m
         <label className="space-y-1">What it’s for (optional)<input className={small} maxLength={300} value={f.about ?? ''} onChange={(e) => set({ about: e.target.value })} /></label>
         <label className="space-y-1">Ask for a title (optional)<input className={small} maxLength={100} placeholder="What do you need? Empty uses their name and the day" value={f.title ?? ''} onChange={(e) => set({ title: e.target.value })} /></label>
       </div>
+      {(canOpenForms(board.scope, me) || f.open) && <div className="space-y-1 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">
+        <label className="flex min-h-6 items-center gap-2 font-bold"><input type="checkbox" className="h-4 w-4" disabled={!canOpenForms(board.scope, me)} checked={!!f.open} onChange={(e) => set({ open: e.target.checked || (start.open === undefined ? undefined : false) })} /> Let people outside the group send this</label>
+        <p className="text-slate-400">They can send it, but can’t read anything, including what they’ve sent. Good for “Report a concern”.</p>
+        {f.open && <p className="text-amber-200">Everyone in the business will see the form’s name, what it’s for, its questions and who’s in the group. Read them through before you save.{asked.some((q) => !canAskOutside(field(q.field)!)) ? ` People outside won’t be asked: ${asked.filter((q) => !canAskOutside(field(q.field)!)).map((q) => askOf(q, field(q.field)!)).join(', ')}.` : ''}</p>}
+      </div>}
       <div className="space-y-2">
         <h4 className="text-xs font-bold">Questions</h4>
         <ol className="space-y-2">{asked.map((q, n) => { const x = field(q.field)!, before = asked.slice(0, n).map((y) => field(y.field)!).filter((y) => y.type === 'tick' || (y.type === 'status' && y.options?.length)), on = q.when && field(q.when.field), at = `Question ${n + 1}`; return (

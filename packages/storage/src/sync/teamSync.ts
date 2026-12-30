@@ -54,6 +54,7 @@ import { loadLocks } from '../locks';
 import { stripAll } from '../costs';
 import { isLocked } from '../privateApps';
 import { followPrivateApps } from '../privateAppStore';
+import { followOutsideForms } from '../outsideFormStore';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
 import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
 import { CHAT_TYPES } from './privateChannels';
@@ -851,6 +852,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ({ locks } = r);
         tables = shared(withoutLocked(SYNCED_TABLES, locks, r.costs));
         if (await followPrivateApps(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Private apps couldn’t be followed this time:', e); return false; })) r.changed = true;
+        if (await followOutsideForms(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Forms from outside a private app couldn’t be followed this time:', e); return false; })) r.changed = true;
         if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);

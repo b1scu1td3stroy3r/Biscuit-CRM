@@ -81,7 +81,7 @@ Each is its own pull request, and useful without the next.
 2. **Columns that work something out, and rules** (built)**.**
 3. **Links to jobs, suppliers and stock** (built)**,** and what's on boards shown on the record itself, customers included.
 4. **Photos, and saving an app as a file** (built)**.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
-5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). [Private apps](private-apps.md) are locked, and the first part is built. Shared folders are kept for the departments of [bigger companies](groups-and-bigger-companies.md).
+5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). [Private apps](private-apps.md) are locked, and built, but experimental. Shared folders are kept for the departments of [bigger companies](groups-and-bigger-companies.md).
 
 **Left out:** drag-and-drop page layouts, typed formulas, scripts, a shop for other people's apps, and automations that run while Biscuit CRM is closed. That last one needs a server, so it belongs with the plan for two-way email and texts.
 

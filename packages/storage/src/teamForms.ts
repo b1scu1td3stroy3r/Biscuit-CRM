@@ -39,6 +39,8 @@ export interface TeamForm {
   steps: Step[];
   /** The choice to make on the board once it's been decided. */
   outcome?: { field: string; yes: string; no: string };
+  /** In a private app: people outside its group can send it, but not read anything (outsideFormStore.ts). False once they've been stopped, so what's already on its way still has somewhere to go. */
+  open?: boolean;
   createdById?: number;
   updatedAt: string;
   updatedBy: string;
@@ -70,8 +72,12 @@ export function cleanTeamForm(x: any): TeamForm | null {
     .map((q: any): Question => ({ field: q.field, ...(text(q.ask, 200) ? { ask: text(q.ask, 200) } : {}), ...(text(q.help, 300) ? { help: text(q.help, 300) } : {}), ...(q.must === true ? { must: true } : {}), ...(q.when && goodId(q.when.field) && goodId(q.when.is) ? { when: { field: q.when.field, is: q.when.is } } : {}) }));
   const o = x.outcome;
   return { id: x.id, boardId: x.boardId, name: text(x.name, 80) || 'Untitled form', about: text(x.about, 300) || undefined, scope: x.scope, questions, title: text(x.title, 100) || undefined, steps,
-    ...(o && [o.field, o.yes, o.no].every(goodId) ? { outcome: { field: o.field, yes: o.yes, no: o.no } } : {}), createdById: x.createdById, updatedAt: text(x.updatedAt, 40), updatedBy: text(x.updatedBy, 200) };
+    ...(o && [o.field, o.yes, o.no].every(goodId) ? { outcome: { field: o.field, yes: o.yes, no: o.no } } : {}), ...(typeof x.open === 'boolean' && isLocked(x.scope) ? { open: x.open } : {}), createdById: x.createdById, updatedAt: text(x.updatedAt, 40), updatedBy: text(x.updatedBy, 200) };
 }
+
+/** What somebody outside a private app can be asked. Not a photo, whose key goes on the item, or anything with a list of names from inside. */
+const OUTSIDE: Field['type'][] = ['text', 'notes', 'number', 'money', 'hours', 'percent', 'date', 'tick', 'status', 'person', 'link'];
+export const canAskOutside = (f: Field) => OUTSIDE.includes(f.type);
 
 const fieldOf = (b: Pick<WorkBoard, 'fields'>, id: string) => b.fields.find((f) => f.id === id);
 export const askOf = (q: Question, f: Field) => q.ask || f.name;
@@ -88,6 +94,11 @@ export function formProblem(form: TeamForm, b: Pick<WorkBoard, 'fields' | 'scope
     const from = asked.findIndex((x) => x.field === q.when!.field), f = fieldOf(b, q.when.field), name = askOf(q, fieldOf(b, q.field)!);
     if (from < 0 || from >= n) return `“${name}” depends on a question that has to come before it.`;
     if (f!.type === 'status' ? !f!.options?.some((o) => o.id === q.when!.is) : f!.type !== 'tick' || !['yes', 'no'].includes(q.when.is)) return `Choose which answer means “${name}” is asked.`;
+  }
+  if (form.open) {
+    const cant = asked.filter((q) => !canAskOutside(fieldOf(b, q.field)!)), needed = cant.find((q) => q.must);
+    if (needed) return `“${askOf(needed, fieldOf(b, needed.field)!)}” can’t be asked outside the group, so it can’t be one they must answer.`;
+    if (cant.length === asked.length && !form.title) return 'Ask something people outside the group can answer: words, numbers, dates, choices, ticks or a colleague.';
   }
   for (const [n, s] of form.steps.entries()) {
     if (!s.over) continue;
