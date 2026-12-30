@@ -148,6 +148,7 @@ import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
 import LongList from './LongList';
 import SignOutEverywhere, { OPEN_SIGN_OUT_EVERYWHERE } from './SignOutEverywhere';
+import { KeepOffline } from './OpenOffline';
 import SaveTrouble, { NewerBiscuit } from './SaveTrouble';
 import { ScreenGuard } from './SafetyNet';
 import DisconnectedBanner from './DisconnectedBanner';
@@ -1985,6 +1986,7 @@ function Dashboard() {
 
       {!isSample() && <SignOutEverywhere onSignOut={handleSignOut} />}
       <NewerBiscuit />
+      <KeepOffline />
       <SaveTrouble />
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />

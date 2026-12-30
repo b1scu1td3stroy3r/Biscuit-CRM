@@ -32,6 +32,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 
 ## What it does
 
+- **Opens with no connection:** your records and Biscuit CRM itself are kept on your computer, so it opens when the internet's down. See [offline.md](docs/offline.md).
 - **Sales and customers:** pipeline from lead to customer service, company details from Companies House with warnings before you give credit, sales templates, projects (Kanban and Gantt).
   - **Lead scores:** hot when they've had the price, said they'll order and have no objections; warm or cold from calls, quotes, past purchases and source, with every point explained.
   - **Sales forecast:** what's agreed, likely and the most it could be over three months, at the rate your own quotes are accepted. No rate is made up when there aren't enough answers.

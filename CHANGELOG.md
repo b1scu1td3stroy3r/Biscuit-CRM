@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Opens with no connection** (30 December 2026)
+- Biscuit CRM keeps a copy of itself on your computer, so it opens when the internet or the site is down. Emails, team sync and online backups wait until you're back. ([guide](docs/offline.md))
+- It needs opening once with a connection first. You can turn it off under Backups.
+
 **Company goals, how work flows, and booking rooms and kit** (30 December 2026)
 - Employee Hub → **My goals**: goals for the company and each team, with people's own under the ones they help with. ([guide](docs/goals.md))
 - Employee Hub → **How work flows**: write the steps and who does them, and Biscuit CRM draws it, with how long it takes. ([guide](docs/how-work-flows.md))

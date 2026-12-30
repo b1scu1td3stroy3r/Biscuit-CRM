@@ -81,6 +81,7 @@ export default function Privacy() {
         <li><strong>Google or Microsoft sign-in,</strong> and which extra permissions you turned on: up to 180 days from when they were last renewed.</li>
         <li><strong>HMRC sign-in,</strong> and your own HMRC application if you add one: up to 18 months, as long as HMRC&apos;s own permission lasts.</li>
         <li><strong>Your Stripe key,</strong> if you connect one: 180 days. Stripe may set its own cookies to prevent fraud when you open a payment form.</li>
+        <li><strong>Biscuit CRM itself:</strong> a copy of its program files, so it opens with no connection. There&apos;s nothing about you in it, and you can turn it off under Backups.</li>
         <li><strong>Browser storage:</strong> your records and settings, and which version of the terms you agreed to and when, until you remove them. I don&apos;t get a copy unless you send me your receipt.</li>
       </ul>
 

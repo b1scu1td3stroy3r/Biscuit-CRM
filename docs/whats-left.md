@@ -17,7 +17,7 @@ A list of about 130 things other business systems do was checked against the cod
 | 7. Marketing | *Built:* [quizzes and calculators that bring in leads, partners paid for sales](marketing.md#quizzes-and-calculators), [points and levels for customers](loyalty.md#points), and [what adverts cost against what they brought in](marketing.md#adverts) | Results, forms |
 | 8. Planning | *Built:* [goals that run from the company to a team to a person](goals.md), [drawing how work flows](how-work-flows.md), [booking kit and rooms](rooms-and-kit.md) | Goals, whiteboard, workload |
 | 9. Groups | Accounts for a group of companies, with sales between them taken out | [Head office](head-office.md). Needs an accountant's answers first |
-| 10. Works with no connection from the start | Biscuit CRM keeps working when the connection drops, but the page itself needs one to open | Everything's already stored on the computer |
+| 10. Works with no connection from the start | *Built:* [it opens with the internet down](offline.md) | Everything's already stored on the computer |
 
 ## Can't be done free, or safely, as asked
 
