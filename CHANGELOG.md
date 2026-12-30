@@ -10,6 +10,11 @@
 - Half a penny in project costs is rounded up.
 - **Everyone needs to reload Biscuit CRM** for the first two.
 
+**Quizzes, calculators, partners, points and levels** (30 December 2026)
+- Marketing → Website forms: **New quiz** gives people a result, and **New calculator** gives them an estimate. Both bring in leads. **Deploy your relay again** to use them. ([guide](docs/marketing.md#quizzes-and-calculators))
+- Marketing → **Partners**: people you pay a share of what the customers they send go on to pay. Each has a link of their own, and a director agrees each month. ([guide](docs/marketing.md#partners))
+- **Loyalty:** points to spend instead of a code, and levels such as Silver and Gold. ([guide](docs/loyalty.md#points))
+- Website forms can ask for a number.
 **Private forms anyone can send** (30 December 2026, experimental)
 - A form in a private app can be opened to people outside its group, for something like "Report a concern". They can send it, but can't read anything. ([guide](docs/private-apps.md#forms-from-people-outside))
 - It's locked before it leaves their computer, and not even that computer can open it again.

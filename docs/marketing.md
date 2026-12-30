@@ -37,6 +37,20 @@ Under UK data protection law people can object to being picked out for marketing
 
 There's no picture puzzle for bots, no file uploads, and no way to change the page's layout. Someone determined could still use up a form's 200 a day.
 
+## Quizzes and calculators
+
+**Website forms → New quiz** or **New calculator** makes a form that gives people something back: a result, or an estimate. They see it after they press the button, and it comes to you with their enquiry.
+
+- **A quiz:** give each choice some points, then write up to six results and how many points each one starts from. People never see the points.
+- **A calculator:** a starting price, a price for each one of a number they type (such as square metres), and what each choice adds in money or as a percentage. Money is added up first, then the percentages. Figures are shown to the nearest whole pound, or your own currency, and can be a range.
+- **Try it** in the editor uses the same sums as the live page.
+- **Anybody can work your prices out** by trying different answers, so don't put in any you'd keep to yourself.
+- **Say what an estimate is.** You have to write something under it. If you sell to the public, the price has to include VAT. Biscuit CRM can't check that what you've written is fair or true.
+- **On your page and in funnels:** both work. In a funnel, people see the result, then press **Carry on**.
+- A quiz or calculator can't have live chat, bookings or a second version as well.
+
+It needs the latest relay: [deploy it again](../workers/webhook-relay/README.md#deploy) first. Biscuit CRM won't publish one to an older relay, because people would answer and never be told the result.
+
 ## Trying two versions of a form
 
 Tick **Try two versions** on a website form to find out which brings in more enquiries. Version B starts as a copy: change its heading, introduction, reasons or button, or leave out a question. Then publish.
@@ -178,6 +192,21 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit CRM: 
 - **Is it marketing?** It could be seen that way, because reviews promote your business. If you're unsure, only ask people who've agreed to hear from you, and always stop when someone asks.
 
 The rules: [Google's on reviews](https://support.google.com/contributionpolicy/answer/7400114) and the [CMA's guidance on fake reviews](https://www.gov.uk/government/publications/fake-reviews-cma208).
+
+## Partners
+
+**Marketing → Partners** is for people you pay a share of what the customers they send go on to pay you. For a one-off thank-you to a customer, use [Referrals](competitors-and-referrals.md).
+
+- **Their link:** each partner has one for every live website form. Somebody new who fills the form in through it is theirs. Somebody you already know never changes, because anybody can open a link. It counts the link they used to send the form, so if they look, leave and come back another way, choose the partner on the customer's panel yourself.
+- **What counts:** what those customers have paid, before VAT, from the day they came, for as many months as you've agreed. Refunds come off whenever they happen. Payments cleared by a credit note, and invoices brought in from another system, don't count.
+- **Each month:** once it's over, a director agrees it. After that it never changes. Late payments and refunds go in the next one. If refunds come to more than they've earned, the rest comes off next time.
+- **Their statement** says how much and for how many customers, never who, because those are your customers' details.
+- **Paying them:** Biscuit CRM moves no money and puts nothing in your books. When they send you an invoice, add it as a bill.
+- **Stop** a partner and their link brings them nobody new. What their customers pay still counts.
+- **Once you've agreed a month**, the number of months can go up but not down.
+- A customer can be down to a partner or a referral, not both, so you don't pay twice.
+
+Partners have to make it plain that they're paid for recommending you, and can't email people on your behalf who haven't agreed to it. Everybody on your team can see partners and what they're paid.
 
 ## Consent (UK PECR and GDPR)
 

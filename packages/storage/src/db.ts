@@ -502,6 +502,9 @@ export interface Contact {
   /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
   referredById?: number;
   referredBy?: string;
+  /** The partner who's paid for them, and from when (partners.ts). */
+  partnerId?: string;
+  partnerOn?: string;
   /** Set when Biscuit gave them to someone by itself (leadSharing.ts): who, when, why, and who had them before. */
   sharedOut?: { to: string; at: string; why: string; had?: string[] };
   /** What whoever sent them was given for it. */
@@ -674,6 +677,9 @@ export class BiscuitDB extends Dexie {
   invoices!: Table<import('./invoicing').Invoice, string>;
   /** Part of people's pay, so never shared by team sync. */
   commission!: Table<import('./commission').CommissionRow, string>;
+  partners!: Table<import('./partners').Partner, string>;
+  partnerPay!: Table<import('./partners').PartnerPay, string>;
+  pointsUsed!: Table<import('./loyalty').PointsUsed, string>;
   clockings!: Table<import('./clock').Clocking, string>;
   shiftSwaps!: Table<import('./shiftSwaps').ShiftSwap, string>;
   benefits!: Table<import('./benefits').Benefit, string>;
@@ -1191,6 +1197,12 @@ export class BiscuitDB extends Dexie {
       benefitsHeld: 'id, benefitId',
       staffSurveys: 'id',
       staffAnswers: 'id, surveyId'
+    });
+    // Partners who are paid for sending customers, and loyalty points people have spent.
+    this.version(77).stores({
+      partners: 'id',
+      partnerPay: 'id, partnerId',
+      pointsUsed: 'id, contactId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

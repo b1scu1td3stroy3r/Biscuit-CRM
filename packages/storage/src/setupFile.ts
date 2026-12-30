@@ -19,6 +19,7 @@ import { cleanCourse, filesIn, type CustomerLesson } from './memberCourse';
 import { PORTAL_ID } from './portalKeys';
 import { cleanAction, cleanList, type QuickAction, type QuickList } from './quickActions';
 import { cleanSurvey, type PublicSurvey } from './surveys';
+import { withoutPrices } from './formResult';
 import { cleanForm, FORM_ID, line, long, type PublicForm } from './webForms';
 import { type Block, BLOCKS, type Details, type Font, goodColour, type Legal, slugOf, type Style, type WebPage } from './website';
 import { safePic } from './websitePages';
@@ -30,7 +31,7 @@ export const PARTS: Record<Part, { label: string; what: string; /** It points at
   templates: { label: 'Message templates', what: 'Wording for emails and calls' },
   actions: { label: 'Quick actions', what: 'The team’s, with their lists’ columns but not what’s in them' },
   automations: { label: 'Automations', what: 'They arrive switched off', needs: ['settings', 'groups'] },
-  forms: { label: 'Website forms and booking pages', what: 'The questions and wording. Where you meet is left blank', needs: ['settings'] },
+  forms: { label: 'Website forms and booking pages', what: 'The questions and wording. Where you meet, and a calculator’s prices, are left blank', needs: ['settings'] },
   funnels: { label: 'Funnels', what: 'The pages. Links to pay or book elsewhere are left blank', needs: ['settings', 'forms'] },
   surveys: { label: 'Surveys', what: 'The questions and the email' },
   help: { label: 'Help articles', what: 'The articles and the page they’re on', needs: ['settings', 'forms'] },
@@ -223,7 +224,7 @@ export function cleanSetup(raw: unknown): SetupFile {
       return [{ id: a.id, name: line(a.name, 120) || 'Automation', trigger: { kind: t.kind, ...(t.stage ? { stage: t.stage } : {}), ...(FORM_ID.test(String(t.groupId)) ? { groupId: t.groupId } : {}) }, steps, ...(stopWhen.length ? { stopWhen } : {}) }];
     }),
     // A test that was running, and what it came to, is about that business's visitors.
-    forms: byId(p.forms, MOST.forms).map((f) => { const { test: _, booking, ...form } = cleanForm(f).form, b = booking && cleanBooking({ ...booking, zone: undefined, country: undefined, where: '', holidays: [], daysOff: [] }, line).booking; return { ...form, ...(b ? { booking: b } : {}), privacyUrl: '', id: f.id, name: line(f.name, 120) || form.title || 'Form', source: line(f.source, 80) || 'Website' }; }),
+    forms: byId(p.forms, MOST.forms).map((f) => { const { test: _, booking, result, ...form } = cleanForm(f).form, b = booking && cleanBooking({ ...booking, zone: undefined, country: undefined, where: '', holidays: [], daysOff: [] }, line).booking; return { ...form, ...(b ? { booking: b } : {}), ...(result ? { result: withoutPrices(result) } : {}), privacyUrl: '', id: f.id, name: line(f.name, 120) || form.title || 'Form', source: line(f.source, 80) || 'Website' }; }),
     // The last page's link goes to that business's payment or booking page. Left in, the next one's customers could pay the wrong people.
     funnels: byId(p.funnels, MOST.funnels).map((f) => { const { funnel } = cleanFunnel(f); return { ...funnel, steps: funnel.steps.map((s) => (s.kind === 'link' ? { ...s, url: '' } : s)), id: f.id, name: line(f.name, 120) || 'Funnel' }; }),
     surveys: byId(p.surveys, MOST.surveys).map((s) => ({ ...cleanSurvey(s).survey, privacyUrl: '', id: s.id, subject: line(s.subject, 300), message: long(s.message, 5000) })),

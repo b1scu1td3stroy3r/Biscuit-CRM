@@ -37,7 +37,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Sales forecast:** what's agreed, likely and the most it could be over three months, at the rate your own quotes are accepted. No rate is made up when there aren't enough answers.
   - **Quotes:** discounts, VAT, margin, deposits and versions; approval when a quote breaks your rules; accepted quotes become a draft invoice or a sales order.
   - **Pipelines of your own:** deals in as many pipelines as you need, such as new business and renewals, beside the main one. See [pipelines.md](docs/pipelines.md).
-  - **Promo codes and loyalty:** codes with dates and limits for quotes, and money off for customers who keep buying. See [loyalty.md](docs/loyalty.md).
+  - **Promo codes and loyalty:** codes with dates and limits for quotes, and money off for customers who keep buying. Or points to spend, and levels. See [loyalty.md](docs/loyalty.md).
   - **Prices and bundles:** prices for chosen customers, bigger orders or set dates, and stock items sold together as one line. Lowering a price counts as a discount for approval. See [prices-and-bundles.md](docs/prices-and-bundles.md).
   - **Quick actions:** type `/` and a word in almost any box, or an email from a customer's record, to write it with their details filled in, with questions, sums, lists and follow-up tasks. A browser extension does the same on other websites. See [quick-actions.md](docs/quick-actions.md).
 - **Customer service and IT:** tickets for customers and staff, with a history of who did what, shared with the team. Targets for replying and sorting out, in your opening hours, with managers told when one's late. See [ticket-targets.md](docs/ticket-targets.md). HR requests stay private to the computer they're written on.
@@ -65,7 +65,8 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
 - **Marketing:** campaigns sent from your own mailbox, consent records, unsubscribes, and attribution from campaign to paid invoice.
   - **Customer groups:** saved rules such as "bought before, but not in the last six months", always up to date, for campaigns and lists.
-  - **Website forms:** an enquiry form for your website, or a page of its own to link to. Enquiries become leads. It runs on your own free Cloudflare account.
+  - **Website forms, quizzes and price calculators:** on your website, or a page of its own to link to. Enquiries become leads. They run on your own free Cloudflare account.
+  - **Partners:** people paid a share of what the customers they send go on to pay. See [marketing.md](docs/marketing.md#partners).
   - **Results:** how often your form and booking pages are opened, where people came from, and what they went on to buy. No cookies.
   - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit CRM has said they're here, or your help articles can answer first, and each chat becomes an enquiry.
   - **Funnels:** pages people go through in order, with where they give up, on the same relay.

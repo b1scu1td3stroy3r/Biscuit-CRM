@@ -16,7 +16,9 @@ import { newAction, newList } from '../packages/storage/src/quickActionStore';
 import { ALL_PARTS, type Brand, cleanSetup, contents, PARTS, rebrand, type SetupFile, toCheck, withNeeds } from '../packages/storage/src/setupFile';
 import { applySetup, brandProblems, makeSetup, mergeSettings, readSetup, setupFileName, usedBefore } from '../packages/storage/src/setupStore';
 import { newSurvey } from '../packages/storage/src/surveyStore';
+import { newCalc, newQuiz } from '../components/ResultEditor';
 import { newWebForm } from '../packages/storage/src/webFormStore';
+import { cleanForm } from '../packages/storage/src/webForms';
 import { checkSite, target } from '../packages/storage/src/website';
 
 const store = new Map<string, string>();
@@ -87,6 +89,14 @@ describe('what goes in the file', () => {
     expect(m.file.from).toBe('Oak Plumbing');
     // Nor anything about money, or that says where something of theirs is.
     for (const w of ['buy.stripe.com', '"price":2500', '"sale"', '"pay"', 'publishedAt', 'unsubKey', 'deviceId', 'privacyUrl":"h', 'America/New_York', '2026-12-25', '2027-01-05']) expect(m.text).not.toContain(w);
+  });
+  it('takes a quiz whole, and a calculator without its prices, so it can’t go live till it has some', async () => {
+    const c = newCalc('Oak'), q = newQuiz('Oak'), r = c.result as any, k = c.fields.find((f) => f.type === 'choice')!.key;
+    await db.webForms.bulkAdd([{ ...c, result: { ...r, base: 98761, each: { [c.fields[0].key]: 98762 }, adds: { [k]: [0, 98763] }, pct: { [k]: [0, 98] }, least: 98764 } }, q]);
+    const m = await make(), forms = m.file.parts.forms;
+    expect(m.text).toContain('What would it cost?'); expect(m.text).not.toMatch(/9876\d/);
+    expect(forms.find((f) => f.id === q.id)!.result).toEqual(q.result);
+    expect(cleanForm({ ...forms.find((f) => f.id === c.id)! }).problems.join()).toMatch(/question a price/);
   });
   it('leaves out every field nobody’s named, however it got there', async () => {
     await oak();

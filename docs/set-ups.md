@@ -33,7 +33,7 @@ It only adds. If the company already has a website, a help page or its own quote
 | Customer groups' rules | Who's in them, and every customer |
 | Message templates, and the team's quick actions | Your own quick actions, and what's in the lists |
 | Automations' steps | Who's part-way through |
-| Website forms, booking pages, funnels and surveys | Their web addresses, answers, visits, where you meet, days off and version tests |
+| Website forms, booking pages, funnels and surveys | Their web addresses, answers, visits, where you meet, days off, version tests and a calculator's prices |
 | Help articles | |
 | Courses, with their questions and files | Prices, payment pages, and who can open them |
 | A website's pages and look | Prices, opening hours, the address, news, the logo, and what customers said |

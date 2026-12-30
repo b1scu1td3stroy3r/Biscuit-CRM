@@ -6,7 +6,8 @@ import { db } from './db';
 import type { CreditNote } from './creditNotes';
 import { addDays } from './invoicing';
 import { loadStructure } from './approvals';
-import { standing } from './loyalty';
+import { pointsOf, PointsUsed, standing } from './loyalty';
+import { newRecordId } from './contract/ids';
 import { cleanRule, PriceRule } from './pricing';
 
 /** No letters or numbers that look alike when read out. */
@@ -17,6 +18,7 @@ export async function giveLoyaltyReward(contactId: number, by: string, today: st
   return db.transaction('rw', [db.contacts, db.invoices, db.table('creditNotes'), db.priceRules, db.settings, db.auditLogs], async () => {
     const [c, invoices, credits, rules, s] = await Promise.all([db.contacts.get(contactId), db.invoices.toArray(), db.table('creditNotes').toArray() as Promise<CreditNote[]>, db.priceRules.toArray(), loadStructure()]);
     if (!c || !s.loyalty) throw new Error('There’s no loyalty scheme set up.');
+    if (s.loyalty.points) throw new Error('People earn points now, not codes.');
     const now = standing(c, invoices, credits, rules.flatMap((r) => cleanRule(r) ?? []), s.loyalty);
     if (!now.due) throw new Error('They haven’t earned another one yet.');
     const at = new Date().toISOString();
@@ -31,4 +33,23 @@ export async function giveLoyaltyReward(contactId: number, by: string, today: st
     await db.auditLogs.add({ timestamp: at, actor: by || 'Someone', action: 'LOYALTY', entityId: `Contact_${c.id}`, details: `${c.name} [${c.accountNumber}]: given ${rule.code}, ${s.loyalty.off}% off until ${rule.ends}` });
     return rule;
   });
+}
+
+/** Spends somebody's points on a reward. Worked out afresh, so they can't be spent twice here. */
+export async function usePoints(contactId: number, rewardId: string, by: string): Promise<PointsUsed> {
+  return db.transaction('rw', [db.contacts, db.invoices, db.table('creditNotes'), db.settings, db.auditLogs, db.pointsUsed], async () => {
+    const [c, invoices, credits, used, s] = await Promise.all([db.contacts.get(contactId), db.invoices.toArray(), db.table('creditNotes').toArray() as Promise<CreditNote[]>, db.pointsUsed.toArray(), loadStructure()]);
+    const l = s.loyalty, r = l?.points?.rewards.find((x) => x.id === rewardId);
+    if (!c || !l || !r) throw new Error('That reward isn’t offered any more.');
+    const { left } = pointsOf(c, standing(c, invoices, credits, [], l).spent, used, l);
+    if (left < r.points) throw new Error(`${r.name} takes ${r.points} points, and they have ${left}.`);
+    const at = new Date().toISOString(), row: PointsUsed = { id: newRecordId(), contactId, what: r.name, points: r.points, by: by || 'Someone', at, updatedAt: at };
+    await db.pointsUsed.add(row);
+    await db.auditLogs.add({ timestamp: at, actor: row.by, action: 'LOYALTY', entityId: `Contact_${c.id}`, details: `${c.name} [${c.accountNumber}]: spent ${r.points} points on ${r.name}` });
+    return row;
+  });
+}
+export async function undoPoints(id: string, by: string): Promise<void> {
+  const u = await db.pointsUsed.get(id);
+  if (u && !u.undoneBy) await db.pointsUsed.update(id, { undoneBy: by || 'Someone', updatedAt: new Date().toISOString() });
 }
