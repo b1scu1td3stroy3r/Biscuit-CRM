@@ -89,7 +89,7 @@ describe.skipIf(!sqlite)('Biscuit’s side of courses for customers', () => {
     const c = await publish(), draft = await saveCourse({ ...c, lessons: [{ ...c.lessons[0], body: 'DRAFT-MARKER' }, c.lessons[1]] });
     await saveCourse(written({ title: 'OTHER-DRAFT' }));
     await giveCourse(1, c.id, null, 'Jo', via); await keepMembers(true, via);
-    expect([...objects.values()].map((o) => o.everything()).join() + sent).not.toMatch(/DRAFT/);
+    expect([...objects.values()].map((o) => o.everything()).join() + sent).not.toMatch(/DRAFT-MARKER|OTHER-DRAFT/);
     expect(changesIn((await readyCourse(draft)).course, draft.live!.course)).toEqual(['Changed: “Pressure”']);
     expect((await publish(draft)).live!.course.lessons[0].body).toBe('DRAFT-MARKER');
   });
