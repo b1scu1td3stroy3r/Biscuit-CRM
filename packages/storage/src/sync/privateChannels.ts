@@ -75,7 +75,7 @@ async function unseal(key: CryptoKey, box: unknown, label: string): Promise<any>
 }
 
 /** The key two computers share, worked out from one's private half and the other's public half. */
-async function between(mine: ChatKey, theirs: JsonWebKey): Promise<CryptoKey> {
+async function between(mine: Pick<ChatKey, 'privateKey'>, theirs: JsonWebKey): Promise<CryptoKey> {
   const pub = await subtle().importKey('jwk', { kty: 'EC', crv: 'P-256', x: theirs.x, y: theirs.y }, ECDH, false, []);
   const secret = await subtle().deriveBits({ name: 'ECDH', public: pub }, mine.privateKey, 256);
   const base = await subtle().importKey('raw', secret, 'HKDF', false, ['deriveKey']);
@@ -94,6 +94,36 @@ export async function sealFor(room: Pick<PrivateRoom, 'keys' | 'kid'>, what: Sea
 export async function openWith(room: Pick<PrivateRoom, 'keys'>, what: Sealed, r: { id: string; channelId: string; kid?: string; box?: string }): Promise<any> {
   const raw = r.kid && Object.hasOwn(room.keys, r.kid) ? room.keys[r.kid] : '';
   return raw ? unseal(await aes(raw), r.box, label(what, r, r.kid!)) : null;
+}
+
+// ------------------------------------------------- to people, from outside
+
+/** Something locked for a few computers by one that can't open it afterwards. Nothing in it says whose they are. */
+export interface Dropped { x: string; y: string; keys: string[]; box: string }
+/**
+ * Locks something for these computers. The key pair is made for this one thing,
+ * and its private half isn't kept, so not even the computer that sent it can open it.
+ */
+export async function sealTo(to: Pick<Computer, 'jwk'>[], id: string, value: unknown): Promise<Dropped> {
+  const pair = (await subtle().generateKey(ECDH, false, ['deriveBits'])) as CryptoKeyPair, pub = await subtle().exportKey('jwk', pair.publicKey), raw = b64u(random(32));
+  // Not the shared cache of keys: this one's to be forgotten.
+  const ready = (k: string) => subtle().importKey('raw', bytes(unb64u(k)), 'AES-GCM', false, ['encrypt']);
+  const keys = await Promise.all(to.map(async (c) => seal(await between({ privateKey: pair.privateKey }, c.jwk), raw, `outsidekey|${id}`)));
+  // Made up to a round number with ones nobody can open, so the count doesn't say how many people it's for.
+  while (keys.length % 8) keys.push(await seal(await ready(b64u(random(32))), raw, 'nobody'));
+  return { x: pub.x!, y: pub.y!, keys: keys.sort(), box: await seal(await ready(raw), value, `outside|${id}`, 2048) };
+}
+/** Null if it isn't for this computer, or somebody's changed it. */
+export async function openDropped(mine: Pick<ChatKey, 'privateKey'>, id: string, d: any): Promise<any> {
+  if (typeof d?.x !== 'string' || typeof d.y !== 'string' || typeof d.box !== 'string' || !Array.isArray(d.keys) || d.keys.length > 400) return null;
+  try {
+    const key = await between(mine, { x: d.x, y: d.y });
+    for (const k of d.keys) {
+      const raw = await unseal(key, k, `outsidekey|${id}`);
+      if (typeof raw === 'string' && /^[\w-]{43}$/.test(raw)) return unseal(await subtle().importKey('raw', bytes(unb64u(raw)), 'AES-GCM', false, ['decrypt']), d.box, `outside|${id}`);
+    }
+  } catch { /* not a real key */ }
+  return null;
 }
 
 // ---------------------------------------------------------------- channels
