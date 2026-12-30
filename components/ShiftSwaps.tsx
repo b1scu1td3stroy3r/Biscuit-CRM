@@ -58,7 +58,7 @@ function Offer({ s, mine, act, me }: { s: ShiftSwap; mine: Shift[]; act: Act; me
   const [back, setBack] = useState('');
   return (
     <li className="space-y-2"><p>{s.fromName} wants somebody to do {words(s.shift)}.{s.why ? ` “${s.why}”` : ''}</p>
-      <div className="flex flex-wrap items-end gap-2">{mine.length > 0 && <label className={label}>For one of yours?<select className={input} value={back} onChange={(e) => setBack(e.target.value)}><option value="">No, I’ll just do it</option>{mine.map((x) => <option key={x.id} value={x.id}>{words(x)}</option>)}</select></label>}<button className={main} aria-label={`I’ll do ${s.fromName}’s shift`} onClick={() => act(() => takeShift(me, s.id, back || undefined), 'Thanks. It’s waiting to be agreed.')}>I’ll do it</button></div>
+      <div className="flex flex-wrap items-end gap-2">{mine.length > 0 && <label className={label}>For one of yours?<select className={input} value={back} onChange={(e) => setBack(e.target.value)}><option value="">No, I’ll just do it</option>{mine.map((x) => <option key={x.id} value={x.id}>{words(x)}</option>)}</select></label>}<button className={main} aria-label={`I’ll do it: ${s.fromName}’s shift`} onClick={() => act(() => takeShift(me, s.id, back || undefined), 'Thanks. It’s waiting to be agreed.')}>I’ll do it</button></div>
     </li>
   );
 }

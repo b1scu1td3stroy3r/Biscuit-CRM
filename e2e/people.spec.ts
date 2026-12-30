@@ -91,7 +91,7 @@ test('clocking in, a swapped shift, a planned job and a benefit', async ({ page 
   await expect(perks.getByRole('alert')).toContainText('https://');
   await perks.getByLabel('Link (optional)').fill('');
   await perks.getByRole('button', { name: 'Save' }).click();
-  await perks.getByRole('button', { name: 'Give somebody Free parking' }).click();
+  await perks.getByRole('button', { name: 'Give somebody this: Free parking' }).click();
   await perks.getByRole('combobox', { name: 'Who' }).selectOption({ label: 'Bob Mate' });
   await perks.getByLabel(/^Costs you a month/).fill('40');
   await perks.getByRole('button', { name: 'Save' }).click();
