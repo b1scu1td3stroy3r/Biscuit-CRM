@@ -717,6 +717,7 @@ export class BiscuitDB extends Dexie {
   portalAccess!: Table<import('./portalClient').PortalAccess, string>;
   surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
   surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
+  funnels!: Table<import('./funnels').Funnel, string>;
   reviewPlaces!: Table<import('./reviews').ReviewPlace, string>;
   reviewAsks!: Table<import('./reviews').ReviewAsk, string>;
   publicReviews!: Table<import('./reviews').PublicReview, string>;
@@ -1105,6 +1106,10 @@ export class BiscuitDB extends Dexie {
       reviewPlaces: 'id',
       reviewAsks: 'id, contactId',
       publicReviews: 'id, placeId'
+    });
+    // Pages people go through in order (funnels.ts).
+    this.version(65).stores({
+      funnels: 'id'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

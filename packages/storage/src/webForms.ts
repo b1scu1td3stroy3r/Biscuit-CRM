@@ -71,7 +71,7 @@ export interface WebForm extends PublicForm {
 export interface Answer { key: string; label: string; value: string }
 /** One thing said in a chat: by the visitor, or by the business. */
 export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string }
-export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string; /** Which version of the page they had, during a test (abTest.ts). */ version?: string }
+export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string; /** Which version of the page they had, during a test (abTest.ts). */ version?: string; /** The funnel it was a page of (funnels.ts). */ funnel?: string }
 
 export const FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_FIELDS = 12;

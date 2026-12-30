@@ -1,12 +1,13 @@
 // Biscuit webhook relay: Cloudflare Worker entry point.
 // All the logic, and its tests, live in packages/storage/src: edgeWorkerRelay.ts,
-// formRelay.ts, chatRelay.ts, bookingRelay.ts,
+// formRelay.ts, funnelRelay.ts, chatRelay.ts, bookingRelay.ts,
 // surveyRelay.ts, helpRelay.ts, happeningRelay.ts, teamRelay.ts, apiRelay.ts, phoneRelay.ts and relayStore.ts.
 import { handleApiRequest } from '../../../packages/storage/src/apiRelay';
 import { handleBookingRequest } from '../../../packages/storage/src/bookingRelay';
 import { ChatDesk, type ChatSocket } from '../../../packages/storage/src/chatRelay';
 import { handleRelayRequest } from '../../../packages/storage/src/edgeWorkerRelay';
 import { handleFormRequest } from '../../../packages/storage/src/formRelay';
+import { handleFunnelRequest } from '../../../packages/storage/src/funnelRelay';
 import { handleHappeningRequest } from '../../../packages/storage/src/happeningRelay';
 import { handleHelpRequest } from '../../../packages/storage/src/helpRelay';
 import { handleOutRequest } from '../../../packages/storage/src/outRelay';
@@ -61,7 +62,7 @@ export class Relay {
       if (!isTeam(chat.who)) await this.chat.joined(ours);
       return new Response(null, { status: 101, webSocket: theirs, headers: { 'Sec-WebSocket-Protocol': 'biscuit' } } as ResponseInit);
     }
-    return (await handlePhoneRequest(request, this.relay)) || (await handleApiRequest(request, this.relay)) || (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleSubscriptionRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || (await handleHappeningRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
+    return (await handlePhoneRequest(request, this.relay)) || (await handleApiRequest(request, this.relay)) || (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleFunnelRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleSubscriptionRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || (await handleHappeningRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
   }
   async webSocketMessage(ws: ChatSocket, data: unknown): Promise<void> {
     return isTeam(ws.deserializeAttachment() as never) ? this.team.said(ws, data) : this.chat.said(ws, data);

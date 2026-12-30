@@ -66,6 +66,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Website forms:** an enquiry form for your website, or a page of its own to link to. Enquiries become leads. It runs on your own free Cloudflare account.
   - **Results:** how often your form and booking pages are opened, where people came from, and what they went on to buy. No cookies.
   - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit CRM has said they're here, and each chat becomes an enquiry.
+  - **Funnels:** pages people go through in order, with where they give up, on the same relay.
   - **Reviews:** ask for one on Google, Trustpilot or anywhere else after a job or an order, and keep track of which still need an answer.
   - **Surveys:** a score and a few questions after a job or an order, on the same relay, with low scores flagged for a call.
   - **Meeting booking:** a page where people choose a free time, on the same relay, with your Google or Outlook calendar if you like.

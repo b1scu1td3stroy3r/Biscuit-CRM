@@ -15,6 +15,11 @@
 **Team sync: retire the oldest change files** (29 December 2026)
 - The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
 
+**Funnels** (30 December 2026)
+- Marketing → **Funnels** joins pages into steps: an offer, one of your forms, then a page to pay or book. ([guide](docs/marketing.md#funnels))
+- See how many people reach each page and which one loses the most, with no cookies.
+- **Deploy your relay again** to use them.
+
 **Ask for reviews** (30 December 2026)
 - Marketing → **Reviews** asks customers for a public review on Google, Trustpilot or anywhere else, once a job's finished or an order's gone out. No relay needed. ([guide](docs/marketing.md#reviews))
 - It asks happy and unhappy customers alike, because Google doesn't allow anything else, and warns you if the email seems to offer something for a review.

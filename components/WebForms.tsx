@@ -175,7 +175,7 @@ function TestEditor({ f, set }: { f: WebForm; set: (p: Partial<WebForm>) => void
 }
 
 /** The page's address with a name on it, so Results can tell one advert from another. */
-function TaggedLink({ url, booking }: { url: string; booking?: string }) {
+export function TaggedLink({ url, booking }: { url: string; booking?: string }) {
   const [open, setOpen] = useState(false), [name, setName] = useState('');
   const tag = tagOf(name);
   if (!open) return <button onClick={() => setOpen(true)} className={`${btn} bg-slate-800 text-slate-200`}>Link for an advert or post</button>;
@@ -189,7 +189,7 @@ function TaggedLink({ url, booking }: { url: string; booking?: string }) {
   );
 }
 
-function CopyButton({ label, text }: { label: string; text: string }) {
+export function CopyButton({ label, text }: { label: string; text: string }) {
   const [done, setDone] = useState(false);
   return <button onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 2000); } catch { prompt('Copy this:', text); } }} className={`${btn} bg-slate-800 text-slate-200`}>{done ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />} {done ? 'Copied' : label}</button>;
 }

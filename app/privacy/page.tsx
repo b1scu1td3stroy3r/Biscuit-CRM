@@ -96,7 +96,7 @@ export default function Privacy() {
 
       <h2>Optional webhook relay</h2>
       <p>
-        If your business sets up the optional relay, it runs on your own Cloudflare account, not Biscuit CRM&apos;s. It handles incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, calls and texts to your own number, quicker messages between colleagues and posts from your own programs.
+        If your business sets up the optional relay, it runs on your own Cloudflare account, not Biscuit CRM&apos;s. It handles incoming call pop-ups, payment events, unsubscribe links, website enquiry forms and the pages around them, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, calls and texts to your own number, quicker messages between colleagues and posts from your own programs.
       </p>
       <ul>
         <li><strong>How long things stay:</strong> what it receives is encrypted while waiting, and deleted once your Biscuit CRM collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends.</li>

@@ -51,6 +51,21 @@ Tick **Try two versions** on a website form to find out which brings in more enq
 
 It needs your relay to be the latest version: [deploy it again](../workers/webhook-relay/README.md#deploy) first. It's for form pages, not campaign emails, booking pages or the rest of your website.
 
+## Funnels
+
+**Marketing → Funnels** joins pages into steps, so people see one thing at a time: an offer, one of your forms, then a page to pay or book. It runs on your webhook relay; if you have one, [deploy it again](../workers/webhook-relay/README.md#deploy) first.
+
+- **Pages:** up to 8. Each is words and a button, or one of your live forms. The last can send people somewhere else, such as a Payment Link in your own Stripe account or your booking page.
+- **Enquiries** arrive as they do from the form's own page, and become leads. The next page tells people theirs arrived.
+- **Where people stop:** Biscuit CRM shows how often each page was opened and points out the one that loses the biggest share. Percentages appear after 30 openings.
+- **What it brought in:** the enquiries, who's bought since, and what they've paid on their invoices. Biscuit CRM can't tell whether somebody paid on a Payment Link, only that they pressed the button.
+- **Openings, not people:** there are no cookies, and nobody's followed from page to page. Someone who comes back, or reloads, counts twice, so take the percentages as a guide.
+- **Adverts and posts:** use **Link for an advert or post** to give each its own link. Leads from it say which.
+- **Two versions:** a form that's being tried two ways only shows version A in a funnel.
+- **Taking down a form** that's in a live funnel is refused, because the funnel would stop there.
+
+If you ask for money, say the full price, including VAT, before the button. Selling to the public online has [other rules](https://www.gov.uk/online-and-distance-selling-for-businesses) too, such as the right to cancel.
+
 ## Meeting booking
 
 Tick **Let people book a meeting** on a website form, choose your hours and publish it. **Copy the booking link** gives you a page to link to from your website, emails or social media.

@@ -57,6 +57,8 @@ export interface Enquiry {
   from?: string;
   /** Which version of the page they had, if two were being tried (abTest.ts). */
   version?: string;
+  /** The funnel the form was a page of (funnels.ts). */
+  funnel?: string;
   contactId?: number;
   /** The form added this customer, rather than matching one already here. */
   added: boolean;
@@ -132,6 +134,8 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
 export async function takeDown(id: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const s = loadRelaySettings();
   if (!s) throw new Error('Connect the relay this form is on first.');
+  const using = await db.funnels.filter((x) => !!x.publishedAt && x.steps.some((p) => p.kind === 'form' && p.formId === id)).first();
+  if (using) throw new Error(`It’s a page of your funnel “${using.name}”, which would stop there. Take the funnel down first, under Funnels.`);
   await askRelay(s, `/forms/${id}`, { method: 'DELETE' }, fetchImpl);
   await db.webForms.update(id, { url: undefined, publishedAt: undefined, updatedAt: new Date().toISOString() });
 }
@@ -240,7 +244,7 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
     }
     const chat = cleanChat(raw.chat, who.name);
     const booking = cleanMeeting(raw.booking);
-    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), ...(booking ? { booking } : {}), marketing, ...(from ? { from } : {}), ...(version ? { version } : {}), contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
+    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), ...(booking ? { booking } : {}), marketing, ...(from ? { from } : {}), ...(version ? { version } : {}), ...(FORM_ID.test(String(raw.funnel)) ? { funnel: String(raw.funnel) } : {}), contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
     await db.enquiries.add(enquiry);
     return enquiry;
   });
