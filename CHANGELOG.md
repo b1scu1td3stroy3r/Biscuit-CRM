@@ -29,6 +29,12 @@
 - See how many people reach each page and which one loses the most, with no cookies.
 - **Deploy your relay again** to use them.
 
+**Warehouse: rounds, counts and returns** (30 December 2026)
+- **Pick a round** walks you round once for several orders, shelf by shelf, with how many go to each. ([guide](docs/warehouse.md#pick-a-round))
+- **To do** lists a few items to count, picking shelves to top up, and what could run out before more arrives.
+- **Sent back** keeps returns out of stock until somebody has checked them. The credit note afterwards won't put them in twice.
+- Putting something away suggests a shelf.
+
 **Kit, access and security** (30 December 2026)
 - IT Helpdesk has a list of the business's kit, its software and who can get into it, backups made elsewhere, changes to agree, and security incidents. ([guide](docs/it-register.md))
 - **Needs doing** says what's been missed: a leaver with a laptop, a backup nobody has restored, a renewal about to go through.
