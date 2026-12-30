@@ -681,6 +681,11 @@ export class BiscuitDB extends Dexie {
   partnerPay!: Table<import('./partners').PartnerPay, string>;
   pointsUsed!: Table<import('./loyalty').PointsUsed, string>;
   clockings!: Table<import('./clock').Clocking, string>;
+  orgGoals!: Table<import('./orgGoals').OrgGoal, string>;
+  goalChecks!: Table<import('./orgGoals').GoalCheck, string>;
+  processes!: Table<import('./processes').Process, string>;
+  spaces!: Table<import('./spaces').Space, string>;
+  spaceBookings!: Table<import('./spaces').SpaceBooking, string>;
   shiftSwaps!: Table<import('./shiftSwaps').ShiftSwap, string>;
   benefits!: Table<import('./benefits').Benefit, string>;
   /** What people would be paid, and what they've been given. Never shared by team sync. */
@@ -1203,6 +1208,14 @@ export class BiscuitDB extends Dexie {
       partners: 'id',
       partnerPay: 'id, partnerId',
       pointsUsed: 'id, contactId'
+    });
+    // The company's goals and how they're going, how work flows, and rooms and kit people book.
+    this.version(78).stores({
+      orgGoals: 'id',
+      goalChecks: 'id, goalId',
+      processes: 'id',
+      spaces: 'id',
+      spaceBookings: 'id, spaceId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

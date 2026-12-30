@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Company goals, how work flows, and booking rooms and kit** (30 December 2026)
+- Employee Hub → **My goals**: goals for the company and each team, with people's own under the ones they help with. ([guide](docs/goals.md))
+- Employee Hub → **How work flows**: write the steps and who does them, and Biscuit CRM draws it, with how long it takes. ([guide](docs/how-work-flows.md))
+- Employee Hub → **Rooms and kit**: see what's free and book it, once or every week. ([guide](docs/rooms-and-kit.md))
 **Two people working on the same thing** (30 December 2026)
 - An order that's been sent stays sent, even if somebody else was still picking it when they last shared. It could go back to Picked, be sent again, and take the stock twice.
 - Project costs are only shared if your team shares its accounts. They went to everyone in the team, with what an hour of work costs you. Once each computer has reloaded, what it sent is taken back.
@@ -15,6 +19,7 @@
 - Marketing → **Partners**: people you pay a share of what the customers they send go on to pay. Each has a link of their own, and a director agrees each month. ([guide](docs/marketing.md#partners))
 - **Loyalty:** points to spend instead of a code, and levels such as Silver and Gold. ([guide](docs/loyalty.md#points))
 - Website forms can ask for a number.
+
 **Private forms anyone can send** (30 December 2026, experimental)
 - A form in a private app can be opened to people outside its group, for something like "Report a concern". They can send it, but can't read anything. ([guide](docs/private-apps.md#forms-from-people-outside))
 - It's locked before it leaves their computer, and not even that computer can open it again.

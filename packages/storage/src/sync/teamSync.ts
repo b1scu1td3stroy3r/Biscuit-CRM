@@ -124,6 +124,11 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'clocking', table: 'clockings', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'shiftSwap', table: 'shiftSwaps', key: 'text', refs: { fromId: { entityType: 'employee' }, toId: { entityType: 'employee' }, takenById: { entityType: 'employee' } } },
   { entityType: 'benefit', table: 'benefits', key: 'text' },
+  { entityType: 'orgGoal', table: 'orgGoals', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  { entityType: 'goalCheck', table: 'goalChecks', key: 'text' },
+  { entityType: 'process', table: 'processes', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  { entityType: 'space', table: 'spaces', key: 'text' },
+  { entityType: 'spaceBooking', table: 'spaceBookings', key: 'text', refs: { byId: { entityType: 'employee' } } },
   { entityType: 'partner', table: 'partners', key: 'text' },
   { entityType: 'partnerPay', table: 'partnerPay', key: 'text', matchBy: 'id' },
   { entityType: 'pointsUsed', table: 'pointsUsed', key: 'text', refs: { contactId: { entityType: 'contact' } } },
@@ -236,6 +241,8 @@ export async function loadRefIndex(): Promise<RefIndex> {
 const SEVERAL: Record<string, string> = {
   'Goods sent back': 'goods sent back', 'Project’s costs': 'project costs', 'Ring-back settings': 'ring-back settings', 'Person to ring': 'people to ring',
   'Way into a course': 'who can open courses', 'Somebody’s course': 'who has which course', 'Picture or file for a course': 'pictures and files for courses', 'Request for a course link': 'requests for course links',
+  'Place work is done': 'places work is done', 'Picture for a post': 'pictures for posts', 'Points spent': 'points spent', 'What a partner’s owed': 'what partners are owed', 'How a goal’s going': 'how goals are going', 'How work flows': 'how work flows',
+  'Room or kit': 'rooms and kit', 'Room or kit booking': 'room and kit bookings', 'Part of a document': 'parts of documents', 'Handbook page read': 'handbook pages read', 'Locked details': 'locked details', 'Group’s key': 'groups’ keys',
 };
 /** More than one of them, in the middle of a sentence. */
 export function several(label: string): string {
@@ -251,7 +258,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   adSpend: 'Advert cost', adLink: 'Advert match',
   courseSale: 'Course sale', courseFile: 'Picture or file for a course', projectCost: 'Project’s costs',
   customerCourse: 'Course for customers', courseAccess: 'Way into a course', courseGrant: 'Somebody’s course', courseAsk: 'Request for a course link', funnel: 'Funnel', goodsBack: 'Goods sent back', fault: 'Fault', itItem: 'IT record', reviewPlace: 'Review page', reviewAsk: 'Review request', publicReview: 'Review', creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
-  shift: 'Shift', clocking: 'Clocked time', shiftSwap: 'Shift swap', benefit: 'Staff benefit', partner: 'Partner', partnerPay: 'What a partner’s owed', pointsUsed: 'Points spent', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
+  shift: 'Shift', clocking: 'Clocked time', shiftSwap: 'Shift swap', benefit: 'Staff benefit', orgGoal: 'Company goal', goalCheck: 'How a goal’s going', process: 'How work flows', space: 'Room or kit', spaceBooking: 'Room or kit booking', partner: 'Partner', partnerPay: 'What a partner’s owed', pointsUsed: 'Points spent', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
   employee: 'Staff member', callLog: 'Call log', phoneEvent: 'Incoming call', phoneSetup: 'Ring-back settings', callCampaign: 'Calling campaign', campaignPerson: 'Person to ring', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingPic: 'Training picture', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
   oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workApp: 'App', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',

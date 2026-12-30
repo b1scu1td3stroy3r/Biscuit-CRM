@@ -37,6 +37,9 @@ it('lists what’s shared in proper English', () => {
   const all = SYNCED_TABLES.map((t) => several(ENTITY_LABELS[t.entityType]));
   expect(all.filter((x) => /[^e]ys\b|equipments|historys|\bit tickets/.test(x))).toEqual([]);
   expect(all.filter((x) => /costses|settingses|backs\b|to rings|\ba courses|for a course$|somebody’s/.test(x))).toEqual([]);
+  // No “costses”, “settingses” or “page reads”.
+  expect(all.filter((x) => /(?:sses|gses|tses|lses|spents|backs|oweds|goings|flowss|to rings|a courses|a documents)\b/.test(x))).toEqual([]);
+  expect([several('Project’s costs'), several('Ring-back settings'), several('How a goal’s going'), several('Room or kit')]).toEqual(['project costs', 'ring-back settings', 'how goals are going', 'rooms and kit']);
   expect([several('Item for hire'), several('Reply from the portal'), several('Shelf')]).toEqual(['items for hire', 'replies from the portal', 'shelves']);
 });
 it('names hidden characters instead of printing them', () => {
