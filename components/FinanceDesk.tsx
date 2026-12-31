@@ -7,6 +7,8 @@ import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import { changeHold } from '../packages/storage/src/companyCheck';
 import { InMoneyNote, useInMoney } from './InMoney';
 import React, { useState, useEffect, useMemo } from 'react';
+import { sayNames } from '../packages/storage/src/keptStore';
+import { KeptHint, useKept } from './KeptDetails';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
 import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode, buyCode, chargesTax, usualBuy, usualCode } from '../packages/storage/src/vat';
@@ -579,6 +581,7 @@ export default function FinanceDesk({
   }, [salesInvoices, contacts, transactions, timeframe, shippingDeductions, liveLedger]);
 
   // Credit Control: Update Terms, Limits, and Holds
+  const kept = useKept();
   const handleUpdateCreditStatus = async (
     contact: Contact,
     updates: {
@@ -1394,6 +1397,8 @@ export default function FinanceDesk({
             </div>
           </div>
 
+          {kept.credit && <p className="text-xs text-slate-300">Credit limits: <KeptHint k={kept.credit} /></p>}
+          {kept.terms && <p className="text-xs text-slate-300">Credit terms: <KeptHint k={kept.terms} /></p>}
           <div className="overflow-x-auto rounded-xl border border-slate-800">
             <table className="stack-on-phone w-full text-left text-xs text-slate-300">
               <thead className="bg-slate-950 text-slate-400 whitespace-nowrap border-b border-slate-800">
@@ -1440,7 +1445,7 @@ export default function FinanceDesk({
                         )}
                       </td>
                       <td data-label="Terms" className="py-3 px-3 align-middle">
-                        <select aria-label="Credit terms"
+                        <select aria-label="Credit terms" disabled={!!kept.terms && !kept.terms.may} title={kept.terms && !kept.terms.may ? `Only ${sayNames(kept.terms.who)} can change this` : undefined}
                           value={contact.creditTerms || 'Net 30'}
                           onChange={(e) => handleUpdateCreditStatus(contact, { creditTerms: e.target.value as any })}
                           className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 font-mono focus:outline-hidden focus:border-purple-400"
@@ -1454,9 +1459,9 @@ export default function FinanceDesk({
                       <td data-label="Limit and balance" className="py-3 px-3 align-middle">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] text-slate-400">Limit:</span>
-                          <input aria-label={`Credit limit for ${contact.company || contact.name}`}
+                          <input aria-label={`Credit limit for ${contact.company || contact.name}`} disabled={!!kept.credit && !kept.credit.may} title={kept.credit && !kept.credit.may ? `Only ${sayNames(kept.credit.who)} can change this` : undefined}
                             type="number"
-                            defaultValue={contact.creditLimit || ''}
+                            key={contact.creditLimit || 0} defaultValue={contact.creditLimit || ''}
                             placeholder="None"
                             min={0}
                             onBlur={(e) => handleUpdateCreditStatus(contact, { creditLimit: parseFloat(e.target.value) || 0 })}

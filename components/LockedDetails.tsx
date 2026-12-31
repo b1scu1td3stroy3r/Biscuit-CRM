@@ -14,6 +14,7 @@ import { cantRead, OWN_ON, OwnField, OwnOn, readOwn, showOwn } from '../packages
 import { runTeamSyncNow, syncSoon } from '../packages/storage/src/sync/teamSync';
 import { findRef } from '../packages/storage/src/workBoardStore';
 import { draftsOf, OwnInputs } from './OwnFields';
+import { WhoCanChange } from './KeptDetails';
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const quiet = `${btn} border border-slate-700 text-slate-300`;
@@ -104,7 +105,7 @@ export function WhoCanSee() {
     <div className="space-y-4">
       <section className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
         <h3 className="font-bold text-slate-100">Who can see what</h3>
-        <p>Make a group, then choose details that only its people can see, or make an app just for them. They’re encrypted before they leave this computer, so nobody else in your team can read them, even in the shared folder.</p>
+        <p>Make a group, then choose details that only its people can see or change, or make an app just for them. They’re encrypted before they leave this computer, so nobody else in your team can read them, even in the shared folder.</p>
         <ul className="list-disc space-y-1 pl-4 text-slate-400">
           <li>Anything your team has already shared stays in the shared folder, and in people’s backups. Locking only covers what’s written from now on.</li>
           <li>Whoever makes a group is in charge of it. The MD isn’t let in unless they’re added.</li>
@@ -123,6 +124,7 @@ export function WhoCanSee() {
       {groups.map((g) => <Group key={g.id} g={g} v={v} busy={busy} act={act} />)}
       {!!v.account && v.me && <NewGroup v={v} busy={busy} act={act} />}
       <Locked v={v} mine={mine} busy={busy} act={act} />
+      <WhoCanChange v={v} mine={mine} busy={busy} act={act} />
     </div>
   );
 }

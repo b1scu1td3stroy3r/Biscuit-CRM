@@ -14,6 +14,7 @@ import { InvoiceSettings, loadInvoiceSettings } from '../packages/storage/src/in
 import { ukDate } from '../packages/storage/src/invoicing';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import type { PriceRule } from '../packages/storage/src/pricing';
+import { checkMay } from '../packages/storage/src/keptStore';
 import { basketTotal, cardLeft, CASH_KINDS, CashKind, CHANGED, changeOf, expectedCash, FLOAT_FROM, FloatFrom, gbp, giveBack, leftToReturn, lineProblem, lineTotal, PaidBy, receiptEmail, receiptHtml, refundFor, report, settle, SIMPLE_LIMIT, stockNote, tillVat, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, refundedTwice, sell, takeOver, thisDevice } from '../packages/storage/src/tillStore';
@@ -209,12 +210,13 @@ function VatPick({ value, onChange }: { value: VatCode | ''; onChange: (v: VatCo
   return <label className={label}>{TaxWord()}<select required className={input} value={value} onChange={(e) => onChange(e.target.value as VatCode)}><option value="">Choose…</option>{tillVat().map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>;
 }
 function SetPrice({ item, registered, onClose, onDone }: { item: InventoryItem; registered: boolean; onClose: () => void; onDone: (i: InventoryItem) => void }) {
-  const [price, setPrice] = useState(item.tillPrice != null ? String(item.tillPrice) : ''), [code, setCode] = useState<VatCode | ''>(item.vatCode ?? '');
+  const [error, setError] = useState(''), [price, setPrice] = useState(item.tillPrice != null ? String(item.tillPrice) : ''), [code, setCode] = useState<VatCode | ''>(item.vatCode ?? '');
   const from = item.unitPrice != null && (!registered || code) ? (registered ? splitNet(item.unitPrice, code as VatCode).gross : item.unitPrice) : null;
   return (
-    <form aria-label="Set a shop price" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); const n = price.trim() === '' && from != null ? undefined : Math.round(num(price) * 100) / 100; if (n !== undefined && !(n >= 0)) return; const to = { ...(n !== undefined ? { tillPrice: n } : {}), ...(registered && code ? { vatCode: code } : {}), updatedAt: new Date().toISOString() }; await db.inventory.update(item.id!, to); onDone({ ...item, ...to }); }}>
+    <form aria-label="Set a shop price" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); const n = price.trim() === '' && from != null ? undefined : Math.round(num(price) * 100) / 100; if (n !== undefined && !(n >= 0)) return; if (n !== undefined) try { await checkMay('till'); } catch (x) { return setError(x instanceof Error ? x.message : String(x)); } const to = { ...(n !== undefined ? { tillPrice: n } : {}), ...(registered && code ? { vatCode: code } : {}), updatedAt: new Date().toISOString() }; await db.inventory.update(item.id!, to); onDone({ ...item, ...to }); }}>
       <p className="text-sm font-bold">{item.name} needs {registered && !item.vatCode ? `a ${taxWord()} rate` : 'a price'} before it can be sold here. You’ll only do this once.</p>
       <div className="grid gap-3 sm:grid-cols-2">{registered && <VatPick value={code} onChange={setCode} />}<label className={label}>Shop price ({homeUnit()}){registered ? `, ${taxWord()} included` : ''}<input required={from == null} type="number" min="0" step="0.01" placeholder={from != null ? from.toFixed(2) : ''} className={input} value={price} onChange={(e) => setPrice(e.target.value)} />{from != null && <span className="block text-slate-400">Leave it empty to use {gbp(from)}, from its selling price.</span>}</label></div>
+      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button className={go}>Save and add it</button><button type="button" className={quiet} onClick={onClose}>Cancel</button></div>
     </form>
   );

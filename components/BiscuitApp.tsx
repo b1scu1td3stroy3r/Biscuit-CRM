@@ -152,6 +152,7 @@ import { KeepOffline } from './OpenOffline';
 import SaveTrouble, { NewerBiscuit } from './SaveTrouble';
 import { ScreenGuard } from './SafetyNet';
 import DisconnectedBanner from './DisconnectedBanner';
+import { UndoneBanner } from './KeptDetails';
 import { customerProblems, sameCustomers, tidyCustomer } from '../packages/storage/src/customerChecks';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
 import { randomRef } from '../packages/storage/src/refs';
@@ -1990,6 +1991,7 @@ function Dashboard() {
       <SaveTrouble />
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />
+      <UndoneBanner />
       <TeamSyncStoppedBanner onReview={() => setShowSyncModal(true)} />
       <SettingsAskedBanner onReview={() => setShowSyncModal(true)} />
       <ShareAccountsBanner onReview={() => setShowSyncModal(true)} />
