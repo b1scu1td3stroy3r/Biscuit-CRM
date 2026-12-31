@@ -6,6 +6,8 @@
 // Checked 31 December 2026: reportfraud.police.uk/should-i-report-to-report-fraud
 // and Ofcom's page on scam calls.
 
+import { locale } from './country';
+
 export type Lost = 'money' | 'code' | 'computer' | 'people';
 export const LOST: { id: Lost; ask: string; report: string }[] = [
   { id: 'money', ask: 'Money, or bank or card details', report: 'money, or bank or card details' },
@@ -34,7 +36,7 @@ const digits = (n?: string) => (n || '').replace(/[^\d+]/g, '');
 export const textFor7726 = (c: Pick<ScamCall, 'number' | 'matches'>) => (digits(c.number).length >= 10 && !c.matches ? `Call ${digits(c.number)}` : null);
 
 export function writeReport(c: ScamCall): string {
-  const when = c.at.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const when = c.at.toLocaleString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const got = LOST.filter((l) => c.lost.includes(l.id)).map((l) => l.report);
   return [
     'Scam phone call',
