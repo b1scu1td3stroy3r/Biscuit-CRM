@@ -18,7 +18,7 @@ import { moneySummary } from '../packages/storage/src/simpleView';
 import { home, ukTax } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
-export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'project_costs' | 'what_if' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll' | 'tax_rates';
+export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'payments' | 'credit_control' | 'expenses' | 'cash_flow' | 'project_costs' | 'what_if' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll' | 'tax_rates';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
   ['payables', 'Bills to pay', 'What you owe suppliers.'],

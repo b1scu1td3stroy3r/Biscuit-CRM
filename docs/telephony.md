@@ -12,6 +12,12 @@ list rather than dialled.
 
 To ring from the business's own number, or have Biscuit CRM answer it, see [phone-system.md](phone-system.md).
 
+## During a call
+
+The panel shows who it's with, what to know about them, and somewhere for notes and the next step. **Open their record**, **New quote**, **New invoice** and **Take a payment** open what you need, if you have those screens. The call and its notes are kept while you do: **Back to the call**, bottom left, returns to them. **End call and log it** saves it on the customer's record.
+
+Biscuit CRM can't answer or hang up your phone. Do that on the phone, then end the call here.
+
 ## Incoming call pop-ups
 
 Works with any phone system that can send a webhook when a call comes in

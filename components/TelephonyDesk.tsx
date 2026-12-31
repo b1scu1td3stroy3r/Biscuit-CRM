@@ -40,6 +40,12 @@ interface TelephonyDeskProps {
   /** Opens a call in Biscuit Intelligence. */
   onOpenReview: (id: string) => void;
   sees: Sees;
+  /** Told when a call starts and ends, so it carries on while they use another screen. */
+  onLive?: (call: { name: string; startedAt: number } | null) => void;
+  /** What can be done for a customer during a call. Each is left out if this person can't. */
+  onQuote?: (contact: Contact) => void;
+  onInvoice?: (contact: Contact) => void;
+  onPayment?: (contact: Contact) => void;
 }
 
 type Outcome = keyof typeof CALL_LOG_OUTCOME;
@@ -48,7 +54,7 @@ type Tab = 'ring' | 'back' | 'campaigns' | 'figures' | 'system';
 
 const PROTOCOL_KEY = 'biscuit_crm_cti_protocol', MINE_KEY = 'biscuit_crm_my_phone';
 
-export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview, sees }: TelephonyDeskProps) {
+export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview, sees, onLive, onQuote, onInvoice, onPayment }: TelephonyDeskProps) {
   const [protocol, setProtocol] = useState<DialProtocol | 'ours'>('tel');
   const plan = usePhonePlan(), myPhones = plan ? [...new Map(plan.teams.flatMap((t) => t.people).map((p) => [p.phone, p])).values()] : [];
   const [mine, setMine] = useState('');
@@ -113,6 +119,13 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
 
   // Don't leave a microphone open if the screen closes mid-call.
   useEffect(() => () => { writer.current?.t.stop(); recording.current?.cancel(); }, []);
+  const live = useRef(onLive);
+  live.current = onLive;
+  useEffect(() => { live.current?.(active ? { name: active.contact.company || active.contact.name, startedAt: active.startedAt } : null); }, [active]);
+  useEffect(() => () => live.current?.(null), []);
+  /** Calls are started from the list below it, so its panel would be off the top of the screen. */
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (active) panel.current?.scrollIntoView({ block: 'start' }); }, [active]);
 
   const startCall = (contact: Contact, direction: 'Outbound' | 'Inbound', from?: OnList) => {
     setActive({ contact, direction, startedAt: Date.now(), from });
@@ -336,7 +349,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
 
       {/* Live call console */}
       {active && (
-        <div className="p-5 rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-xl space-y-4">
+        <div ref={panel} className="scroll-mt-20 p-5 rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-xl space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -355,6 +368,12 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
               )}
             </div>
           </div>
+
+          {active.contact.id != null && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={`Do something for ${active.contact.name}`}>
+              {([['Open their record', onOpenContact], ['New quote', onQuote], ['New invoice', onInvoice], ['Take a payment', onPayment]] as const).map(([what, go]) => go && <button key={what} type="button" onClick={() => go(contacts.find((c) => c.id === active.contact.id) ?? active.contact)} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700">{what}</button>)}
+            </div>
+          )}
 
           <CallBrief key={active.contact.id} contact={active.contact} me={me} sees={sees} start />
 

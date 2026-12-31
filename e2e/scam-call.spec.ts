@@ -37,3 +37,32 @@ test('hanging up on a scammer logs the call, and doesn’t set a task to send th
   await expect(page.getByRole('button', { name: 'End call and log it' })).toHaveCount(0);
   expect((await rows(page, 'tasks')).length).toBe(before);
 });
+
+test('during a call, a quote and an invoice can be started without losing the call or its notes', async ({ page }) => {
+  await sample(page);
+  const calls = async () => { await tab(page, 'More').click(); await page.getByRole('button', { name: /^Calls/ }).click(); };
+  await calls();
+  await page.getByRole('button', { name: 'Log incoming' }).first().click();
+  const does = page.getByRole('group', { name: /^Do something for/ }), bar = page.getByRole('region', { name: 'Your call' });
+  await expect(page.getByText('Inbound call', { exact: true })).toBeInViewport();
+  await page.getByLabel('Notes', { exact: true }).fill('Wants two signs');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}call.png` });
+  await does.getByRole('button', { name: 'New quote' }).click();
+  await expect(bar).toContainText('On a call with');
+  if (process.env.SHOT) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.SHOT}call-quote.png` }); }
+  await page.keyboard.press('Escape');
+  await bar.getByRole('button', { name: 'Back to the call' }).click();
+  await expect(page.getByLabel('Notes', { exact: true })).toHaveValue('Wants two signs');
+  await does.getByRole('button', { name: 'New invoice' }).click();
+  await expect(page.getByRole('dialog').last()).toContainText(/invoice/i);
+  if (process.env.SHOT) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.SHOT}call-invoice.png` }); }
+  await page.keyboard.press('Escape');
+  await bar.getByRole('button', { name: 'Back to the call' }).click();
+  await does.getByRole('button', { name: 'Take a payment' }).click();
+  await expect(bar).toBeVisible();
+  if (process.env.SHOT) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.SHOT}call-pay.png` }); }
+  await bar.getByRole('button', { name: 'Back to the call' }).click();
+  await page.getByRole('button', { name: 'End call and log it' }).click();
+  await expect.poll(async () => (await rows(page, 'callLogs')).at(-1).notes).toBe('Wants two signs');
+  await expect(bar).toHaveCount(0);
+});
