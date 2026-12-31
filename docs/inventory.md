@@ -88,7 +88,6 @@ These fields store another record's **numeric** ID, so they break when IDs chang
 | auditLogger | Google Sheets, Drive | Create audit sheet, append rows | Yes, on stage changes |
 | workspaceManager | Google userinfo, Drive | Find or create workspace folder | Yes, at sign-in |
 | vaultEngine | Drive, Microsoft Graph | Find or create vault folder, read `biscuit_data.json` | Yes, in onboarding |
-| biscuitSync | Drive, Microsoft Graph | Write `biscuit_data.json` (contacts only) | **Never called** |
 | calendarSync | Google Calendar, Graph | Create and delete events | Leave: yes. Tasks: imported, not called |
 | microsoftSync | Graph | Outlook leave events, CSV export | Export only |
 | directoryEngine | Google Admin Directory, Graph `/users` | List staff | Yes, in onboarding, but see scopes |

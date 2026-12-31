@@ -16,7 +16,7 @@ import { country, here, locale, taxWord } from './country';
 import { ownTax } from './taxRates';
 import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor, taxLabel, usualCode, VAT_CODES } from './vat';
 import { CIS_ACCOUNTS, CIS_METHOD } from './cis';
-import { heldByStripe, STRIPE_BALANCE } from './cardPayouts';
+import { heldIn } from './cardPayouts';
 import type { JournalEntry } from './db';
 import { home, isHome, ukTax } from './homeCurrency';
 
@@ -75,6 +75,8 @@ export interface Invoice {
   notes?: string;
   /** Where the customer can pay by card (payLinks.ts). */
   payLink?: import('./payLinks').PayLink;
+  /** Where the customer can pay with PayPal (paypalLinks.ts). */
+  paypalLink?: import('./paypalLinks').PayPalLink;
   /** Lead source carried from the deal, for campaign attribution. */
   source?: string;
   /** The day it was voided, which is when that counts in the books. */
@@ -393,8 +395,8 @@ export function postingsForPayment(inv: Invoice, p: InvoicePayment, basis: VatBa
   const settled = Math.min(received, cleared);
   // Tax a customer holds back settles the invoice, but HMRC has it, not the bank.
   if (p.method === CIS_METHOD) return [...out, { ...base, memo: `CIS tax held back by ${inv.customerName} from ${inv.number}`, reconciled: true, debitAccount: CIS_ACCOUNTS.suffered, creditAccount: ACCOUNTS.debtors, amount: money(cleared) }];
-  // Stripe holds card money until it pays out (cardPayouts.ts).
-  if (settled > 0) out.push({ ...base, memo, debitAccount: heldByStripe(p.method) ? STRIPE_BALANCE : ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors, amount: money(settled) });
+  // Stripe and PayPal hold money until it's paid out (cardPayouts.ts).
+  if (settled > 0) out.push({ ...base, memo, debitAccount: heldIn(p.method) ?? ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors, amount: money(settled) });
   // Exchange differences are outside the scope of VAT, so they stay out of the return.
   const fx = { ...base, vatCode: 'outside_scope' as const, vatRate: 0 };
   if (received > cleared) out.push({ ...fx, memo: `Exchange gain on ${inv.number}`, debitAccount: ACCOUNTS.bank, creditAccount: FX_ACCOUNT, amount: money(received - cleared) });
@@ -563,7 +565,8 @@ function payLine(inv: Invoice, c: CompanyDetails): string {
   if (local) bits.push(`to ${/^[A-Z]{2}/.test(local) ? local : local[0].toLowerCase() + local.slice(1)}${c.bankName ? ` (${c.bankName})` : ''}`.replace(', Account', ', account'));
   else if (c.iban) bits.push(`to IBAN ${c.iban}${c.bic ? `, BIC ${c.bic}` : ''}`);
   const card = inv.payLink && !inv.payLink.closed && inv.payLink.amount === invoiceTotals(inv).balance ? `\n\nOr pay by card: ${inv.payLink.url}` : '';
-  return `${bits.join(' ')}.${card}`;
+  const paypal = inv.paypalLink && !inv.paypalLink.closed && inv.paypalLink.amount === invoiceTotals(inv).balance ? `\n\nOr pay with PayPal: ${inv.paypalLink.url}` : '';
+  return `${bits.join(' ')}.${card}${paypal}`;
 }
 
 export function ukDate(iso?: string): string {

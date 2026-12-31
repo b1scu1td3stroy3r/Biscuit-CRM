@@ -13,7 +13,7 @@ export interface InvoiceVersion {
 }
 
 /** Changed by taking a payment, sending or chasing, so a difference here alone isn't a disagreement. */
-const ACTIVITY = new Set(['payments', 'reminders', 'status', 'updatedAt', 'sentAt', 'sentTo', 'contactId', 'payLink']);
+const ACTIVITY = new Set(['payments', 'reminders', 'status', 'updatedAt', 'sentAt', 'sentTo', 'contactId', 'payLink', 'paypalLink']);
 const LIVE = new Set(['issued', 'sent', 'part_paid', 'paid']);
 const asInvoice = (v: InvoiceVersion) => v.data as unknown as Invoice;
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
@@ -58,9 +58,11 @@ export function withAllPayments(keep: InvoiceVersion, versions: InvoiceVersion[]
     ...(lastSent ? { sentAt: lastSent.sentAt, sentTo: lastSent.sentTo } : {}),
     updatedAt: all.map((i) => i.updatedAt || '').sort().reverse()[0],
   } as Invoice;
-  // The newest card link, and if anyone has seen it closed, it's closed.
-  const link = all.flatMap((i) => (i.payLink ? [i.payLink] : [])).sort((a, b) => b.turn - a.turn || Number(!!b.closed) - Number(!!a.closed) || a.id.localeCompare(b.id))[0];
+  // The newest link of each kind, and if anyone has seen it closed, it's closed.
+  const newest = <T extends { id: string; turn: number; closed?: true }>(links: (T | undefined)[]) => links.filter((l): l is T => !!l).sort((a, b) => b.turn - a.turn || Number(!!b.closed) - Number(!!a.closed) || a.id.localeCompare(b.id))[0];
+  const link = newest(all.map((i) => i.payLink)), paypal = newest(all.map((i) => i.paypalLink));
   if (link) merged.payLink = link;
+  if (paypal) merged.paypalLink = paypal;
   const t = invoiceTotals(merged);
   merged.status = payments.length && t.balance <= 0 ? 'paid' : t.paid > 0 ? 'part_paid' : lastSent ? 'sent' : 'issued';
   return merged as unknown as Record<string, unknown>;

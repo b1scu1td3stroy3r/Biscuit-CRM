@@ -12,6 +12,7 @@
 // rules for two people posting at once, and are only shared when Finance or the
 // MD switches that on for the space (ledgerSync.ts).
 
+import Dexie from 'dexie';
 import { locale } from '../country';
 import { db, guardBooks } from '../db';
 import { newestVerifiedBackup } from '../driveBackup';
@@ -1212,6 +1213,60 @@ export function syncClosely(everyMs = CLOSE_EVERY_MS): () => void {
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
+let unhook: (() => void) | null = null;
+
+/** After an edit, and at the least between two syncs that edits start. A big team's sync takes longer, so it's left longer. */
+const EDIT_AFTER_MS = 3000, EDIT_GAP_MS = 10_000;
+let edited: ReturnType<typeof setTimeout> | null = null;
+let lastRun = { began: 0, ended: 0, followUp: false }, wroteWhileRunning = false;
+
+/** Something the team shares was saved here, so send it without waiting for the next minute. */
+function editSaved(followUp = false) {
+  if (edited || !loadTeamSyncSettings()?.enabled) return;
+  const gap = Math.max(EDIT_GAP_MS, 5 * (lastRun.ended - lastRun.began));
+  edited = setTimeout(() => { edited = null; lastRun.followUp = followUp; void runTeamSyncNow(); }, Math.max(EDIT_AFTER_MS, lastRun.ended + gap - Date.now()));
+}
+
+/** Whether what was just written to the browser's database includes anything the team shares. Exported for tests. */
+export function sharedWrite(parts: Record<string, unknown>, name = db.name): boolean {
+  return Object.keys(parts).some((k) => k.startsWith(`idb://${name}/`) && SYNCED_TABLES.some((t) => k.startsWith(`idb://${name}/${t.table}/`)));
+}
+
+/** Syncs when something happens, as well as every minute: an edit, the connection coming back, and coming back to this window. */
+function listen(): () => void {
+  const wrote = (parts: Record<string, unknown>) => {
+    if (!sharedWrite(parts)) return;
+    // A sync saves what it receives, which isn't an edit. One made meanwhile can't be told apart, so see the end of the run.
+    if (status.running) wroteWhileRunning = true; else editSaved();
+  };
+  const off = onTeamSyncStatus((s) => {
+    if (s.running) { if (lastRun.ended >= lastRun.began) { lastRun.began = Date.now(); wroteWhileRunning = false; } return; }
+    if (lastRun.ended >= lastRun.began) return;
+    lastRun.ended = Date.now();
+    // Looks once more, and only once: that sync's own writes don't start another.
+    if (wroteWhileRunning && !lastRun.followUp && !s.error) editSaved(true);
+    lastRun.followUp = false;
+  });
+  // The network often says it's back a moment before it is, so a second look follows.
+  let again: ReturnType<typeof setTimeout>[] = [];
+  const online = () => { again.forEach(clearTimeout); again = [setTimeout(() => void runTeamSyncNow(), 1000), setTimeout(() => { if (status.error) void runTeamSyncNow(); }, 8000)]; };
+  const looked = () => {
+    if (document.visibilityState === 'visible') { if (!status.running && Date.now() - lastRun.ended > EDIT_GAP_MS) void runTeamSyncNow(); return; }
+    // Leaving with an edit still waiting: send it now, because a hidden window's timers are slowed down or stopped.
+    if (edited) { clearTimeout(edited); edited = null; void runTeamSyncNow(); }
+  };
+  Dexie.on('storagemutated', wrote as never);
+  window.addEventListener('online', online);
+  document.addEventListener('visibilitychange', looked);
+  return () => {
+    off(); again.forEach(clearTimeout);
+    if (edited) clearTimeout(edited);
+    edited = null;
+    Dexie.on.storagemutated.unsubscribe(wrote as never);
+    window.removeEventListener('online', online);
+    document.removeEventListener('visibilitychange', looked);
+  };
+}
 
 export function startTeamSync() {
   if (timer || typeof window === 'undefined') return;
@@ -1219,12 +1274,15 @@ export function startTeamSync() {
     if (document.visibilityState === 'visible') runTeamSyncNow();
   };
   timer = setInterval(tick, RUN_EVERY_MS);
+  unhook = listen();
   tick();
 }
 
 export function stopTeamSync() {
   if (timer) clearInterval(timer);
   timer = null;
+  unhook?.();
+  unhook = null;
   failures = 0;
   emit({ stopped: null });
 }

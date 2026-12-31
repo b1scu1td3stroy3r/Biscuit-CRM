@@ -6,7 +6,7 @@ export const metadata = pageMetadata('/privacy', 'Privacy Notice | Biscuit CRM',
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy notice" updated="30 December 2026">
+    <LegalPage title="Privacy notice" updated="31 December 2026">
       <p>
         Biscuit CRM is free, open-source business software, built so that your business&apos;s records are never kept by
         Biscuit CRM. This notice says what stays with you, what passes through Biscuit CRM&apos;s servers, and why.
@@ -48,6 +48,7 @@ export default function Privacy() {
         <li><strong>HMRC Making Tax Digital.</strong> VAT returns and lookups are sent to HMRC through the server, with the fraud prevention information the law requires (for example your device&apos;s IP address, browser, screen size, time zone, your name in Biscuit CRM and an ID for your browser). Biscuit CRM keeps no copy. If you add your business&apos;s own HMRC application, its secret is encrypted and kept only in a secure cookie on your device.</li>
         <li><strong>Lookups.</strong> Companies House searches, searches for local businesses, exchange rates and UK bank holidays are fetched through the server from Companies House, postcodes.io, a copy of OpenStreetMap run by Private.coffee or, when that’s busy, by Christian Dresel in Germany, Frankfurter (an exchange rate service) and GOV.UK. They get the search (a name, a company number, or a kind of business and a place), or the currency and date, and not who asked.</li>
         <li><strong>Card payments</strong>, if your business takes them, are handled by your own Stripe account. Card details go to Stripe directly, never to Biscuit CRM. The limited Stripe key you connect is encrypted and kept only in a secure cookie on your device; the server uses it to create and check payments (the amount, the invoice, and your customer&apos;s name and account number, or their email address for a receipt) and keeps no copy. Stripe&apos;s script loads only when you open a payment form.</li>
+        <li><strong>PayPal payments</strong>, if your business takes them, are handled by your own PayPal account, on PayPal&apos;s own page. The PayPal app you connect has its secret encrypted and kept only in a secure cookie on your device; the server uses it to create, check and cancel links (the amount and the invoice number, not your customer&apos;s name) and keeps no copy.</li>
         <li><strong>Hosting logs.</strong> The hosting provider (Vercel) records basic request logs, such as IP address, time, browser and the address requested, for security and troubleshooting, and keeps them for a short period under its own policy. What you look up at Companies House, and your VAT number, are sent in a way that keeps them out of that address. A search for local businesses is in it: the place and the kind of business. Vercel may also note the requests the server makes for you, and the addresses HMRC and Companies House use include the VAT number or what you looked up.</li>
         <li><strong>Limits.</strong> To stop anyone flooding a lookup, the server counts requests from each IP address. The count is held in memory and never saved.</li>
       </ul>
@@ -80,7 +81,7 @@ export default function Privacy() {
         <li><strong>While you sign in:</strong> one cookie that checks the reply is genuine, for 10 minutes.</li>
         <li><strong>Google or Microsoft sign-in,</strong> and which extra permissions you turned on: up to 180 days from when they were last renewed.</li>
         <li><strong>HMRC sign-in,</strong> and your own HMRC application if you add one: up to 18 months, as long as HMRC&apos;s own permission lasts.</li>
-        <li><strong>Your Stripe key,</strong> if you connect one: 180 days. Stripe may set its own cookies to prevent fraud when you open a payment form.</li>
+        <li><strong>Your Stripe key or PayPal app,</strong> if you connect one: 180 days. Stripe may set its own cookies to prevent fraud when you open a payment form.</li>
         <li><strong>Biscuit CRM itself:</strong> a copy of its program files, so it opens with no connection. There&apos;s nothing about you in it, and you can turn it off under Backups.</li>
         <li><strong>Browser storage:</strong> your records and settings, and which version of the terms you agreed to and when, until you remove them. I don&apos;t get a copy unless you send me your receipt.</li>
       </ul>
@@ -133,7 +134,7 @@ export default function Privacy() {
       <h2>Where data is processed</h2>
       <p>
         Biscuit CRM&apos;s server functions run in London (Vercel, region lhr1), and Vercel&apos;s worldwide network delivers the pages. Your own records are wherever your Google or
-        Microsoft storage, folder or server is located. HMRC is in the UK. Google, Microsoft, Stripe, Vercel, Cloudflare and ImprovMX may process data outside the UK
+        Microsoft storage, folder or server is located. HMRC is in the UK. Google, Microsoft, Stripe, PayPal, Vercel, Cloudflare and ImprovMX may process data outside the UK
         under their own safeguards.
       </p>
 

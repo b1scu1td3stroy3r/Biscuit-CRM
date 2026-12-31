@@ -46,9 +46,8 @@ import { HOME_EVENT } from '../packages/storage/src/homeCurrencyStore';
 import { savedDetails } from '../packages/storage/src/invoiceSettings';
 import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
-import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
-import { canAccessManagerHub } from '../lib/permissions';
+import { canAccessManagerHub, canEditTaxInfo } from '../lib/permissions';
 import { loadStageOverrides, applyStageOverrides, StageOverrides } from '../lib/workspaceConfig';
 import WorkspaceConfigModal from '../components/WorkspaceConfigModal';
 import { loadDepartmentExtraTabs, effectiveAllowedTabs, DepartmentExtraTabs } from '../lib/departmentConfig';
@@ -139,6 +138,7 @@ import LiveChat from './LiveChat';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import ScamCheck from '../components/ScamCheck';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
+import TeamSyncChip from '../components/TeamSyncChip';
 import TeamSyncConflictBanner, { SettingsAskedBanner, ShareAccountsBanner, TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
 import { CompanyFactsList } from '../components/CompanyDetails';
 import { saveCompany } from '../packages/storage/src/companyCheck';
@@ -1325,6 +1325,7 @@ function Dashboard() {
         <>
           <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode === 'boards' && ownApp ? `boards:${ownApp}` : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
             {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
+            <TeamSyncChip onOpen={() => setShowSyncModal(true)} />
             <AutoSnapshotEngine />
             {messagesButton}
           </SimpleNav>
@@ -1435,6 +1436,7 @@ function Dashboard() {
           <DisplayButton />
           {messagesButton}
           {/* Backups and restore (Google Drive / OneDrive) */}
+          <TeamSyncChip onOpen={() => setShowSyncModal(true)} />
           <AutoSnapshotEngine />
           <button
             onClick={() => setIsHealthOpen(true)}
@@ -2460,7 +2462,7 @@ function Dashboard() {
       {viewMode === 'invoices' && (
         <section aria-label="Invoices" className="space-y-4">
           <h2 className="text-lg font-bold">Invoices</h2>
-          <InvoicesDesk contacts={contacts} onContactUpdated={() => { loadData(); triggerDebouncedSync(); }} canEdit startNew={newInvoice} onStarted={() => setNewInvoice(null)} />
+          <InvoicesDesk contacts={contacts} onContactUpdated={() => { loadData(); triggerDebouncedSync(); }} canEdit canConnect={canEditTaxInfo(currentProfile)} startNew={newInvoice} onStarted={() => setNewInvoice(null)} />
         </section>
       )}
       {viewMode === 'money' && <SimpleMoney onInvoices={() => goTo('invoices')} onOpen={(tab) => { setFinanceTab(tab); goTo('finance'); }} />}

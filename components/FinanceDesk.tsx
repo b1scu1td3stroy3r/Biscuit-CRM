@@ -11,6 +11,7 @@ import { sayNames } from '../packages/storage/src/keptStore';
 import { KeptHint, useKept } from './KeptDetails';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
+import PayPalConnection, { usePayPal } from './PayPalConnection';
 import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode, buyCode, chargesTax, usualBuy, usualCode, VatQuarter, vatQuarters } from '../packages/storage/src/vat';
 import { ChevronLeft,
   PoundSterling,
@@ -48,6 +49,7 @@ import { ChevronLeft,
   FileText,
   ReceiptText,
   X,
+  Wallet,
 } from 'lucide-react';
 import { VAT_SCHEME_EVENT } from '../packages/storage/src/sync/ledgerSync';
 import { giftAidDue, giftAidOn, giftProblem } from '../packages/storage/src/giftAid';
@@ -419,6 +421,8 @@ export default function FinanceDesk({
   // The business's own Stripe account, connected in this browser.
   const [stripeAccount] = useStripeAccount();
   const [stripeOpen, setStripeOpen] = useState(false);
+  const paypal = usePayPal();
+  const [paypalOpen, setPaypalOpen] = useState(false);
   const [generatingId, setGeneratingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
@@ -1139,6 +1143,11 @@ export default function FinanceDesk({
                   <CreditCard className="w-3 h-3" /> {!stripeAccount.connected ? 'Connect Stripe' : stripeAccount.mode === 'live' ? 'Stripe live' : 'Stripe test mode'}
                 </button>
               )}
+              {paypal && (
+                <button type="button" onClick={() => setPaypalOpen(true)} className={`text-[10px] font-mono px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1 border ${!paypal.connected ? 'text-slate-300 bg-slate-800 border-slate-700 hover:text-white' : paypal.mode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
+                  <Wallet className="w-3 h-3" /> {!paypal.connected ? 'Connect PayPal' : paypal.mode === 'live' ? 'PayPal live' : 'PayPal sandbox'}
+                </button>
+              )}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
               Money in, money out, the bank, and your books.
@@ -1380,7 +1389,7 @@ export default function FinanceDesk({
 
       {/* VIEW 2: CREDIT CONTROL & COMPANIES HOUSE STATUS */}
       {activeTab === 'invoices' && (
-        <InvoicesDesk contacts={contacts} onContactUpdated={onContactUpdated} canEdit startNew={newInvoice} onStarted={onNewInvoiceOpened} />
+        <InvoicesDesk contacts={contacts} onContactUpdated={onContactUpdated} canEdit canConnect={canEditTax} startNew={newInvoice} onStarted={onNewInvoiceOpened} />
       )}
 
       {activeTab === 'credit_control' && (
@@ -2765,6 +2774,18 @@ export default function FinanceDesk({
               <button onClick={() => setStripeOpen(false)} aria-label="Close" className="text-slate-400 hover:text-white p-1"><X className="w-5 h-5" /></button>
             </div>
             <StripeConnection status={stripeAccount} canManage={canEditTax} />
+          </div>
+        </div>
+      )}
+
+      {paypalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="PayPal payments">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4 my-auto">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-sky-400" /> PayPal payments</h3>
+              <button onClick={() => setPaypalOpen(false)} aria-label="Close" className="text-slate-400 hover:text-white p-1"><X className="w-5 h-5" /></button>
+            </div>
+            <PayPalConnection status={paypal} canManage={canEditTax} />
           </div>
         </div>
       )}

@@ -51,7 +51,7 @@ export default function AskSales({ me, money, contacts, onOpen }: { me: Employee
         <label className="min-w-0 flex-1"><span className="mb-1 flex items-center gap-2 text-sm font-bold"><MessageCircleQuestion className="h-4 w-4 text-amber-400" /> Ask about your sales</span><input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={SALES_EXAMPLES[0]} enterKeyHint="go" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" /></label>
         <button disabled={!text.trim() || busy} className="self-end rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-50">Ask</button>
       </form>
-      {!said && !busy && <ul aria-label="Try one of these" className="flex flex-wrap gap-2">{SALES_EXAMPLES.map((x) => <li key={x}><button onClick={() => ask(x)} className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500">{x}</button></li>)}</ul>}
+      {!said && !busy && <ul aria-label="Try one of these" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 md:pb-0">{SALES_EXAMPLES.map((x) => <li key={x} className="shrink-0"><button onClick={() => ask(x)} className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500">{x}</button></li>)}</ul>}
       <div aria-live="polite" className="space-y-3">
         {busy && <p className="text-sm text-slate-400">Working it out…</p>}
         {problem && <p role="alert" className="text-sm text-rose-300">{problem}</p>}

@@ -1,6 +1,6 @@
 import './globals.css';
 import React from 'react';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import localFont from 'next/font/local';
@@ -19,6 +19,8 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: 'Biscuit CRM', locale: 'en_GB', title: SITE_TITLE, description: SITE_DESCRIPTION, url: '/' },
   twitter: { card: 'summary_large_image' },
 };
+
+export const viewport: Viewport = { themeColor: '#020617' };
 
 // Rendered per request so each page gets a fresh Content-Security-Policy nonce (proxy.ts).
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
