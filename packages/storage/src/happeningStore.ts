@@ -152,10 +152,12 @@ export async function syncAllGuests(fetchImpl: typeof fetch = fetch): Promise<vo
 /** Asks Stripe about payments the relay didn't hear of, and tells it. How many there were. */
 export async function checkPayments(id: string, fetchImpl: typeof fetch = fetch, call: Ask = askTickets): Promise<number> {
   await syncGuests(id, fetchImpl);
-  const missed = await missedPayments(id, call), s = relay();
+  const { missed, trouble } = await missedPayments(id, call), s = relay();
   for (const { guest, ...paid } of missed) await askRelay(s, `/happenings/${id}`, { method: 'POST', body: JSON.stringify({ guest, paid }) }, fetchImpl, OLD_RELAY);
   if (missed.length) await syncGuests(id, fetchImpl);
   await closeLinks(id, call);
+  // What was found is safe by now, so it can be said.
+  if (trouble) throw trouble;
   return missed.length;
 }
 

@@ -12,6 +12,7 @@ import { fillFromStock } from '../packages/storage/src/costs';
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { normaliseSku } from '../packages/storage/src/stock';
 import React, { useEffect, useMemo, useState } from 'react';
+import { ukDate } from '../packages/storage/src/invoicing';
 import { Coins, AlertTriangle, Award, LifeBuoy, Lock, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
@@ -269,7 +270,7 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
               <ul className="space-y-2 pt-2 border-t border-slate-800">
                 {theirOnes.slice(0, 5).map((o) => (
                   <li key={o.id} className="text-[11px]">
-                    <p className="text-slate-400">{o.date} · {o.managerName}</p>
+                    <p className="text-slate-400">{ukDate(o.date)} · {o.managerName}</p>
                     {o.notes && <p className="text-slate-200 whitespace-pre-line">{o.notes}</p>}
                     {o.actions.map((a, i) => (
                       <label key={i} className="flex items-center gap-1 text-slate-300">

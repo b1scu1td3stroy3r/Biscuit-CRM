@@ -8,6 +8,7 @@ import LongList from './LongList';
 import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
+import { ukDate } from '../packages/storage/src/invoicing';
 import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2, XCircle } from 'lucide-react';
 import { Contact, db, EmployeeProfile, InventoryItem } from '../packages/storage/src/db';
 import { allowedActions, isExpired, Quote, QuoteLine, quoteTotals, approvalFor } from '../packages/storage/src/quoting';
@@ -308,7 +309,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
                 <th scope="row" className="px-3 py-2 text-slate-100"><button className="font-semibold hover:underline">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</button></th>
                 <td className="px-3 py-2 text-slate-300">{q.customerName}</td>
                 <td data-label="Total" className="px-3 py-2 text-right text-slate-200">{gbp(quoteTotals(q).total)}</td>
-                <td data-label="Valid until" className="px-3 py-2 text-slate-400">{q.validUntil}</td>
+                <td data-label="Valid until" className="px-3 py-2 text-slate-400">{ukDate(q.validUntil)}</td>
                 <td className="px-3 py-2"><span className={`text-[10px] px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span></td>
               </tr>); })}</LongList>
           </tbody>

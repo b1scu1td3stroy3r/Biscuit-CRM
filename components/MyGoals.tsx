@@ -4,6 +4,7 @@
 // progress you can update and actions you can tick off.
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { ukDate } from '../packages/storage/src/invoicing';
 import { CheckCircle2, Circle, Target } from 'lucide-react';
 import { EmployeeProfile } from '../packages/storage/src/db';
 import { Goal, MyAction, myActions, myGoals, toggleMyAction, updateMyGoal } from '../packages/storage/src/management';
@@ -86,7 +87,7 @@ export default function MyGoals({ me }: { me: EmployeeProfile }) {
               </button>
               <div>
                 <p className={`text-xs ${a.done ? 'line-through text-slate-500' : 'text-slate-200'}`}>{a.text}</p>
-                <p className="text-[10px] text-slate-500">{mine ? 'Yours' : `${a.managerName}’s`} · from your 1:1 on {a.date}</p>
+                <p className="text-[10px] text-slate-500">{mine ? 'Yours' : `${a.managerName}’s`} · from your 1:1 on {ukDate(a.date)}</p>
               </div>
             </div>
           );

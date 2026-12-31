@@ -1,17 +1,6 @@
 import { moment } from './booking';
 import { zone } from './country';
 
-export interface CalendarSyncPayload {
-  title: string;
-  companyName: string;
-  startDate: string;
-  endDate: string;
-  progress: number;
-  calendarEventId?: string;
-  synced?: boolean;
-  updatedAt?: string;
-}
-
 export interface LeaveCalendarPayload {
   employeeName: string;
   startDate: string;
@@ -33,42 +22,6 @@ const LEAVE_TEXT = 'Booked in Biscuit CRM.';
 function eventPath(id: string): string {
   if (/^\.{0,2}$/.test(id)) throw new Error('That isn’t a calendar event.');
   return encodeURIComponent(id);
-}
-
-export async function syncTaskToGoogleCalendar(accessToken: string, task: CalendarSyncPayload): Promise<string> {
-  const event = {
-    summary: `[Biscuit CRM Milestone] ${task.title} - ${task.companyName}`,
-    description: `Project phase for ${task.companyName}.\nProgress: ${task.progress}%\nLast modified: ${task.updatedAt || new Date().toISOString()}`,
-    start: {
-      date: task.startDate,
-    },
-    end: {
-      date: dayAfter(task.endDate),
-    },
-  };
-
-  const url = task.calendarEventId
-    ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventPath(task.calendarEventId)}`
-    : 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
-
-  const method = task.calendarEventId ? 'PUT' : 'POST';
-
-  const res = await fetch(url, {
-    method,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(event),
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message || `Failed to sync milestone to Google Calendar (${res.status})`);
-  }
-
-  const data = await res.json();
-  return data.id;
 }
 
 export async function syncLeaveToGoogleCalendar(accessToken: string, leave: LeaveCalendarPayload): Promise<string> {

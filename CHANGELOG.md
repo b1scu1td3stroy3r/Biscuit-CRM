@@ -13,6 +13,12 @@
 - If a card or PayPal link can't be switched off, Biscuit CRM tells you, and still records payments for your other invoices. It used to stop there.
 - Biscuit CRM asks its server for less: it looks for a new version every two hours while it's open, not every half hour, and only asks about Stripe if you've connected it.
 
+**Fixes from a scan** (31 December 2026)
+- Checking for ticket or course payments carries on if Stripe can't answer for one page. It used to stop there, so payments on the others weren't recorded.
+- Companies House finds a company from its number however you type it, such as sc 97664.
+- Dates on orders, quotes, bank lines and 1:1s are written out, not shown as 2026-12-31.
+- Code nothing used has been taken out.
+
 **VAT for earlier years** (31 December 2026)
 - The VAT screen lets you choose any calendar quarter, back to your oldest entry. It only had this year's, so from 1 January you couldn't see or download October to December. No figures have changed.
 - History from HMRC says “None in these dates” when there are no bills or payments. It showed an error, and hid your returns too.

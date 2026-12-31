@@ -101,7 +101,6 @@ import { migrateLegacyStock } from '../packages/storage/src/stockStore';
 import { liveQuery } from 'dexie';
 import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
-import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
 import QuickActions from '../components/QuickActions';

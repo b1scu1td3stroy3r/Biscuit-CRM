@@ -118,7 +118,7 @@ function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <div className="font-semibold text-white">{l.description}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">{l.date}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">{ukDate(l.date)}</div>
                     </div>
                     <span className={`font-mono font-bold ${l.type === 'CREDIT' ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {l.type === 'CREDIT' ? '+' : '−'}{homeSign()}{l.amount.toFixed(2)}
@@ -213,7 +213,7 @@ function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?
             <ul className="divide-y divide-slate-800/60 max-h-[400px] overflow-y-auto">
               {done.map(l => (
                 <li key={l.id} className="px-4 py-2.5 text-[11px] flex justify-between gap-3">
-                  <span className="text-slate-300">{l.date} · {l.description}</span>
+                  <span className="text-slate-300">{ukDate(l.date)} · {l.description}</span>
                   <span className="text-slate-500 text-right">{l.type === 'CREDIT' ? '+' : '−'}{homeSign()}{l.amount.toFixed(2)} · {l.matchedTo?.label || (l.status === 'IGNORED' ? 'Ignored' : 'Reconciled')}</span>
                 </li>
               ))}

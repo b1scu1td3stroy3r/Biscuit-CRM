@@ -571,7 +571,9 @@ function payLine(inv: Invoice, c: CompanyDetails): string {
 
 export function ukDate(iso?: string): string {
   if (!iso) return '';
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const day = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  // Something that isn't a date is shown as it was typed.
+  return isNaN(day.getTime()) ? iso : day.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 // ---------------------------------------------------------------- credit holds

@@ -55,23 +55,32 @@ export const retireLinks = (id: string) => change(id, (h) => ({ links: {}, links
 /** Switches off the ones whose time has come. How many are still on. */
 export async function closeLinks(id: string, call: Ask = askTickets): Promise<number> {
   const h = await db.happenings.get(id), now = new Date().toISOString();
-  for (const c of h?.closing ?? []) if (c.after <= now) { orThrow(await call({ close: c.id })); await change(id, (x) => ({ closing: x.closing?.filter((y) => y.id !== c.id) }), true); }
+  // One that won't switch off stays on the list for next time, and mustn't leave the others on.
+  let trouble: unknown;
+  for (const c of h?.closing ?? []) if (c.after <= now) {
+    try { orThrow(await call({ close: c.id })); } catch (e) { trouble ??= e; continue; }
+    await change(id, (x) => ({ closing: x.closing?.filter((y) => y.id !== c.id) }), true);
+  }
+  if (trouble) throw trouble;
   return (await db.happenings.get(id))?.closing?.length ?? 0;
 }
 
 export interface Payment { id: string; pi?: string; amount: number; at: string; guest: string }
-/** Asks Stripe itself, in case it couldn't tell the relay. Only the payments Biscuit hasn't heard of. */
-export async function missedPayments(id: string, call: Ask = askTickets): Promise<Payment[]> {
+/** Asks Stripe itself, in case it couldn't tell the relay. Only the payments Biscuit hasn't heard of. One page Stripe can't answer for doesn't hide what the others took: `trouble` says what went wrong. */
+export async function missedPayments(id: string, call: Ask = askTickets): Promise<{ missed: Payment[]; trouble?: unknown }> {
   const h = await db.happenings.get(id), known = new Set((await db.guests.where('eventId').equals(id).toArray()).map((g) => g.pay?.id)), out: Payment[] = [];
+  let trouble: unknown;
   for (const link of [...Object.values(h?.links ?? {}), ...(h?.closing ?? [])]) {
     let after: string | undefined;
-    for (let page = 0; page < 20; page++) {
-      const r = orThrow(await call({ check: link.id, ...(after ? { after } : {}) })) as { payments: Payment[]; after?: string };
-      out.push(...r.payments.filter((p) => !known.has(p.id)));
-      if (!(after = r.after)) break;
-    }
+    try {
+      for (let page = 0; page < 20; page++) {
+        const r = orThrow(await call({ check: link.id, ...(after ? { after } : {}) })) as { payments: Payment[]; after?: string };
+        out.push(...r.payments.filter((p) => !known.has(p.id)));
+        if (!(after = r.after)) break;
+      }
+    } catch (e) { trouble ??= e; }
   }
-  return out;
+  return { missed: out, trouble };
 }
 
 // --------------------------------------------------------------- the books

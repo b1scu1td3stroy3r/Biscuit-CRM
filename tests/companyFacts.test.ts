@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
 import { changeHold, saveCompany, savedCompany } from '../packages/storage/src/companyCheck';
-import { cleanProfile, CompanyFacts, companyNumber, findCompanies, inTrouble, lookUpCompany, notices, sayStatus, trades } from '../packages/storage/src/companyFacts';
+import { cleanProfile, CompanyFacts, companyNumber, findCompanies, typedNumber, inTrouble, lookUpCompany, notices, sayStatus, trades } from '../packages/storage/src/companyFacts';
 import { describeValue } from '../components/TeamSyncPanel';
 import { mergeCustomer } from '../packages/storage/src/sync/customerMerge';
 import { POST } from '../app/api/companies-house/route';
@@ -99,5 +99,13 @@ describe('asking', () => {
     expect(await findCompanies('x', f({ items: 'x' }))).toEqual([]);
     await expect(lookUpCompany('nope', f({}))).rejects.toThrow(/8 characters/); await expect(lookUpCompany('1', f({}))).rejects.toThrow(/couldn’t read/); await expect(lookUpCompany('1', f({ error: 'Busy.' }, 429))).rejects.toThrow('Busy.');
     await expect(lookUpCompany('1', (async () => { throw new TypeError(); }) as any)).rejects.toThrow(/online/);
+  });
+  it('takes a company number however it’s typed, and falls back to the name', async () => {
+    expect(['sc 97664', 'SC097664', '1234567', '01 234 567', 'ni-12345'].map(typedNumber)).toEqual(['SC097664', 'SC097664', '01234567', '01234567', 'NI012345']);
+    expect(['Studio 54', '1066', 'SC 12', '123456789', 'BP 200000', ''].map(typedNumber)).toEqual([null, null, null, null, null, null]);
+    const asked: string[] = [], reg = (hit: boolean) => (async (_: string, i: RequestInit) => { const q = new URLSearchParams(String(i.body)).get('q')!; asked.push(q); return Response.json({ items: hit && q === 'SC097664' ? [{ title: 'X LTD', company_number: 'SC097664', company_status: 'active' }] : [] }); }) as unknown as typeof fetch;
+    expect((await findCompanies('sc 97664', reg(true))).map((c) => c.number)).toEqual(['SC097664']);
+    await findCompanies('sc 97664', reg(false));
+    expect(asked).toEqual(['SC097664', 'SC097664', 'sc 97664']);
   });
 });
