@@ -154,6 +154,24 @@ describe('files from before spaces were named, through a whole sync', () => {
     expect((await run(be, ann, 'sales', WITHIN + 1000, { put: ['c5'] })).has).toEqual([...ALL, 'c5']);
     expect((await run(be, await person('cy'), 'sales', AFTER)).has).toEqual([...ALL, 'c5']);
   });
+  it('are left alone if they can’t all be read back, and nothing’s lost when they can', async () => {
+    const be = new MemBackend(), ann = await person('ann');
+    await be.mkdirs(`${TEAM}/sales/keys`);
+    await run(be, ann, 'sales', WITHIN, { put: ['c1', 'c2'], mend: false });
+    const copy = structuredClone(ann.state);
+    await run(be, ann, 'sales', WITHIN, { put: ['c3', 'c4'], mend: false });
+    for (let i = 1; i <= 4; i++) await makeOld(be, ann, 'sales', i);
+    ann.state = copy;
+    // The connection goes after the third file.
+    const store = new SignedFileStore(be, { signer: ann.signer, actor: 'ann', now: WITHIN }), read = store.readBatch.bind(store);
+    store.readBatch = async (space, ref) => (ref.seq === 4 ? fail('provider_outage', 'The connection dropped.') : read(space, ref));
+    const e = new SyncEngine(store, ann.state, () => WITHIN), before = new Map(be.files);
+    expect((await e.sync('sales')).errors.sales).toBeTruthy();
+    expect(await e.mend('sales')).toBe(0); expect(be.files).toEqual(before);
+    ann.state = structuredClone(ann.state); // closed and opened again
+    expect((await run(be, ann, 'sales', WITHIN + 1000)).has).toEqual(ALL);
+    expect((await run(be, await person('cy'), 'sales', AFTER)).has).toEqual(ALL);
+  });
   it('are deleted, not set aside, with the kept downloads the app puts in between', async () => {
     const { be, ann } = await team(4), none = { count: async () => 0, delete: async () => 0, filter: () => ({ delete: async () => 0 }) };
     const kept = new KeptDownloads(new SignedFileStore(be, { signer: ann.signer, actor: 'ann', now: WITHIN }), { get: async () => undefined, bulkPut: async () => 0, where: () => ({ startsWith: () => none }) }, 'team');
