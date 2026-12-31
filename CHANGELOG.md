@@ -3,12 +3,13 @@
 ## Unreleased
 
 **PayPal, quicker team sync, and Biscuit CRM on your phone** (31 December 2026)
-- Customers can pay an invoice with PayPal, into your own PayPal business account. Biscuit CRM records the payment, and PayPal's fee when the money reaches your bank. Experimental: it hasn't been tried with a real PayPal account yet. ([guide](docs/paypal.md))
+- Customers can pay an invoice with PayPal, into your own PayPal business account. Biscuit CRM records the payment, and PayPal's fee when the money reaches your bank. Experimental: it has worked in PayPal's sandbox, but not with real money yet. ([guide](docs/paypal.md))
 - Invoices → **Ways to pay** connects Stripe and PayPal. In the simple view, there was nowhere to do it.
 - Team sync sends most edits within about ten seconds, instead of up to a minute. It also syncs as soon as your connection's back, or you come back to the window. A button at the top says when you last shared.
 - You can put Biscuit CRM on your phone's home screen, or install it on a computer, from the browser. ([guide](docs/install.md))
 - On a phone, Invoices only shows the overdue boxes that have something in them, and suggested questions are one row you can swipe.
 - One damaged invoice no longer stops all of them being shown.
+- The front page and About page link to the README.
 - If a card or PayPal link can't be switched off, Biscuit CRM tells you, and still records payments for your other invoices. It used to stop there.
 - Biscuit CRM asks its server for less: it looks for a new version every two hours while it's open, not every half hour, and only asks about Stripe if you've connected it.
 
