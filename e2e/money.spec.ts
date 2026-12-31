@@ -80,3 +80,34 @@ test('a project’s costs are added up, and a decision is tried out first', asyn
   await shot('3');
   expect(faults).toEqual([]);
 });
+
+test('in January, last year’s VAT can still be seen and downloaded', async ({ page }) => {
+  const faults = watch(page);
+  await page.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+  await ownBusiness(page);
+  await seed(page);
+  await page.evaluate(async () => {
+    const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const name = (await indexedDB.databases()).find((d) => d.name?.startsWith('biscuit_crm_db'))!.name!, db = await done(indexedDB.open(name));
+    await done(db.transaction('journalEntries', 'readwrite').objectStore('journalEntries').put({ id: 'vat-1', entryDate: '2026-12-31', description: 'Timber', debitAccount: '2201 VAT on Purchases (Input)', creditAccount: '1200 Bank Current Account', amount: 80, vatCode: 'standard' }));
+    db.close();
+  });
+  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Money', exact: true }).click();
+  await page.getByRole('button', { name: /^VAT and HMRC/ }).click();
+  const quarter = page.getByRole('combobox', { name: 'VAT quarter' }), box4 = page.getByRole('row', { name: /^Box 4/ });
+  await expect(quarter).toHaveValue('2027-Q1');
+  await expect(box4).toContainText('£0.00');
+  await quarter.selectOption({ label: 'October to December 2026' });
+  await expect(box4).toContainText('£80.00');
+  await expect(page.getByText(/^VAT for October to December 2026 on/)).toBeVisible();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download these figures (CSV)' }).click();
+  expect((await file).suggestedFilename()).toMatch(/^VAT_figures_2026-Q4_/);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', 'vat.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(faults).toEqual([]);
+});

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**VAT for earlier years** (31 December 2026)
+- The VAT screen lets you choose any calendar quarter, back to your oldest entry. It only had this year's, so from 1 January you couldn't see or download October to December. No figures have changed.
+
 **Opens with no connection** (30 December 2026)
 - Biscuit CRM keeps a copy of itself on your computer, so it opens when the internet or the site is down. Emails, team sync and online backups wait until you're back. ([guide](docs/offline.md))
 - It needs opening once with a connection first. You can turn it off under Backups.

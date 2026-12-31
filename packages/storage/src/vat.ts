@@ -266,6 +266,22 @@ export interface VatReturn {
   warnings: string[];
 }
 
+export interface VatQuarter { id: string; label: string; from: string; to: string }
+const QUARTERS = [['January to March', '01-01', '03-31'], ['April to June', '04-01', '06-30'], ['July to September', '07-01', '09-30'], ['October to December', '10-01', '12-31']] as const;
+/**
+ * The calendar quarters to choose from, newest first: from the one `today` is in
+ * back to the oldest entry, and always the four before it. In January, the
+ * quarter being filed is last year's. Ten years at most, in case a date is wrong.
+ */
+export function vatQuarters(entries: Partial<JournalEntry>[], today: string): VatQuarter[] {
+  const place = (day: string) => Number(day.slice(0, 4)) * 4 + Math.floor((Number(day.slice(5, 7)) - 1) / 3), now = place(today);
+  const oldest = entries.reduce((min, e) => { const day = toIsoDate(e.entryDate); return day ? Math.min(min, place(day)) : min; }, now - 4);
+  return Array.from({ length: Math.min(now - oldest, 39) + 1 }, (_, back) => {
+    const n = now - back, year = Math.floor(n / 4), [months, from, to] = QUARTERS[n % 4];
+    return { id: `${year}-Q${(n % 4) + 1}`, label: `${months} ${year}`, from: `${year}-${from}`, to: `${year}-${to}` };
+  });
+}
+
 const inPeriod = (date: string | undefined, from?: string, to?: string) =>
   !!date && (!from || date >= from) && (!to || date <= to);
 

@@ -30,6 +30,10 @@ business must tick HMRC's declaration before anything is sent. HMRC's receipt
 (processing date, form bundle number, charge reference) is kept in the
 `biscuit_crm_hmrc_receipts` local document.
 
+The on-screen boxes are for the calendar quarter chosen at the top, newest first
+and back to the oldest entry (`vatQuarters`). A business whose VAT quarters end in
+other months sees its own dates in the HMRC section, once it's connected.
+
 ## How the boxes are worked out
 
 - Boxes 1 and 4 come from the VAT accounts, boxes 6 and 7 from the sales and cost entries and their VAT codes (`packages/storage/src/vat.ts`).
