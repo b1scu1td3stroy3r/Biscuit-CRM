@@ -12,7 +12,7 @@ import { TaxWord, taxWord } from '../packages/storage/src/country';
 import { db, BankStatementLine, JournalEntry } from '../packages/storage/src/db';
 import { MatchCandidate, readBankFile, planMatches, Payable } from '../packages/storage/src/bankMatch';
 import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched, tickOffRecorded } from '../packages/storage/src/bankMatchStore';
-import { Invoice } from '../packages/storage/src/invoicing';
+import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { CARD_COMPANIES, feeFor, likelyPayout, PAYPAL_BALANCE, recordPayout, waitingPayouts } from '../packages/storage/src/cardPayouts';
 import { CARD_MACHINE } from '../packages/storage/src/till';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
@@ -160,7 +160,7 @@ function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?
                     return (
                       <fieldset className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
                         <legend className="px-1 text-slate-200 font-semibold">Which {by === 'PayPal' ? 'PayPal payments' : by ? 'card payments' : 'card takings'} is this payout for?</legend>
-                        {list.map(w => <label key={w.source} className="flex items-center gap-2"><input type="checkbox" checked={picked.includes(w.source)} onChange={e => setPayouts(p => ({ ...p, [l.id!]: e.target.checked ? [...picked, w.source] : picked.filter(x => x !== w.source) }))} /> <span className="flex-1">{w.label} <span className="text-slate-400">· {w.date}</span></span> <span className="font-mono">{homeSign()}{w.amount.toFixed(2)}</span></label>)}
+                        {list.map(w => <label key={w.source} className="flex items-center gap-2"><input type="checkbox" checked={picked.includes(w.source)} onChange={e => setPayouts(p => ({ ...p, [l.id!]: e.target.checked ? [...picked, w.source] : picked.filter(x => x !== w.source) }))} /> <span className="flex-1">{w.label} <span className="text-slate-400">· {ukDate(w.date)}</span></span> <span className="font-mono">{homeSign()}{w.amount.toFixed(2)}</span></label>)}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-slate-300">{!chosen.length ? 'Tick the ones it covers.' : fee < 0 ? 'These come to less than was paid in.' : `${fees}: ${homeSign()}${fee.toFixed(2)}`}</span>
                           <button disabled={busy || !chosen.length || fee < 0} onClick={() => run(async () => { const f = await recordPayout(l.id!, picked, by === 'Stripe' ? undefined : by ? PAYPAL_BALANCE : CARD_MACHINE); setNotice(`Payout recorded, with ${homeSign()}${f.toFixed(2)} of ${by ? `${by}’s` : 'card'} fees as a cost.`); })}

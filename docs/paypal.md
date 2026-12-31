@@ -2,7 +2,7 @@
 
 Customers can pay an invoice with PayPal, into **your own PayPal business account**. Biscuit CRM takes no fee and never holds money. PayPal charges its usual fee.
 
-**It's experimental.** It hasn't been tried with a real PayPal account yet, so start with PayPal's sandbox, then one small real payment.
+**It's experimental.** It has worked from start to finish in PayPal's sandbox (31 December 2026), but not yet with real money. Try the sandbox first, then one small real payment.
 
 ## Connecting
 
@@ -15,6 +15,8 @@ Invoices → **Ways to pay** (MD, or a finance manager), in each browser that se
 Keep the secret in a password manager. Signing out of Biscuit CRM disconnects it. If a computer is lost, change the secret in PayPal.
 
 **To try it out,** make the app on PayPal's **Sandbox** side and tick the sandbox box. Sandbox payments still mark invoices as paid here, so use made-up customers.
+
+To pay as the customer, use the **Personal** account under Testing Tools → Sandbox Accounts. Sign in with it at `sandbox.paypal.com` first, then open the link. When we signed in inside PayPal's payment window instead, it hung twice.
 
 ## Sending a link
 
