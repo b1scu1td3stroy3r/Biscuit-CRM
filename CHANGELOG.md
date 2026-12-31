@@ -6,6 +6,7 @@
 - It says who's on the phone, or asks for the number and looks it up in your customers.
 - On a call, "don't tell anyone" no longer hides a request for a code.
 - Being asked to pay with gift cards is a warning.
+- "Hang up on your phone now" says where to do it, with a button for once you have. That logs the call as one that felt wrong, and no longer sets a task to send the caller a quote.
 - It doesn't say it's listening until the microphone has been allowed.
 
 **PayPal, quicker team sync, and Biscuit CRM on your phone** (31 December 2026)

@@ -236,8 +236,10 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     }
   };
 
-  const endCall = async (ringNext = false) => {
+  const endCall = async (ringNext = false, scam = false) => {
     if (!active) return;
+    // A scammer doesn't get a quote: nothing is set to follow up, whatever was chosen.
+    const wrote = scam ? `${notes.trim()}${notes.trim() ? ' ' : ''}Felt like a scam, so I hung up.` : notes, step = scam ? 'none' : nextStep;
     // Before saving the recording, which can take a while.
     const duration = Math.floor((Date.now() - active.startedAt) / 1000);
     const rec = recState === 'recording' ? await stopRecording() : saved;
@@ -248,7 +250,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
 
     const recNote = rec ? ` Recording: ${rec.webUrl || rec.name}.` : '';
     const now = new Date().toISOString();
-    const entry = `\n[CALL ${now.slice(0, 16).replace('T', ' ')} · ${direction} · ${duration}s] ${outcome}, by ${currentUser}. ${notes || 'No notes.'}${recNote}`;
+    const entry = `\n[CALL ${now.slice(0, 16).replace('T', ' ')} · ${direction} · ${duration}s] ${outcome}, by ${currentUser}. ${wrote || 'No notes.'}${recNote}`;
     // Read again: a note may have been added during the call.
     const internalNotes = `${(await db.contacts.get(contact.id))?.internalNotes || ''}${entry}`;
 
@@ -261,7 +263,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       direction,
       durationSeconds: duration,
       outcome: CALL_LOG_OUTCOME[outcome],
-      notes: `${notes}${recNote}`.trim(),
+      notes: `${wrote}${recNote}`.trim(),
       timestamp: now,
       ...(from ? { campaignId: from.campaign.id } : {}),
     });
@@ -275,8 +277,8 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     const holidays = await ourBankHolidays();
     if (noCalls) { await setNoCalls(contact.id, true, currentUser); window.dispatchEvent(new Event('biscuit-contacts-changed')); }
     // The campaign brings back anyone who didn't answer, so its place on the list stands in for a task.
-    if (from) await recordCampaignCall(from.person.id, CALL_LOG_OUTCOME[outcome], { notInterested: nextStep === 'not_interested', noCalls }, holidays);
-    const plan = planFollowUp(contact, noCalls ? 'none' : nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: holidays });
+    if (from) await recordCampaignCall(from.person.id, CALL_LOG_OUTCOME[outcome], { notInterested: step === 'not_interested', noCalls }, holidays);
+    const plan = planFollowUp(contact, noCalls ? 'none' : step, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: holidays });
     const done = await applyFollowUp(contact.id, plan).catch(() => ({} as FollowUpDone));
     const said = written.current;
     written.current = null;
@@ -476,7 +478,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
         </div>
       )}
 
-      {feelsOff && active && <CallScamHelper number={active.contact.phone || undefined} callerName={active.contact.name} who={active.direction === 'Inbound' ? active.contact.company || active.contact.name : undefined} numberHeld={isUnproven(active.contact) ? undefined : active.contact.phone} onClose={() => setFeelsOff(false)} />}
+      {feelsOff && active && <CallScamHelper number={active.contact.phone || undefined} callerName={active.contact.name} who={active.direction === 'Inbound' ? active.contact.company || active.contact.name : undefined} numberHeld={isUnproven(active.contact) ? undefined : active.contact.phone} onHungUp={() => { setFeelsOff(false); void endCall(false, true); }} onClose={() => setFeelsOff(false)} />}
 
       {upNext && !active && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">

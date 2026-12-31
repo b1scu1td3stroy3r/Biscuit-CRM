@@ -19,10 +19,12 @@ interface Props {
   /** The number they're ringing from, and the name that came with it. Without one, it's asked for. */
   number?: string;
   callerName?: string;
+  /** On the call screen: ends and logs the call as one that felt wrong. */
+  onHungUp?: () => void;
   onClose: () => void;
 }
 
-export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber, number, callerName, onClose }: Props) {
+export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber, number, callerName, onHungUp, onClose }: Props) {
   const [typed, setTyped] = useState('');
   const [found, setFound] = useState<{ who: string; held?: string } | null>(null);
   useEffect(() => {
@@ -101,8 +103,9 @@ export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber,
         <div role="status" className="sticky -top-5 z-10">
           {(level !== 'none' || heard.length > 0) && (
             <div className={`rounded-xl border p-3 shadow-lg ${serious ? 'border-rose-500 bg-rose-950' : 'border-amber-500/60 bg-slate-950'}`}>
-              <p className={`flex items-center gap-2 text-base font-bold ${serious ? 'text-rose-100' : 'text-amber-200'}`}>{serious ? <><PhoneOff className="h-4 w-4" /> Hang up now</> : 'Be careful: check before doing anything'}</p>
+              <p className={`flex items-center gap-2 text-base font-bold ${serious ? 'text-rose-100' : 'text-amber-200'}`}>{serious ? <><PhoneOff className="h-4 w-4" /> Hang up on your phone now</> : 'Be careful: check before doing anything'}</p>
               <p className="text-sm text-slate-100">Say: “I’ll ring you back on the number we have.”</p>
+              {serious && <button type="button" onClick={onHungUp ?? onClose} className="mt-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-500">I’ve hung up</button>}
             </div>
           )}
         </div>

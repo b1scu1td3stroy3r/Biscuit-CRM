@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { sample, tab } from './help';
+import { rows, sample, tab } from './help';
 
 test('during a worrying call, it says who the number belongs to', async ({ page }) => {
   await sample(page);
@@ -16,4 +16,24 @@ test('during a worrying call, it says who the number belongs to', async ({ page 
   await number.fill(known!.phone);
   await expect(box.getByText('The number matches')).toContainText(known!.who);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}scam.png` });
+});
+
+test('hanging up on a scammer logs the call, and doesn’t set a task to send them a quote', async ({ page }) => {
+  await sample(page);
+  await tab(page, 'More').click();
+  await page.getByRole('button', { name: /^Calls/ }).click();
+  const before = (await rows(page, 'tasks')).length, calls = (await rows(page, 'callLogs')).length;
+  await page.getByRole('button', { name: 'Log incoming' }).first().click();
+  await page.getByRole('button', { name: 'Something feels off' }).click();
+  const box = page.getByRole('dialog', { name: 'Does this call feel wrong?' });
+  await expect(box.getByText('On the phone:')).toBeVisible();
+  await expect(box.getByRole('button', { name: 'I’ve hung up' })).toHaveCount(0);
+  await box.getByLabel('Asked for a code, PIN or password?').check();
+  await expect(box.getByText('Hang up on your phone now')).toBeVisible();
+  await box.getByRole('button', { name: 'I’ve hung up' }).click();
+  await expect(box).toHaveCount(0);
+  await expect.poll(async () => (await rows(page, 'callLogs')).length).toBe(calls + 1);
+  expect((await rows(page, 'callLogs')).at(-1).notes).toBe('Felt like a scam, so I hung up.');
+  await expect(page.getByRole('button', { name: 'End call and log it' })).toHaveCount(0);
+  expect((await rows(page, 'tasks')).length).toBe(before);
 });
