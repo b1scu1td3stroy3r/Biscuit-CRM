@@ -63,15 +63,15 @@ const gid = (r: { owner: string; cid: string }) => `${r.owner}|${r.cid}`;
 /** One request, as it stands. If its rule changes later, it's asked again. */
 const asked = (r: LockRule, d: Detail) => `${gid(r)}|${r.e}|${d}`;
 
-export function cleanRule(d: any, owner: string, v: string): LockRule | null {
+export function cleanRule(d: any, owner: string, v: string, ok: (d: unknown) => d is Detail = isDetail): LockRule | null {
   if (!d || !owner || typeof d.cid !== 'string' || !/^[\w-]{1,80}$/.test(d.cid) || !Number.isSafeInteger(d.e) || d.e < 1 || !Array.isArray(d.details)) return null;
-  return { owner, cid: d.cid, e: d.e, details: [...new Set<Detail>(d.details.filter(isDetail))].slice(0, 200), name: (typeof d.name === 'string' ? d.name : '').replace(/\s+/g, ' ').trim().slice(0, 80), v };
+  return { owner, cid: d.cid, e: d.e, details: [...new Set<Detail>(d.details.filter(ok))].slice(0, 200), name: (typeof d.name === 'string' ? d.name : '').replace(/\s+/g, ' ').trim().slice(0, 80), v };
 }
-export function cleanBook(raw: any): LockBook {
+export function cleanBook(raw: any, ok: (d: unknown) => d is Detail = isDetail): LockBook {
   const pins: Record<Detail, string> = Object.create(null);
-  for (const [d, o] of Object.entries(raw?.pins && typeof raw.pins === 'object' ? raw.pins : {})) if (isDetail(d) && typeof o === 'string') pins[d] = o;
+  for (const [d, o] of Object.entries(raw?.pins && typeof raw.pins === 'object' ? raw.pins : {})) if (ok(d) && typeof o === 'string') pins[d] = o;
   return {
-    rules: (Array.isArray(raw?.rules) ? raw.rules : []).flatMap((r: any) => cleanRule(r, typeof r?.owner === 'string' ? r.owner : '', typeof r?.v === 'string' ? r.v : '') ?? []),
+    rules: (Array.isArray(raw?.rules) ? raw.rules : []).flatMap((r: any) => cleanRule(r, typeof r?.owner === 'string' ? r.owner : '', typeof r?.v === 'string' ? r.v : '', ok) ?? []),
     pins, ignored: (Array.isArray(raw?.ignored) ? raw.ignored : []).filter((x: unknown) => typeof x === 'string'),
   };
 }

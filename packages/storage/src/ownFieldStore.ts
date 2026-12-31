@@ -5,6 +5,7 @@
 import { db } from './db';
 import { loadStructure } from './approvals';
 import { loadLocks, ownDetail } from './locks';
+import { checkMayOwn, plainValue } from './kept';
 import type { ScoreBook } from './leadScoring';
 import { cantRead, fieldsOn, OwnField, OwnOn, OwnValue, ownValue } from './ownFields';
 
@@ -21,6 +22,8 @@ export const OWN_TABLE: Record<OwnOn, string> = { customer: 'contacts', job: 'jo
 /** Changes only the fields given, on the record as it is now. Undefined empties one. */
 export async function saveOwn(on: OwnOn, id: number | string, change: Record<string, OwnValue | undefined>): Promise<Record<string, unknown>> {
   const fields = await ownFields(on), table = db.table(OWN_TABLE[on]);
+  const was = ((await table.get(id as any)) as any)?.customFields ?? {};
+  await checkMayOwn(Object.keys(change).filter((k) => plainValue(was[k]) !== plainValue(change[k])));
   const next = await db.transaction('rw', table, db.outbox, async () => {
     const r: any = await table.get(id as any);
     if (!r) throw new Error('That no longer exists.');

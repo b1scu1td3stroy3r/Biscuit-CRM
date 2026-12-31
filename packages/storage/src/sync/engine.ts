@@ -253,10 +253,17 @@ export class SyncEngine {
     return r ? clone(r) : undefined;
   }
 
+  /** Which records there are of each kind. A sync asks for every kind several times, and looking through all of them each time was most of the work. A record never changes kind or goes. */
+  private byKind: Map<string, string[]> | null = null;
+  private ids(): Map<string, string[]> {
+    if (!this.byKind) { this.byKind = new Map(); for (const r of Object.values(this.state.records)) this.note(r.entityType, r.id); }
+    return this.byKind;
+  }
+  private note(kind: string, id: string): void { const l = this.byKind!.get(kind); if (l) l.push(id); else this.byKind!.set(kind, [id]); }
+
   list(entityType?: string, opts: { includeDeleted?: boolean } = {}): SyncedRecord[] {
-    return Object.values(this.state.records)
-      .filter((r) => (!entityType || r.entityType === entityType) && (opts.includeDeleted || !r.deleted))
-      .map(clone);
+    const all = entityType ? (this.ids().get(entityType) ?? []).map((id) => this.state.records[id]) : Object.values(this.state.records);
+    return all.filter((r) => opts.includeDeleted || !r.deleted).map(clone);
   }
 
   conflicts(): SyncedRecord[] {
@@ -412,6 +419,7 @@ export class SyncEngine {
 
     heads.sort((x, y) => y.version.localeCompare(x.version));
     const [winner, ...rest] = heads;
+    if (!current && this.byKind) this.note(c.entityType, c.id);
     this.state.records[c.id] = {
       id: c.id,
       spaceId,

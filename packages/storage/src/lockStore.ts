@@ -12,6 +12,7 @@ import { newRecordId } from './contract/ids';
 import { accept, assign, claimsOn, Detail, fieldOf, followRules, ignore, COST, isDetail, Lock, LOCK_BEHIND, LOCK_BOOK, LOCK_GROUPS, LockBook, LockedValue, Locks, locksOf, loadBook, MAX_NOTE, NOTE, ownDetail, strip, valueId, loadLocks } from './locks';
 import { chatKey, CHECKED_KEY, member, meRef, samePerson, self, TEAM_KEY, teamAccount, whoAmI } from './messageStore';
 import { isLocked, lockedScope } from './privateApps';
+import { cleanKeeps, KEEP_BOOK, keepsOf } from './kept';
 import { cantRead, OWN_ON, OwnField, OwnOn, OwnValue, ownValue } from './ownFields';
 import { OWN_TABLE } from './ownFieldStore';
 import { COSTS, costsOn, stripAll, withCosts } from './costs';
@@ -30,6 +31,7 @@ export const groupList = async (): Promise<PrivateRoom[]> => { const v = await s
 export const byId = (list: PrivateRoom[]): Groups => new Map(list.map((g) => [g.id, g]));
 const changeBook = (f: (b: LockBook) => LockBook) => db.transaction('rw', db.settings, async () => { const b = f(await loadBook()); await put(LOCK_BOOK, b); return b; });
 const TABLES = [...new Set(Object.values(OWN_TABLE))];
+const isKept = async (d: Detail) => keepsOf(cleanKeeps(await setting(KEEP_BOOK))).has(d);
 
 // ---------------------------------------------------------------- what a screen shows
 
@@ -158,6 +160,7 @@ export async function lockDetail(detail: Detail, groupId: string): Promise<void>
   const behind = (await setting(LOCK_BEHIND)) as LockView['behind'];
   if (!behind) throw new Error('Biscuit CRM hasn’t checked everyone’s version yet. Wait for the next sync, then try again.');
   if (behind.list.length) throw new Error(`${behind.list.length === 1 ? 'One computer used' : `${behind.list.length} computers used`} in the last 30 days ${behind.list.length === 1 ? 'isn’t' : 'aren’t'} up to date, and could share it again. Open Biscuit CRM there first.`);
+  if (await isKept(detail)) throw new Error('Only some people can change that. Let everyone change it first, under Who can change what.');
   const uses = await usesOf(detail);
   if (uses.length) throw new Error(`It’s used by ${uses.join(', ')}. Take it out of there first.`);
   await changeBook((b) => assign(b, account, me.name, detail, g.channelId));

@@ -58,6 +58,7 @@ import { stripAll } from '../costs';
 import { isLocked } from '../privateApps';
 import { followPrivateApps } from '../privateAppStore';
 import { followOutsideForms } from '../outsideFormStore';
+import { followKept, settleKept } from '../keptStore';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
 import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
 import { LEGACY_SPACELESS_UNTIL } from './signedFileStore';
@@ -813,6 +814,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
+      // Before anything's noted, so a change that isn't allowed is put back here instead of being sent.
+      await settleKept(engine, s.spaceId).catch((e) => console.warn('Details only some can change couldn’t be checked this time:', e));
       let ix = await loadRefIndex();
       const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
       // The ledger goes first: a payment taken while this runs is then on the
@@ -876,6 +879,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           await pushMore(x);
         }
       }
+      let agreed: Awaited<ReturnType<typeof followKept>> | null = null;
       try {
         // Before anything reaches the records, so a detail that's just been locked never lands on one.
         const r = await followLocks(engine, s.spaceId, canWrite(everyone), SYNCED_TABLES, ix);
@@ -883,7 +887,10 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         tables = shared(withoutLocked(SYNCED_TABLES, locks, r.costs));
         if (await followPrivateApps(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Private apps couldn’t be followed this time:', e); return false; })) r.changed = true;
         if (await followOutsideForms(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Forms from outside a private app couldn’t be followed this time:', e); return false; })) r.changed = true;
-        if (r.changed) await pushMore(everyone);
+        agreed = await followKept(engine, s.spaceId, { writes: canWrite(everyone), ...r.team });
+        const { keep } = agreed;
+        tables = tables.map((spec) => ({ ...spec, keep: keep(spec.entityType) }));
+        if (r.changed || agreed.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
       await takeRates(viewsOf(engine, s.spaceId, saved).taxRates);
@@ -918,6 +925,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (spec.key === 'auto' && a.added) ix = await loadRefIndex();
       }
       for (const spec of tables) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
+      // Anything agreed whose record didn't arrive with it.
+      if ((applied.added || applied.updated || agreed?.changed || agreed?.fresh) && await settleKept(engine, s.spaceId, canWrite(everyone), true).catch((e) => { console.warn('Details only some can change couldn’t be checked this time:', e); return false; })) await pushMore(everyone);
       await linkInvoiceCustomers();
       const said = money ? ledgerSharing(money.engine, money.place.spaceId) : null, asking = !!said?.on && !follows, ledger = asking ? null : said;
       // Yes lasts until it's switched off. Switched on again, by whoever, it's asked again.

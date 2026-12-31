@@ -1,6 +1,6 @@
 # Details only some people can see or change
 
-**Status, 28 December 2026: steps 1 and 2 are built, and experimental.** You can lock your own fields, keep a private note on each customer, and hide what things cost you. Details that only some can change aren't built. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It adds to [team sync](sync-and-access.md) and uses the same locks as [private channels](messages.md#how-private-channels-work).
+**Status, 30 December 2026: steps 1 to 3 are built, and experimental.** You can lock your own fields, keep a private note on each customer, hide what things cost you, and choose who can change prices, credit limits and your own fields. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It adds to [team sync](sync-and-access.md) and uses the same locks as [private channels](messages.md#how-private-channels-work).
 
 You choose a detail, such as what an item costs you, and the people who can see it. Everyone else's Biscuit CRM never receives it, so there's nothing on their computer to find.
 
@@ -45,6 +45,30 @@ Choose **What things cost you, and margins**. It covers cost prices on stock, qu
 - If two people in the group change costs on the same record while apart, the later one counts. It isn't shown as a clash, because costs change by themselves as deliveries come in.
 
 **Before you lock anything,** ask everyone to sync. If someone in the group had changed it without syncing, both versions are shown. If someone outside had, their change is lost.
+
+### Choosing who can change something
+
+Some details everyone needs to see, but only some people should change. Under **Management → Who can see what → Who can change what**, choose **Only let…** and one of your groups.
+
+| You can choose | For |
+| :--- | :--- |
+| Selling price, and shop price at the till | Stock |
+| Credit limit, and credit terms | Customers |
+| Any of your own fields that isn't locked | Customers, jobs, stock and suppliers |
+
+- **Everyone still sees it,** and Biscuit CRM says who to ask.
+- **If someone else changes it, it's put back,** on their computer and everyone's. They're told, and anything else they changed on that record is kept.
+- **Something new can have a price from anybody,** because losing a real one would be worse. It's marked "Not agreed yet" and stays in use until someone in the group agrees it or clears it.
+- **If two people in the group change it while apart,** the later one counts.
+- **Take someone out of the group** and what they'd agreed stays, but they can't change it any more.
+
+**Before you choose one,** ask everyone to sync. What each record says on your computer becomes the agreed one. Everyone who's allowed to change it needs the latest Biscuit CRM, or their changes will be put back too.
+
+**This is weaker than a lock.** It protects your team's records, not what someone does with their own copy: see [Changing, not seeing](#changing-not-seeing). It also doesn't cover:
+
+- price lists, offers and bundles, or a price typed straight onto a quote or invoice
+- someone deleting an item and adding it again. The new one says "Not agreed yet"
+- putting a customer on hold, or taking them off
 
 ## Where things stood
 
@@ -119,7 +143,7 @@ A detail can only be hidden if nothing else gives it away. That rules out more t
 
 Some details everyone needs, but only some should change, such as a selling price.
 
-Each colleague's Biscuit CRM can ignore a change from someone who isn't allowed to make it, because storage says who wrote it. So a rep's changed price would never reach anyone else.
+Everyone can write to a shared record, and it holds a lot of details, so refusing a whole change because of its price would lose the rest of it. Instead, **the agreed value has a record of its own,** and only counts if it was written by the computer of someone in the group, from their own account. Every computer puts the agreed value on its records as they arrive, so a rep's changed price never lasts, and whoever sees it first puts the shared record right.
 
 It doesn't stop the rep changing it **on their own computer** and sending a customer a quote at that price. Nothing in a browser can. It protects the team's records, not what someone does with their own copy.
 
@@ -132,6 +156,8 @@ It doesn't stop the rep changing it **on their own computer** and sending a cust
 | Someone who can write to the space says a detail now belongs to **their** group, so colleagues lock it for them | Each computer follows the first owner it saw for a detail, and takes changes only from them, as for bank approval | Someone could lock a detail nobody has locked yet, and it would go from everyone else's computers. They could already have deleted it, and old versions stay in the shared folder. A new computer trusts the first it sees, so the screen shows the owner's account |
 | Someone says a detail isn't locked any more | The same. And Biscuit CRM never starts sharing a locked one because a message said so: the owner has to unlock it | None known |
 | Writing over or deleting locked copies | Ignored, and put back by any computer in the group that has them. If the files themselves are damaged or deleted, the computer that wrote them [says it again](sync-and-access.md) after about two minutes | A new computer may have to wait until one of those is next on |
+| Changing a price straight in the shared folder | Put right by whoever syncs next, from the agreed one. Seen first by someone who's allowed, it isn't taken for a change of theirs | It's wrong in the shared record until then, for anyone on an older version |
+| Writing an agreed price of their own, or deleting everyone's | It only counts from the group's computers, and they put back any that go missing | A new computer shows the shared record's price as "Not agreed yet" until one of those is on |
 | Someone in the group passes it on | None | Anyone who can see it can copy it |
 | Working it out from something else | Margins, stock value and order totals are hidden with costs | Bills and the accounts aren't, and one could have been missed. A total for a single item can still give it away |
 | Whoever runs the Google or Microsoft account | They can read the files, but not what's locked | They could reset a colleague's password and sign in as them. A new computer would then be let in by account |
@@ -178,7 +204,7 @@ The better answer is the one team sync was designed around: **a separate shared 
 
 1. **Built.** Groups, the locked record, and the check that everyone is up to date. Used for your own fields and the private note.
 2. **Built.** What things cost you, with margins, purchase orders and approvals.
-3. Details everyone sees but only some can change.
+3. **Built.** Details everyone sees but only some can change.
 4. A design for separate spaces, if you need to hide whole customers.
 
 ## Against what was asked for
@@ -187,4 +213,4 @@ The better answer is the one team sync was designed around: **a separate shared 
 | :--- | :--- |
 | Permissions on single fields | Yes, for the details listed, and enforced by locks rather than screens |
 | Permissions on whole records | **Not yet.** Contracts, reviews and private channels can already be kept back. Whole customers need separate spaces |
-| Enforced on the data itself | Yes for seeing. **Partly** for changing: colleagues ignore a change that isn't allowed, but nobody can stop someone altering their own copy |
+| Enforced on the data itself | Yes for seeing. **Partly** for changing: a change that isn't allowed is put back for everyone, but nobody can stop someone altering their own copy |
