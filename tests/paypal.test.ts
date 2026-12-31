@@ -199,7 +199,8 @@ describe('recording what’s been paid', () => {
     expect(asked.map((a) => a.check.length)).toEqual([20, 5]);
   });
   it('two computers’ versions: the newest link wins, closed stays closed, and nobody’s asked to choose', () => {
-    const v = (paypalLink: any) => ({ deleted: false, data: { ...made(), paypalLink } }) as any;
+    const one = made(); // the same invoice in each, down to when it was made
+    const v = (paypalLink: any) => ({ deleted: false, data: { ...one, paypalLink } }) as any;
     const a = v({ id: 'a', url: 'u', amount: 1, turn: 0 }), b = v({ id: 'b', url: 'u', amount: 1, turn: 1 }), c = v({ id: 'b', url: 'u', amount: 1, turn: 1, closed: true });
     for (const all of [[a, b, c], [c, b, a]]) expect((withAllPayments(all[0], all) as any).paypalLink).toMatchObject({ id: 'b', closed: true });
     const pay = (id: string) => ({ id, date: '2026-12-20', amount: 10, amountGBP: 10, method: 'Cash' });
