@@ -75,7 +75,12 @@ export async function checkPayPalLinks(call: Ask = askPayPal): Promise<LinkCheck
       if (look || seen.pending) { if (seen.refunded) await close(id, link); continue; }
       if (seen.payments.length || seen.gone) await close(id, link);
       // Paid some other way, or void: nobody should be able to pay it again.
-      else if (!isOpen(now)) { orThrow(await call({ close: link.id })); await close(id, link); }
+      else if (!isOpen(now)) {
+        // One PayPal won't switch off mustn't stop the rest being recorded. It's tried again next time.
+        const off = await call({ close: link.id }).catch(() => null);
+        if (off?.ok) await close(id, link);
+        else say(now, 'nothing is owed, but its PayPal link couldn’t be switched off. Cancel it in PayPal so nobody pays twice.');
+      }
     }
   }
   return out;

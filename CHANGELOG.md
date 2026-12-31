@@ -9,6 +9,8 @@
 - You can put Biscuit CRM on your phone's home screen, or install it on a computer, from the browser. ([guide](docs/install.md))
 - On a phone, Invoices only shows the overdue boxes that have something in them, and suggested questions are one row you can swipe.
 - One damaged invoice no longer stops all of them being shown.
+- If a card or PayPal link can't be switched off, Biscuit CRM tells you, and still records payments for your other invoices. It used to stop there.
+- Biscuit CRM asks its server for less: it looks for a new version every two hours while it's open, not every half hour, and only asks about Stripe if you've connected it.
 
 **VAT for earlier years** (31 December 2026)
 - The VAT screen lets you choose any calendar quarter, back to your oldest entry. It only had this year's, so from 1 January you couldn't see or download October to December. No figures have changed.

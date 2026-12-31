@@ -184,6 +184,15 @@ describe('recording what’s been paid', () => {
     await byBank(20);
     await expect(withPayPalLink(await inv(), paypal)).rejects.toThrow(/just been paid/);
   });
+  it('one link PayPal won’t switch off doesn’t stop a payment for another invoice being recorded', async () => {
+    const other = { ...made(), id: `${INV}z`, number: 'INV-9999', paypalLink: { id: `${PP}z`, url: PAGE, amount: 120, turn: 0 } };
+    await db.invoices.put({ ...made(), paypalLink: { id: PP, url: PAGE, amount: 120, turn: 0 } }); await byBank(120); await db.invoices.put(other);
+    const stuck: Ask = async (b: any) => b.close ? { ok: false, status: 502, data: { error: 'PayPal said no' } } : { ok: true, status: 200, data: { links: b.check.map((id: string) => ({ id, payments: id === other.paypalLink.id ? paid.payments : [] })) } };
+    const r = await checkPayPalLinks(stuck);
+    expect(r.paid).toEqual([{ number: 'INV-9999', amount: 120 }]);
+    expect(r.look.join()).toMatch(/couldn’t be switched off/);
+    expect((await inv()).paypalLink!.closed).toBeUndefined();
+  });
   it('asks about many invoices in one go', async () => {
     await db.invoices.bulkPut(Array.from({ length: 25 }, (_, n) => ({ ...made(), id: `${INV}${n}`, number: `INV-1${n}`, paypalLink: { id: `${PP}${n}`, url: PAGE, amount: 120, turn: 0 } })));
     await checkPayPalLinks(paypal);
