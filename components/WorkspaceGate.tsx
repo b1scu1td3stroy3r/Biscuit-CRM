@@ -10,6 +10,7 @@ import AppLock from './AppLock';
 import { AskPasscode, SetPasscode } from './PasscodeCard';
 import ServerPasswordPrompt from './ServerPasswordPrompt';
 import { loadLock } from '../lib/appLock';
+import { keepCall } from '../packages/storage/src/liveCall';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import SplashPage, { ServerForm } from './SplashPage';
@@ -72,6 +73,7 @@ function endedNote() {
 
 async function signOutCompletely() {
   saveIdentity(null);
+  keepCall(null);
   localStorage.removeItem(GOOGLE_CONNECTED_FLAG);
   localStorage.removeItem(MS_FLAG);
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});

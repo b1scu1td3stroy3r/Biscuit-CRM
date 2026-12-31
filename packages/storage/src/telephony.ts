@@ -181,4 +181,5 @@ export const CALL_LOG_OUTCOME = {
   Gatekeeper: 'Gatekeeper Block',
   'Busy / No Answer': 'Busy / No Answer',
   'Wrong number': 'Wrong Number',
+  'Scam call': 'Scam Call',
 } as const;

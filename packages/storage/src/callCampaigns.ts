@@ -155,6 +155,7 @@ export function afterCall(p: CampaignPerson, c: Pick<CallCampaign, 'tries' | 'ga
   const end = (result: PersonResult) => ({ ...base, result, notBefore: undefined });
   if (o.noCalls) return end('no_calls');
   if (outcome === 'Wrong Number') return end('wrong_number');
+  if (outcome === 'Scam Call') return end('left_out');
   if (outcome === 'Spoke with DM') return end(o.notInterested ? 'not_interested' : 'spoke');
   if (tries >= c.tries) return end('no_answer');
   return { ...base, notBefore: openDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + c.gapDays), c.weekends, holidays) };

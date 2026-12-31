@@ -16,7 +16,7 @@ const card = 'rounded-xl border border-slate-800 bg-slate-900/60 p-4';
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const time = (s: number) => { const m = Math.round(s / 60); return s === 0 ? '0 min' : s < 60 ? '<1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
 const local = (d: Date) => d.toLocaleDateString('en-CA');
-const OUTCOME: Record<CallLog['outcome'], string> = { 'Spoke with DM': 'Spoke to them', 'Left Voicemail': 'Left voicemail', 'Gatekeeper Block': 'Stopped at reception', 'Busy / No Answer': 'Busy or no answer', 'Wrong Number': 'Wrong number' };
+const OUTCOME: Record<CallLog['outcome'], string> = { 'Spoke with DM': 'Spoke to them', 'Left Voicemail': 'Left voicemail', 'Gatekeeper Block': 'Stopped at reception', 'Busy / No Answer': 'Busy or no answer', 'Wrong Number': 'Wrong number', 'Scam Call': 'Scam call' };
 
 export default function CallFigures({ contacts, phone, me, currentUser }: { contacts: Contact[]; phone: PhoneWorld; me: EmployeeProfile | null; currentUser: string }) {
   const [days, setDays] = useState(30);

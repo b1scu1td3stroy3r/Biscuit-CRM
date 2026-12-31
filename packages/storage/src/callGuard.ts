@@ -104,6 +104,8 @@ export async function listenForScams(o: { track?: MediaStreamTrack; onSign: (s: 
     o.track?.stop();
     o.onStop(why);
   };
+  // Without this, it said it was listening while the browser was still asking to use the microphone.
+  if (!o.track) (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
   const go = () => { startedAt = Date.now(); if (o.track) rec.start(o.track); else rec.start(); };
   const limit = setTimeout(() => finish('Stopped after an hour.'), TOO_LONG);
 

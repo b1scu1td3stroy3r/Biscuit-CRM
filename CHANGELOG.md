@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**After a scam call** (31 December 2026)
+- Once you've hung up, it helps you report it: what to do first, who to tell, and a report to copy or download. You send it yourself: Report Fraud has no published way for software to do it.
+- If the number belongs to one of your customers, it says to ring them instead of reporting their number, which may have been faked.
+- The call is logged as a scam call, not as having spoken to the customer, so it doesn't count in your figures.
+- The two ways to listen now look the same and say what they're for: on a phone, on speaker, or on this computer, like Teams.
+
+**Doing things during a call** (31 December 2026)
+- **Take a payment** shows only what the customer on the phone owes, so the wrong one isn't charged. **Show everyone** brings back the rest.
+- Refreshing the page no longer loses the call you're on, or its notes.
+- The call screen has buttons to open the customer's record, start a quote or an invoice, and take a payment. The call, its timer and your notes are kept while you do. They used to be lost if you left the screen.
+- Starting a call brings its panel into view.
+
+**Calls that feel wrong** (31 December 2026)
+- It says who's on the phone, or asks for the number and looks it up in your customers.
+- On a call, "don't tell anyone" no longer hides a request for a code.
+- Being asked to pay with gift cards is a warning.
+- "Hang up on your phone now" says where to do it, with a button for once you have. That logs the call as one that felt wrong, and no longer sets a task to send the caller a quote.
+- It doesn't say it's listening until the microphone has been allowed.
+
 **PayPal, quicker team sync, and Biscuit CRM on your phone** (31 December 2026)
 - Customers can pay an invoice with PayPal, into your own PayPal business account. Biscuit CRM records the payment, and PayPal's fee when the money reaches your bank. Experimental: it has worked in PayPal's sandbox, but not with real money yet. ([guide](docs/paypal.md))
 - Invoices → **Ways to pay** connects Stripe and PayPal. In the simple view, there was nowhere to do it.

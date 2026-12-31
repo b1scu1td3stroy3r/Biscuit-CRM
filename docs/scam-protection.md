@@ -71,6 +71,16 @@ Optional, and off until someone starts it.
 - It says whether words are getting through. In testing (27 December 2026), Chrome 159 on Windows made out nearly every word of a test call. Chrome and Chromium on Linux said they were ready, then never made out one, so don't rely on it if that line doesn't change.
 - It stops when the window is closed, the shared sound ends, or after an hour.
 
+### After hanging up
+
+**I've hung up** ends the call and opens **Report the call**.
+
+- Tick anything they got. The steps change to match: your bank first, then passwords, the computer, and the ICO.
+- For a number that isn't one of your customers', it gives the text to send to 7726. If it's a customer's number, it says to ring them instead: scammers can show a number that isn't theirs, and reporting it could get your customer blocked.
+- It writes the call up for Report Fraud, or for Police Scotland on 101, to copy or download.
+- Biscuit CRM doesn't send or keep the report. Report Fraud takes reports from people, on its website or by phone, and has no published way for software to file one (checked 31 December 2026).
+- The call is logged as **Scam call**, with no follow-up.
+
 ### Before you use listening at work (UK)
 
 This is general information, not legal advice.

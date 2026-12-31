@@ -134,7 +134,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
   };
 
   // Kept apart from the pop-ups: a caller hanging up clears theirs, but not the advice being read.
-  const helper = worry && <CallScamHelper who={worry.contact?.company || worry.contact?.name} numberHeld={isUnproven(worry.contact) ? undefined : worry.contact?.phone} onClose={() => setWorry(null)} />;
+  const helper = worry && <CallScamHelper number={worry.phone} callerName={worry.callerName} who={worry.contact?.company || worry.contact?.name} numberHeld={isUnproven(worry.contact) ? undefined : worry.contact?.phone} onClose={() => setWorry(null)} />;
   if (!pops.length) return helper || null;
 
   return (

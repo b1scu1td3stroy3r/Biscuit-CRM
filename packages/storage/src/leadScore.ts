@@ -47,7 +47,7 @@ export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadS
   // What they've done lately.
   const spoke = calls.find(k => k.outcome === 'Spoke with DM');
   if (spoke && spoke.ago <= 30) add(worth('spoke'), `You spoke to them ${ago(spoke.ago)}`);
-  const rang = calls.find(k => k.direction === 'Inbound' && k.outcome !== 'Wrong Number');
+  const rang = calls.find(k => k.direction === 'Inbound' && k.outcome !== 'Wrong Number' && k.outcome !== 'Scam Call');
   if (rang && rang.ago <= 30) add(worth('rang'), `They rang you ${ago(rang.ago)}`);
   // What came up last time, if the call was written down (callReview.ts).
   const risks = spoke && spoke.ago <= 30 && Array.isArray(spoke.risks) ? spoke.risks.filter((r) => Object.hasOwn(RISK_LABEL, r)) : [];
