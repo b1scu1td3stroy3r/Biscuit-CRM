@@ -56,7 +56,7 @@ test('a page left open says when there’s a newer Biscuit, and never reloads by
   await page.route('**/api/version', (r) => r.fulfill({ json: { build: 'a-newer-one' } }));
   await sample(page);
   await expect(page.getByText('There’s a newer Biscuit CRM.')).toHaveCount(0);
-  await page.clock.fastForward('31:00');
+  await page.clock.fastForward('02:01:00');
   await expect(page.getByText('There’s a newer Biscuit CRM.')).toBeVisible();
   await page.getByRole('button', { name: 'Later' }).click();
   await expect(page.getByText('There’s a newer Biscuit CRM.')).toHaveCount(0);
