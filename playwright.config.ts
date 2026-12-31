@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3123',
     acceptDownloads: true,
+    // Tests that stand in for the site's answers need to be asked. offline.spec.ts lets it work.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     channel: process.env.CI ? 'chrome' : undefined,
     // A browser that's already on the computer, if you'd rather not download one.

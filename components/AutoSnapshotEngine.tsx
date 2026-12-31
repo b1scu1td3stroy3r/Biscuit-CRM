@@ -1,6 +1,7 @@
 'use client';
 
 import { locale } from '../packages/storage/src/country';
+import OpenOffline from './OpenOffline';
 import AppLockSettings from './AppLockSettings';
 import BackupEncryption, { UnlockBackup } from './BackupEncryption';
 import { isSealed } from '../packages/storage/src/backupLock';
@@ -523,6 +524,8 @@ export default function AutoSnapshotEngine() {
                 </div>
 
                 <AppLockSettings />
+
+                <OpenOffline />
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <input ref={pickFile} type="file" accept=".json,application/json" aria-label="Backup file" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 210 * 1024 * 1024) return setDriveMessage('That file is too big to be a Biscuit CRM backup.'); await handleFileRestore(f.name, await f.text()); }} />
