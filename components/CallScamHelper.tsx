@@ -7,16 +7,31 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Ear, PhoneOff, ShieldAlert, Square, X } from 'lucide-react';
 import { callAdvice, CALL_QUESTIONS, downloadSpeech, Listener, Listening, listeningSupport, listenForScams } from '../packages/storage/src/callGuard';
 import { Sign } from '../packages/storage/src/scamWords';
+import { db } from '../packages/storage/src/db';
+import { isUnproven } from '../packages/storage/src/scamDomains';
+import { findContactByNumber } from '../packages/storage/src/telephony';
 
 interface Props {
   /** Who the number matched, if anyone. A match proves nothing: caller ID can be faked. */
   who?: string;
   /** The number already on their record, to ring back on. */
   numberHeld?: string;
+  /** The number they're ringing from, and the name that came with it. Without one, it's asked for. */
+  number?: string;
+  callerName?: string;
   onClose: () => void;
 }
 
-export default function CallScamHelper({ who, numberHeld, onClose }: Props) {
+export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber, number, callerName, onClose }: Props) {
+  const [typed, setTyped] = useState('');
+  const [found, setFound] = useState<{ who: string; held?: string } | null>(null);
+  useEffect(() => {
+    let on = true;
+    if (typed.replace(/\D/g, '').length < 10) { setFound(null); return; }
+    db.contacts.toArray().then((all) => { const c = findContactByNumber(all, typed); if (on) setFound(c ? { who: c.company || c.name, held: isUnproven(c) ? undefined : c.phone } : null); }).catch(() => {});
+    return () => { on = false; };
+  }, [typed]);
+  const who = knownWho ?? found?.who, numberHeld = knownNumber ?? found?.held, asks = !knownWho && !number;
   const [yes, setYes] = useState<Set<string>>(new Set());
   const [support, setSupport] = useState<Listening | null>(null);
   const [told, setTold] = useState(false);
@@ -92,6 +107,13 @@ export default function CallScamHelper({ who, numberHeld, onClose }: Props) {
           )}
         </div>
 
+        {asks && (
+          <label className="block text-xs font-semibold text-slate-200">What number are they ringing from? <span className="font-normal text-slate-400">It isn’t saved.</span>
+            <input type="tel" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" maxLength={30} className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 p-2 font-mono text-sm font-normal text-slate-100" />
+          </label>
+        )}
+        {number && <p className="text-sm text-slate-200">On the phone: <strong className="text-white">{who || callerName || 'somebody not in your records'}</strong>, from <span className="font-mono">{number}</span></p>}
+        {!who && (number || typed.replace(/\D/g, '').length >= 10) && <p className="rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-300">That number isn’t on any of your customers.</p>}
         {who && <p className="rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-300">The number matches <strong className="text-white">{who}</strong>, but that doesn’t prove it’s them. Caller ID can be faked.</p>}
 
         <fieldset className="space-y-1.5">

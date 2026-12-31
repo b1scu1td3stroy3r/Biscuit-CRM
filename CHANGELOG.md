@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Calls that feel wrong** (31 December 2026)
+- It says who's on the phone, or asks for the number and looks it up in your customers.
+- On a call, "don't tell anyone" no longer hides a request for a code.
+- Being asked to pay with gift cards is a warning.
+- It doesn't say it's listening until the microphone has been allowed.
+
 **PayPal, quicker team sync, and Biscuit CRM on your phone** (31 December 2026)
 - Customers can pay an invoice with PayPal, into your own PayPal business account. Biscuit CRM records the payment, and PayPal's fee when the money reaches your bank. Experimental: it hasn't been tried with a real PayPal account yet. ([guide](docs/paypal.md))
 - Invoices → **Ways to pay** connects Stripe and PayPal. In the simple view, there was nowhere to do it.

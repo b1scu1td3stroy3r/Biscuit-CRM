@@ -476,7 +476,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
         </div>
       )}
 
-      {feelsOff && active && <CallScamHelper who={active.direction === 'Inbound' ? active.contact.company || active.contact.name : undefined} numberHeld={isUnproven(active.contact) ? undefined : active.contact.phone} onClose={() => setFeelsOff(false)} />}
+      {feelsOff && active && <CallScamHelper number={active.contact.phone || undefined} callerName={active.contact.name} who={active.direction === 'Inbound' ? active.contact.company || active.contact.name : undefined} numberHeld={isUnproven(active.contact) ? undefined : active.contact.phone} onClose={() => setFeelsOff(false)} />}
 
       {upNext && !active && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
