@@ -309,4 +309,18 @@ describe('HMRC history', () => {
     const bad = await paymentsRoute(ask(`/api/auth/hmrc/vat/payments`, `vrn=123456789&from=2020-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
     expect(bad.status).toBe(400);
   });
+
+  it('shows none, not an error, for the answer HMRC\u2019s test service gives when nothing is found', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const none = () => Response.json({ code: 'NOT_FOUND', message: 'The remote endpoint has indicated that no data can be found' }, { status: 404 });
+    fakeHmrc({ [`${SANDBOX}/organisations/vat/123456789/liabilities`]: none, [`${SANDBOX}/organisations/vat/123456789/payments`]: none });
+    for (const [route, name] of [[liabilitiesRoute, 'liabilities'], [paymentsRoute, 'payments']] as const) {
+      const res = await route(ask(`/api/auth/hmrc/vat/${name}`, `vrn=123456789&from=${today}&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ [name]: [] });
+    }
+    fakeHmrc({ [`${SANDBOX}/organisations/vat/123456789/payments`]: () => Response.json({ code: 'SOMETHING_ELSE' }, { status: 404 }) });
+    const other = await paymentsRoute(ask(`/api/auth/hmrc/vat/payments`, `vrn=123456789&from=${today}&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    expect(other.status).toBe(404);
+  });
 });

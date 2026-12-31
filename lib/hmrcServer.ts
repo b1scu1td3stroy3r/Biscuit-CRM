@@ -125,3 +125,11 @@ export async function hmrcFetch(req: NextRequest, path: string, token: string, i
 export function reply(body: unknown, status: number, updates: CookieUpdate[] = []) {
   return applyCookies(NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } }), updates);
 }
+
+/**
+ * True when HMRC says there's nothing in those dates, which it does with a 404.
+ * Its test service answers NOT_FOUND; MATCHING_RESOURCE_NOT_FOUND is the other
+ * code for the same thing. Any other 404 is still an error.
+ */
+export const noneFound = (status: number, data: unknown) =>
+  status === 404 && ['NOT_FOUND', 'MATCHING_RESOURCE_NOT_FOUND'].includes(String((data as { code?: unknown } | null)?.code));
