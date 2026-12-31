@@ -612,7 +612,7 @@ export interface CallLog {
   callerName: string;
   direction: 'Outbound' | 'Inbound';
   durationSeconds: number;
-  outcome: 'Spoke with DM' | 'Left Voicemail' | 'Gatekeeper Block' | 'Busy / No Answer' | 'Wrong Number';
+  outcome: 'Spoke with DM' | 'Left Voicemail' | 'Gatekeeper Block' | 'Busy / No Answer' | 'Wrong Number' | 'Scam Call';
   notes: string;
   timestamp: string;
   /** Kinds of thing that came up that put the deal at risk (callReview.ts). Never what was said. */

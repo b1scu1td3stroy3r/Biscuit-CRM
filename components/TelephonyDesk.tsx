@@ -17,6 +17,7 @@ import { getGoogleSession, ensureGoogleSession } from '../packages/storage/src/g
 import { ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 import CallScamHelper from './CallScamHelper';
 import CallBrief from './CallBrief';
+import { keepCall, keptCall } from '../packages/storage/src/liveCall';
 import type { Sees } from '../packages/storage/src/callBrief';
 import { isUnproven } from '../packages/storage/src/scamDomains';
 import { Transcriber, Transcript, transcribe } from '../packages/storage/src/callTranscriber';
@@ -74,7 +75,8 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
   const [followUpOn, setFollowUpOn] = useState('');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [search, setSearch] = useState('');
-  const [feelsOff, setFeelsOff] = useState(false);
+  /** Who the scam help is about. It outlasts the call, so it can be reported. */
+  const [feelsOff, setFeelsOff] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound' } | null>(null);
 
   // Recording
   const [consent, setConsent] = useState(false);
@@ -121,7 +123,30 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
   useEffect(() => () => { writer.current?.t.stop(); recording.current?.cancel(); }, []);
   const live = useRef(onLive);
   live.current = onLive;
-  useEffect(() => { live.current?.(active ? { name: active.contact.company || active.contact.name, startedAt: active.startedAt } : null); }, [active]);
+  const calling = useRef(false);
+  useEffect(() => {
+    if (active) { calling.current = true; live.current?.({ name: active.contact.company || active.contact.name, startedAt: active.startedAt }); }
+    else if (calling.current) { calling.current = false; keepCall(null); live.current?.(null); }
+  }, [active]);
+  useEffect(() => {
+    if (active?.contact.id != null) keepCall({ contactId: active.contact.id, name: active.contact.company || active.contact.name, direction: active.direction, startedAt: active.startedAt, from: active.from, notes, outcome, nextStep, nextStepTouched, followUpOn, noCalls });
+  }, [active, notes, outcome, nextStep, nextStepTouched, followUpOn, noCalls]);
+  // Pick a call back up after the page was refreshed.
+  useEffect(() => {
+    const k = keptCall();
+    if (!k) return;
+    let on = true;
+    db.contacts.get(k.contactId).then((contact) => {
+      if (!on || calling.current) return;
+      if (!contact || contact.isDeleted) { keepCall(null); live.current?.(null); return; }
+      setNotes(k.notes); setNextStep(k.nextStep as NextStep); setNextStepTouched(k.nextStepTouched); setFollowUpOn(k.followUpOn); setNoCallsAsked(k.noCalls);
+      if (Object.hasOwn(CALL_LOG_OUTCOME, k.outcome)) setOutcome(k.outcome as Outcome);
+      setSeconds(Math.floor((Date.now() - k.startedAt) / 1000));
+      setActive({ contact, direction: k.direction, startedAt: k.startedAt, from: k.from });
+      setNotice({ kind: 'ok', text: 'The page was refreshed, so your call and notes were picked back up. If you were recording or listening, start that again.' });
+    }).catch(() => {});
+    return () => { on = false; };
+  }, []);
   useEffect(() => () => live.current?.(null), []);
   /** Calls are started from the list below it, so its panel would be off the top of the screen. */
   const panel = useRef<HTMLDivElement>(null);
@@ -134,7 +159,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     setNextStep('quote');
     setNextStepTouched(false);
     setFollowUpOn('');
-    setFeelsOff(false);
+    setFeelsOff(null);
     setSeconds(0);
     setNotes('');
     setOutcome('Connected');
@@ -252,7 +277,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
   const endCall = async (ringNext = false, scam = false) => {
     if (!active) return;
     // A scammer doesn't get a quote: nothing is set to follow up, whatever was chosen.
-    const wrote = scam ? `${notes.trim()}${notes.trim() ? ' ' : ''}Felt like a scam, so I hung up.` : notes, step = scam ? 'none' : nextStep;
+    const wrote = scam ? `${notes.trim()}${notes.trim() ? ' ' : ''}Felt like a scam, so I hung up.` : notes, step = scam ? 'none' : nextStep, result: Outcome = scam ? 'Scam call' : outcome;
     // Before saving the recording, which can take a while.
     const duration = Math.floor((Date.now() - active.startedAt) / 1000);
     const rec = recState === 'recording' ? await stopRecording() : saved;
@@ -263,7 +288,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
 
     const recNote = rec ? ` Recording: ${rec.webUrl || rec.name}.` : '';
     const now = new Date().toISOString();
-    const entry = `\n[CALL ${now.slice(0, 16).replace('T', ' ')} · ${direction} · ${duration}s] ${outcome}, by ${currentUser}. ${wrote || 'No notes.'}${recNote}`;
+    const entry = `\n[CALL ${now.slice(0, 16).replace('T', ' ')} · ${direction} · ${duration}s] ${result}, by ${currentUser}. ${wrote || 'No notes.'}${recNote}`;
     // Read again: a note may have been added during the call.
     const internalNotes = `${(await db.contacts.get(contact.id))?.internalNotes || ''}${entry}`;
 
@@ -275,7 +300,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       callerName: currentUser,
       direction,
       durationSeconds: duration,
-      outcome: CALL_LOG_OUTCOME[outcome],
+      outcome: CALL_LOG_OUTCOME[result],
       notes: `${wrote}${recNote}`.trim(),
       timestamp: now,
       ...(from ? { campaignId: from.campaign.id } : {}),
@@ -290,7 +315,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     const holidays = await ourBankHolidays();
     if (noCalls) { await setNoCalls(contact.id, true, currentUser); window.dispatchEvent(new Event('biscuit-contacts-changed')); }
     // The campaign brings back anyone who didn't answer, so its place on the list stands in for a task.
-    if (from) await recordCampaignCall(from.person.id, CALL_LOG_OUTCOME[outcome], { notInterested: step === 'not_interested', noCalls }, holidays);
+    if (from) await recordCampaignCall(from.person.id, CALL_LOG_OUTCOME[result], { notInterested: step === 'not_interested', noCalls }, holidays);
     const plan = planFollowUp(contact, noCalls ? 'none' : step, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: holidays });
     const done = await applyFollowUp(contact.id, plan).catch(() => ({} as FollowUpDone));
     const said = written.current;
@@ -386,6 +411,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
                 <option value="Gatekeeper">Stopped at reception</option>
                 <option value="Busy / No Answer">Busy or no answer</option>
                 <option value="Wrong number">Wrong number</option>
+                <option value="Scam call">Scam call</option>
               </select>
             </label>
             <label className="text-[11px] font-semibold text-slate-400">
@@ -482,7 +508,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
           )}
 
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-800">
-            <button onClick={() => setFeelsOff(true)} className="inline-flex items-center gap-1.5 border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 font-semibold px-4 py-2 rounded-lg text-xs">
+            <button onClick={() => setFeelsOff(active)} className="inline-flex items-center gap-1.5 border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 font-semibold px-4 py-2 rounded-lg text-xs">
               <ShieldAlert className="w-3.5 h-3.5" /> Something feels off
             </button>
             <button onClick={() => endCall()} disabled={recState === 'starting' || recState === 'saving'} className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg text-xs">
@@ -497,7 +523,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
         </div>
       )}
 
-      {feelsOff && active && <CallScamHelper number={active.contact.phone || undefined} callerName={active.contact.name} who={active.direction === 'Inbound' ? active.contact.company || active.contact.name : undefined} numberHeld={isUnproven(active.contact) ? undefined : active.contact.phone} onHungUp={() => { setFeelsOff(false); void endCall(false, true); }} onClose={() => setFeelsOff(false)} />}
+      {feelsOff && <CallScamHelper number={feelsOff.contact.phone || undefined} callerName={feelsOff.contact.name} who={feelsOff.direction === 'Inbound' ? feelsOff.contact.company || feelsOff.contact.name : undefined} numberHeld={isUnproven(feelsOff.contact) ? undefined : feelsOff.contact.phone} onHungUp={() => void endCall(false, true)} onClose={() => setFeelsOff(null)} />}
 
       {upNext && !active && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">

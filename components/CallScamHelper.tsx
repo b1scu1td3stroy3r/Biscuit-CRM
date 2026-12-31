@@ -9,6 +9,7 @@ import { callAdvice, CALL_QUESTIONS, downloadSpeech, Listener, Listening, listen
 import { Sign } from '../packages/storage/src/scamWords';
 import { db } from '../packages/storage/src/db';
 import { isUnproven } from '../packages/storage/src/scamDomains';
+import ScamReport from './ScamReport';
 import { findContactByNumber } from '../packages/storage/src/telephony';
 
 interface Props {
@@ -19,7 +20,7 @@ interface Props {
   /** The number they're ringing from, and the name that came with it. Without one, it's asked for. */
   number?: string;
   callerName?: string;
-  /** On the call screen: ends and logs the call as one that felt wrong. */
+  /** On the call screen: ends and logs the call as one that felt wrong. The window stays, to help report it. */
   onHungUp?: () => void;
   onClose: () => void;
 }
@@ -60,6 +61,12 @@ export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber,
     return () => { gone.current = true; listener.current?.stop(); listener.current = null; window.removeEventListener('keydown', key); back?.focus?.(); };
   }, []);
 
+  /** Set once they've hung up: the window then helps them report it. */
+  const [ended, setEnded] = useState<Date | null>(null);
+  const top = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (ended) top.current?.focus(); }, [ended]);
+  const hungUp = () => { listener.current?.stop(); setEnded(new Date()); onHungUp?.(); };
+
   const { level, reasons } = callAdvice(yes);
   const serious = level === 'stop' || heard.some((s) => s.level === 'danger');
 
@@ -88,6 +95,21 @@ export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber,
     }
   };
 
+  if (ended) return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 md:items-center md:p-6">
+      <div role="dialog" aria-modal="true" aria-labelledby="scam-report-title" className="max-h-[92vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-t-2xl border border-slate-700 bg-slate-900 p-5 md:rounded-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 ref={top} tabIndex={-1} id="scam-report-title" className="flex items-center gap-2 text-lg font-bold text-white focus:outline-hidden"><ShieldAlert className="h-5 w-5 text-amber-400" /> Report the call</h2>
+            <p className="text-sm text-slate-300">Well done for hanging up. Here’s what to do next, and a report ready to use.</p>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
+        </div>
+        <ScamReport at={ended} number={number || typed || undefined} matches={who} signs={[...reasons.map((r) => r.ask.replace(/\?$/, '')), ...heard.map((s) => s.title)]} />
+      </div>
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 md:items-center md:p-6" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="scam-call-title" className="max-h-[92vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-t-2xl border border-slate-700 bg-slate-900 p-5 md:rounded-2xl">
@@ -105,7 +127,7 @@ export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber,
             <div className={`rounded-xl border p-3 shadow-lg ${serious ? 'border-rose-500 bg-rose-950' : 'border-amber-500/60 bg-slate-950'}`}>
               <p className={`flex items-center gap-2 text-base font-bold ${serious ? 'text-rose-100' : 'text-amber-200'}`}>{serious ? <><PhoneOff className="h-4 w-4" /> Hang up on your phone now</> : 'Be careful: check before doing anything'}</p>
               <p className="text-sm text-slate-100">Say: “I’ll ring you back on the number we have.”</p>
-              {serious && <button type="button" onClick={onHungUp ?? onClose} className="mt-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-500">I’ve hung up</button>}
+              {serious && <button type="button" onClick={hungUp} className="mt-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-500">I’ve hung up</button>}
             </div>
           )}
         </div>
@@ -176,11 +198,11 @@ export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber,
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={!told || state === 'busy'} onClick={() => start('computer')} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-bold text-white hover:bg-indigo-500 disabled:opacity-50">The call is on this computer</button>
-                    <button type="button" disabled={!told || state === 'busy'} onClick={() => start('room')} className="rounded-lg border border-slate-700 px-3 py-1.5 font-bold text-slate-100 hover:bg-slate-800 disabled:opacity-50">It’s on speakerphone</button>
+                    <button type="button" disabled={!told || state === 'busy'} onClick={() => start('room')} className="rounded-lg border border-indigo-400 px-3 py-1.5 font-bold text-slate-100 hover:bg-slate-800 disabled:opacity-50">It’s on a phone, on speaker</button>
+                    <button type="button" disabled={!told || state === 'busy'} onClick={() => start('computer')} className="rounded-lg border border-indigo-400 px-3 py-1.5 font-bold text-slate-100 hover:bg-slate-800 disabled:opacity-50">It’s on this computer, like Teams</button>
                   </div>
                 )}
-                <p className="text-slate-400">On this computer, only the caller’s side is listened to: share the sound when asked. Speakerphone uses the microphone, so it hears everyone in the room.</p>
+                <p className="text-slate-400">A phone on speaker uses the microphone, so it hears everyone in the room. On this computer, only the caller’s side is listened to: share the sound when asked.</p>
               </>
             )}
             {note && <p role="status" className="text-amber-300">{note}</p>}

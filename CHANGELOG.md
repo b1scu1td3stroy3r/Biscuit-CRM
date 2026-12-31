@@ -2,7 +2,14 @@
 
 ## Unreleased
 
+**After a scam call** (31 December 2026)
+- Once you've hung up, it helps you report it: what to do first, who to tell, and a report to copy or download. You send it yourself: Report Fraud has no published way for software to do it.
+- If the number belongs to one of your customers, it says to ring them instead of reporting their number, which may have been faked.
+- The call is logged as a scam call, not as having spoken to the customer, so it doesn't count in your figures.
+- The two ways to listen now look the same and say what they're for: on a phone, on speaker, or on this computer, like Teams.
+
 **Doing things during a call** (31 December 2026)
+- Refreshing the page no longer loses the call you're on, or its notes.
 - The call screen has buttons to open the customer's record, start a quote or an invoice, and take a payment. The call, its timer and your notes are kept while you do. They used to be lost if you left the screen.
 - Starting a call brings its panel into view.
 

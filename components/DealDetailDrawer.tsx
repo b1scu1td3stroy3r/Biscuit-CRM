@@ -371,6 +371,7 @@ export default function DealDetailDrawer({
                                   <option>Gatekeeper Block</option>
                                   <option>Busy / No Answer</option>
                                   <option>Wrong Number</option>
+                                  <option>Scam Call</option>
                                 </select>
                                 <input aria-label="How long the call was, in seconds"
                                   type="number"

@@ -132,6 +132,7 @@ import SupportCard from '../components/SupportCard';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
+import { keptCall } from '../packages/storage/src/liveCall';
 import OnCallBar from '../components/OnCallBar';
 import CallIntelligence from '../components/CallIntelligence';
 import { tidyCalls } from '../packages/storage/src/callReviewStore';
@@ -921,6 +922,8 @@ function Dashboard() {
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
   /** The call that's going on. Its screen is kept, out of sight, while they do something else. */
   const [onCall, setOnCall] = useState<{ name: string; startedAt: number } | null>(null);
+  // A call going on when the page was refreshed: TelephonyDesk picks it back up.
+  useEffect(() => { const k = keptCall(); if (k) setOnCall({ name: k.name, startedAt: k.startedAt }); }, []);
   const [ticketsAsked, setTicketsAsked] = useState(0);
   /** A message to go straight to, from a search or a pop-up. */
   const [firstMessage, setFirstMessage] = useState<{ room: string; id?: string; doc?: string } | null>(null);
