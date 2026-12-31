@@ -127,6 +127,9 @@ interface FinanceDeskProps {
   /** Go to Invoices and open a new one. Told when it has. */
   newInvoice?: { for?: number } | null;
   onNewInvoiceOpened?: () => void;
+  /** Take payments: only this customer's, so the wrong one isn't charged during a call. */
+  payFor?: { id: number; name: string } | null;
+  onEveryone?: () => void;
 }
 
 export interface FinancialTransaction {
@@ -165,7 +168,9 @@ export default function FinanceDesk({
   startOn,
   onBack,
   newInvoice,
-  onNewInvoiceOpened
+  onNewInvoiceOpened,
+  payFor,
+  onEveryone
 }: FinanceDeskProps) {
 
 
@@ -1007,6 +1012,7 @@ export default function FinanceDesk({
   const openGroup = financeGroups.find((g) => g.tabs.some((t) => t.id === activeTab)) ?? financeGroups[0];
 
   const due = useMemo(() => amountsDue(contacts, salesInvoices, dayHere(), dealVat), [contacts, salesInvoices, dealVat]);
+  const owing = payFor ? due.filter((d) => d.contact?.id === payFor.id) : due;
 
   const displayTransactions = transactions.filter(t => {
     if (!isWithinTimeframe(t.timestamp, timeframe)) return false;
@@ -1523,8 +1529,14 @@ export default function FinanceDesk({
 
       {/* VIEW 3: RECEIVE PAYMENTS (INCOMINGS) */}
       {activeTab === 'payments' && <UnrecordedCards found={unrecorded} canEdit={canEditTax} onDone={(id) => { setUnrecorded((l) => l.filter((u) => u.id !== id)); onContactUpdated(); }} />}
+      {activeTab === 'payments' && payFor && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm text-emerald-100">
+          <p className="min-w-0 flex-1">Only what <b>{payFor.name}</b> owes, because you’re on a call with them.</p>
+          <button type="button" onClick={onEveryone} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-800">Show everyone</button>
+        </div>
+      )}
       {activeTab === 'payments' && (
-        due.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">Nobody owes you anything right now.</p> : (
+        owing.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">{payFor ? `${payFor.name} doesn’t owe you anything right now.` : 'Nobody owes you anything right now.'}</p> : (
           <div className="overflow-x-auto rounded-xl border border-slate-800">
             {/* On a phone each row becomes a card, so the buttons are never off the side. */}
             <table className="w-full max-md:block text-left text-sm text-slate-300">
@@ -1538,7 +1550,7 @@ export default function FinanceDesk({
                 </tr>
               </thead>
               <tbody className="max-md:block divide-y divide-slate-800/60 bg-slate-900/60">
-                {due.map(row => {
+                {owing.map(row => {
                   const unissued = row.status === 'draft' || row.status === 'not_invoiced';
                   const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition';
                   return (

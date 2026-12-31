@@ -73,7 +73,13 @@ test('during a call, a quote and an invoice can be started without losing the ca
   await bar.getByRole('button', { name: 'Back to the call' }).click();
   await does.getByRole('button', { name: 'Take a payment' }).click();
   await expect(bar).toBeVisible();
+  // Only the caller's, so the wrong customer isn't charged.
+  const caller = (await bar.locator('b').textContent())!, who = page.getByRole('table').getByRole('rowheader');
+  await expect(page.getByText(`Only what ${caller} owes`)).toBeVisible();
+  expect(new Set(await who.allTextContents())).toEqual(new Set([caller]));
   if (process.env.SHOT) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.SHOT}call-pay.png` }); }
+  await page.getByRole('button', { name: 'Show everyone' }).click();
+  await expect.poll(async () => new Set(await who.allTextContents()).size).toBeGreaterThan(1);
   await bar.getByRole('button', { name: 'Back to the call' }).click();
   await page.getByRole('button', { name: 'End call and log it' }).click();
   await expect.poll(async () => (await rows(page, 'callLogs')).at(-1).notes).toBe('Wants two signs');

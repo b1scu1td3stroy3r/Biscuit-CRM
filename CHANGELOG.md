@@ -9,6 +9,7 @@
 - The two ways to listen now look the same and say what they're for: on a phone, on speaker, or on this computer, like Teams.
 
 **Doing things during a call** (31 December 2026)
+- **Take a payment** shows only what the customer on the phone owes, so the wrong one isn't charged. **Show everyone** brings back the rest.
 - Refreshing the page no longer loses the call you're on, or its notes.
 - The call screen has buttons to open the customer's record, start a quote or an invoice, and take a payment. The call, its timer and your notes are kept while you do. They used to be lost if you left the screen.
 - Starting a call brings its panel into view.

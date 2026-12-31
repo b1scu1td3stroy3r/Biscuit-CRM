@@ -418,6 +418,9 @@ function Dashboard() {
   useEffect(() => { const tidy = () => { tidyCalls().catch((e) => console.warn('Old calls not tidied:', e)); }; const first = setTimeout(tidy, 5_000), again = setInterval(tidy, 6 * 3_600_000); return () => { clearTimeout(first); clearInterval(again); }; }, []);
   const [quoteToBook, setQuoteToBook] = useState<string | null>(null);
   const [financeTab, setFinanceTab] = useState<MoneyScreen | undefined>();
+  /** Who's on the phone, when taking a payment from the call screen. Forgotten on leaving Finance. */
+  const [payFor, setPayFor] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => { if (viewModeWanted !== 'finance') setPayFor(null); }, [viewModeWanted]);
 
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isHealthOpen, setIsHealthOpen] = useState(false);
@@ -2027,7 +2030,7 @@ function Dashboard() {
           onLive={setOnCall}
           onQuote={callSees.quotes ? (c) => { setQuoteFor(c.id ?? null); goTo('quotes'); } : undefined}
           onInvoice={seesMoney ? (c) => { setNewInvoice({ for: c.id }); goTo(simple ? 'invoices' : 'finance'); } : undefined}
-          onPayment={seesMoney ? () => { setFinanceTab('payments'); goTo('finance'); } : undefined}
+          onPayment={seesMoney ? (c) => { setPayFor(c.id != null ? { id: c.id, name: c.company || c.name } : null); setFinanceTab('payments'); goTo('finance'); } : undefined}
         />
         </div>
       )}
@@ -2097,6 +2100,8 @@ function Dashboard() {
           newInvoice={newInvoice}
           onNewInvoiceOpened={() => setNewInvoice(null)}
           startOn={financeTab}
+          payFor={payFor}
+          onEveryone={() => setPayFor(null)}
           onBack={() => { setFinanceTab(undefined); goTo('money'); }}
         />
       )}
