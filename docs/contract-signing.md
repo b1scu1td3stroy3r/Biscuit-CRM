@@ -1,6 +1,6 @@
 # Signing a contract from the customer's own device: security design
 
-**Status, 27 December 2026: built, and experimental.** It adds to the [customer portal](customer-portal.md). The whole journey has passed in Chrome with the portal on Cloudflare's runtime, run locally. It hasn't run on a deployed portal, and nobody outside the project has attacked it yet. Until both have happened, don't rely on it for anything that matters.
+**Status, 27 December 2026: built, and experimental.** It adds to the [customer portal](customer-portal.md). The whole journey has passed in Chrome with the portal on Cloudflare's runtime, run locally. It passed on a real Cloudflare account on 1 January 2027, and the project's own attempts to forge a signature failed. Nobody outside the project has attacked it yet. Until somebody has, don't rely on it for anything that matters.
 
 A contract can also be signed on your own screen, or on paper. This lets a customer read a locked contract in their portal and sign it there, for free, with nothing hosted by Biscuit CRM.
 
@@ -92,7 +92,8 @@ Everything here but the last line is an automated test, or has been done in Chro
 - A marker in a staff contract, one kept on a single computer, a draft, and one nobody has picked: none of them reaches the portal.
 - The portal's answer is the same for a right and a wrong code.
 - Every signature made before this still matches its seal.
-- **Still to do:** the whole journey on a real Cloudflare account, and someone trying to forge a signature.
+- On a real Cloudflare account, on 1 January 2027: a normal signing, and a wrong code, changed words, hidden characters, one too long and a private contract all refused. Six kinds of tampering afterwards each gave a warning.
+- **Still to do:** somebody outside the project trying to forge a signature.
 
 ## Before you use it
 
