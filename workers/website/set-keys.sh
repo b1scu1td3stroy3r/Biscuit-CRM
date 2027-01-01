@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -f wrangler.toml ] || { echo "Copy wrangler.toml.example to wrangler.toml and deploy first."; exit 1; }
 . ../logs-off.sh
+. ../put-secret.sh
 grep -Eq '^[[:space:]]*no_bundle[[:space:]]*=[[:space:]]*true' wrangler.toml || { echo 'Add "no_bundle = true" to wrangler.toml, above [assets], run "npx wrangler deploy", then run this again.'; exit 1; }
 name=$(sed -nE 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"([a-z0-9-]+)".*/\1/p' wrangler.toml | head -n 1)
 [ -n "$name" ] || { echo "wrangler.toml needs a name, in small letters, numbers and dashes."; exit 1; }
@@ -19,7 +20,7 @@ read -rsp "The key for $name only (nothing shows as you paste it): " key; echo
 key=$(printf '%s' "$key" | tr -d '[:space:]')
 [ -n "$key" ] || { echo "No key, so nothing was changed."; exit 1; }
 token=$(openssl rand -hex 32)
-put() { printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" >/dev/null 2>&1 || { rm -f "$out"; echo "$1 could not be set. Are you signed in, and is the website deployed?"; exit 1; }; }
+put() { put_secret "$1" "$2" || { rm -f "$out"; exit 1; }; }
 ( umask 077; printf 'PUBLISH_TOKEN\n%s\n' "$token" > "$out" )
 put CLOUDFLARE_ACCOUNT "$account"
 put WORKER_NAME "$name"

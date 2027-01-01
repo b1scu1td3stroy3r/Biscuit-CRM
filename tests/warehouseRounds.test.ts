@@ -8,7 +8,7 @@ import { bookBack, canComeBack, checkBack, notBack, waitingForCredit } from '../
 import type { StockMovement } from '../packages/storage/src/stock';
 import { dispatchOrder, findItem } from '../packages/storage/src/stockStore';
 import { heldAt, holdings, loose, movesOf, StockPlace, suggest } from '../packages/storage/src/warehouse';
-import { finishedLines, leadDays, perDay, planRound, runningOut, saveCount, saveRound, setPickShelf, stockMark, topUps, whatToCount, whereToPut } from '../packages/storage/src/warehouseRounds';
+import { cancelledSince, finishedLines, leadDays, perDay, planRound, runningOut, saveCount, saveRound, setPickShelf, stockMark, topUps, whatToCount, whereToPut } from '../packages/storage/src/warehouseRounds';
 
 const T = '2026-12-30', place = (id: string, name: string, site = 'Main'): StockPlace => ({ id, site, name, barcode: id, updatedAt: 'x' });
 const places = [place('a10', 'A10'), place('a2', 'A2'), place('b1', 'B1')];
@@ -93,6 +93,16 @@ describe('a round', () => {
     const t = await saveRound(['o1', 'o2', 'o3', 'o4'].map((orderId) => ({ orderId, lineId: 'x', qty: 2, parts: [{ place: 'a2', qty: 2 }] })));
     expect(t).toHaveLength(4); expect(t.join()).toMatch(/cancelled.*now needs 3.*already been picked.*Somebody else/);
     expect((await orders().get('o4')).items[0].status).toBe('Reserved');
+  });
+});
+
+describe('an order cancelled part way round', () => {
+  it('says to put back what’s already been got, and only that', () => {
+    const os = [order('o1', [line('x', 2), line('y', 1)]), order('o2', [line('x', 1)])], r = planRound(['o1', 'o2'], os, [item()], [inn(3, 'a10'), inn(7, 'a2')], places, T);
+    const now = [order('o1', [line('x', 2, { status: 'Picked' }), line('y', 1)], { status: 'Cancelled' }), order('o2', [line('x', 1, { status: 'Picked' })], { status: 'Picked' })];
+    expect(cancelledSince(r, new Set(['o1|x', 'o2|x']), now)).toEqual(['O1 has been cancelled. Put its 2 × Mug back.']);
+    expect(cancelledSince(r, new Set(), now)).toEqual([]);
+    expect(cancelledSince(r, new Set(['o1|x', 'o2|x']), os)).toEqual([]);
   });
 });
 

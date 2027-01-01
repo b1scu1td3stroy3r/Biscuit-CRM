@@ -7,10 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -f wrangler.toml ] || { echo "Copy wrangler.toml.example to wrangler.toml and deploy first."; exit 1; }
 . ../logs-off.sh
+. ../put-secret.sh
 out="$HOME/biscuit-members-key.txt"
 [ -e "$out" ] && { echo "$out already exists, so nothing was changed. Delete it first if you want a new token."; exit 1; }
 token=$(openssl rand -hex 32)
 ( umask 077; printf 'PUBLISH_TOKEN\n%s\n' "$token" > "$out" )
-printf '%s' "$token" | npx --yes wrangler@4 secret put PUBLISH_TOKEN >/dev/null 2>&1 || {
-  rm -f "$out"; echo "The token could not be set. Are you signed in, and is the members' area deployed?"; exit 1; }
+put_secret PUBLISH_TOKEN "$token" || { rm -f "$out"; exit 1; }
 echo "Saved in $out."
