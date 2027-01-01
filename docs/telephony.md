@@ -84,6 +84,7 @@ outside the campaign's hours, on bank holidays, or at weekends unless you allow 
 **Rules for sales calls in the UK.** You mustn't ring to sell to anyone who has asked
 you not to, or to a number on the [TPS or CTPS](https://www.tpsonline.org.uk) unless
 they've told you they're happy to be called ([ICO guidance](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guide-to-pecr/electronic-and-telephone-marketing/telephone-marketing/)).
+In Canada, Australia and New Zealand it names that country's do-not-call list instead.
 Biscuit CRM can't search the registers, so someone has to confirm the list has been checked.
 It asks again after 28 days, or when people are added. Tick **They asked not to be
 called again** on any call and that person is left out of every sales campaign.

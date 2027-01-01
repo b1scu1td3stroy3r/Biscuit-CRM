@@ -7,7 +7,7 @@
 // five-day week, which can include the 8 bank holidays). Part-time workers
 // get the same 5.6 weeks pro rata. The business sets its own leave year.
 
-import { dayHere } from './country';
+import { dayHere, holidayWord } from './country';
 import type { EmployeeProfile, LeaveRequest } from './db';
 import { DEFAULT_STRUCTURE, LeaveApproval } from './businessStructure';
 import { rank } from './progression';
@@ -215,7 +215,7 @@ export function checkRequest(
   if (!validDate(draft.startDate) || !validDate(draft.endDate)) problems.push('Choose the dates.');
   else if (draft.endDate < draft.startDate) problems.push('The end date is before the start date.');
   const days = problems.length ? 0 : workingDays(draft.startDate, draft.endDate, { workDays: pattern, bankHolidays, halfStart: draft.halfStart, halfEnd: draft.halfEnd });
-  if (!problems.length && days === 0) problems.push('Those dates are all non-working days or bank holidays.');
+  if (!problems.length && days === 0) problems.push(`Those dates are all non-working days or ${holidayWord()}s.`);
   const clash = requests.find(r => isMine(r, e) && r.status !== 'Declined' && r.status !== ('Rejected' as any) && r.startDate <= draft.endDate && r.endDate >= draft.startDate);
   if (clash) problems.push(`That overlaps your ${clash.leaveType || 'leave'} from ${clash.startDate} to ${clash.endDate}.`);
   if (BALANCE_TYPES.has(draft.leaveType) && days > 0 && validDate(draft.startDate)) {

@@ -4,12 +4,13 @@
 // when the sales order is raised; dispatch takes the stock off the shelf
 // (on-hand and reserved both go down) and records the courier and cost once.
 
+import MoneyIcon from './MoneyIcon';
 import { dayHere } from '../packages/storage/src/country';
 import type { WorkSource } from '../packages/storage/src/progression';
 import { printHtml } from "../lib/printWindow";
 import React, { useEffect, useState } from "react";
 import { liveQuery } from "dexie";
-import { MessagesSquare, Wrench, Truck, Box, CheckSquare, Square, MapPin, ArrowRight, CheckCircle2, X, Printer, PoundSterling, AlertTriangle, Ban } from "lucide-react";
+import { MessagesSquare, Wrench, Truck, Box, CheckSquare, Square, MapPin, ArrowRight, CheckCircle2, X, Printer, AlertTriangle, Ban } from "lucide-react";
 import { db } from "../packages/storage/src/db";
 import { addRecord } from "../packages/storage/src/recordTables";
 import { OrderLine, packProblems } from "../packages/storage/src/stock";
@@ -235,7 +236,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
               <label className="block text-xs text-slate-300 space-y-1">Tracking number<input value={tracking} onChange={e => setTracking(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 font-mono" /></label>
             </div>
             <label className="block text-xs text-slate-300 space-y-1">Shipping cost ({homeUnit()})
-              <div className="relative"><PoundSterling className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" /><input type="number" step="0.01" min="0" value={cost} onChange={e => setCost(e.target.value)} placeholder="0.00" className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 font-mono" /></div>
+              <div className="relative"><MoneyIcon className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" /><input type="number" step="0.01" min="0" value={cost} onChange={e => setCost(e.target.value)} placeholder="0.00" className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 font-mono" /></div>
               <span className="block text-[10px] text-slate-500">Recorded once, as a cost against this order.</span>
             </label>
             {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}

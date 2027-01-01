@@ -4,6 +4,7 @@
 // made in one go. "Describe what you need" matches words against this list on
 // the computer; there's no AI in it and nothing is sent anywhere.
 
+import { inUK } from './country';
 import type { BoardChart } from './dashboards';
 import { cleanChecks, Sum, workOut } from './boardSums';
 import type { AppIcon } from './ownApps';
@@ -82,7 +83,7 @@ export const APPS: BoardApp[] = [
   { id: 'safety', icon: 'shield', name: 'Health and safety', about: 'Risks, what you’re doing about them, and accidents.', words: ['health and safety', 'safety', 'risk', 'risk assessment', 'hazard', 'accident', 'incident', 'near miss', 'fire', 'first aid', 'compliance'], careful: 'Accidents can say something about a person’s health. Choose who can see it, and leave medical details out.',
     boards: [
       { key: 'r', name: 'Risks', about: 'What could go wrong, and when to look at it again.', columns: [['How serious', 'status', ['High:red', 'Medium:amber', 'Low:blue', 'No longer a risk:!green']], ['Where', 'text'], ['Who could be hurt', 'text'], ['What’s in place', 'notes'], ['Owner', 'person'], ['Look at again by', 'date', 'deadline']] },
-      { key: 'i', name: 'Accidents and near misses', about: 'What happened, and what changed because of it.', columns: [['Status', 'status', ['Reported:grey', 'Looking into it:blue', 'Closed:!green']], ['Kind', 'status', ['Near miss:blue', 'Accident:amber', 'Damage:grey']], ['Risk', 'item', '>r'], ['Happened on', 'date'], ['Where', 'text'], ['Who’s looking into it', 'person'], ['Reported to HSE', 'tick'], ['What happened', 'notes']] },
+      { key: 'i', name: 'Accidents and near misses', about: 'What happened, and what changed because of it.', get columns(): Draft[] { return [['Status', 'status', ['Reported:grey', 'Looking into it:blue', 'Closed:!green']], ['Kind', 'status', ['Near miss:blue', 'Accident:amber', 'Damage:grey']], ['Risk', 'item', '>r'], ['Happened on', 'date'], ['Where', 'text'], ['Who’s looking into it', 'person'], [inUK() ? 'Reported to HSE' : 'Reported to the regulator', 'tick'], ['What happened', 'notes']]; } },
       { key: 'a', name: 'Safety jobs', about: 'Things to put right.', columns: [['Status', 'status', ['To do:grey', 'Doing:blue', 'Done:!green']], ['Risk', 'item', '>r'], ['Who', 'person'], ['By', 'date', 'deadline'], ['Hours of work', 'hours']] },
     ],
     charts: [{ board: 'r', by: 'How serious' }, { board: 'a', by: 'Who', open: true }, { board: 'i', by: 'Kind' }] },

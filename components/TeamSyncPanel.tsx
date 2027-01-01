@@ -3,7 +3,8 @@
 // Team sync settings and status, plus the conflict screen. Sync is off until
 // someone switches it on, picks a provider and a shared space.
 
-import { locale } from '../packages/storage/src/country';
+import { ukTax } from '../packages/storage/src/homeCurrency';
+import { locale, here, inUK } from '../packages/storage/src/country';
 import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
 import BooksFolder from './BooksFolder';
 import SettingsAsked from './SettingsAsked';
@@ -28,6 +29,7 @@ import {
   ENTITY_LABELS,
   several,
   SYNCED_TABLES,
+  leftOutText,
   oldFilesText,
   syncSummary,
   loadTeamSyncDraft,
@@ -63,7 +65,7 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { lines: 'Items', receipts: 'Deliveries', receivedAt: 'All arrived', assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', companyFacts: 'Companies House', creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front', fields: 'Columns', sums: 'Columns that work something out', checks: 'What columns insist on' };
+const FIELD_LABELS: Record<string, string> = { lines: 'Items', receipts: 'Deliveries', receivedAt: 'All arrived', assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', get companyFacts() { return inUK() ? 'Companies House' : 'Company register'; }, creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front', fields: 'Columns', sums: 'Columns that work something out', checks: 'What columns insist on' };
 
 /** A field's value as a person would say it. */
 export function describeValue(key: string, value: unknown): string {
@@ -221,8 +223,8 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
   if (status.ledgerAsk) return <AskToShare ask={status.ledgerAsk} spaceName={spaceName} busy={status.running} mayStop={mayChange} />;
   const change = async () => {
     if (!window.confirm(on
-      ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so VAT returns and accounts will be incomplete again. What’s already shared stays shared.`
-      : `Share the ledger and bank lines with everyone who can open “${spaceName}”?\n\nThey’ll be able to read your sales, costs, bank transactions and any wages in them, whatever their department. If that’s not right, only invite people who should see the accounts to this space.\n\nThe VAT scheme chosen here will be used on every device.\n\nDirectors and Finance are each asked on their own computer before its books are shared.`)) return;
+      ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so ${ukTax() ? 'VAT returns and accounts' : 'the accounts'} will be incomplete again. What’s already shared stays shared.`
+      : `Share the ledger and bank lines with everyone who can open “${spaceName}”?\n\nThey’ll be able to read your sales, costs, bank transactions and any wages in them, whatever their department. If that’s not right, only invite people who should see the accounts to this space.${ukTax() ? '\n\nThe VAT scheme chosen here will be used on every device.' : ''}\n\nDirectors and Finance are each asked on their own computer before its books are shared.`)) return;
     setBusy(true); setError('');
     try { await shareLedgerWithTeam(!on, (await currentVatBasis()) === 'cash' ? 'Cash Accounting' : 'Standard Accrual', who?.name || 'Someone'); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); }
     setBusy(false);
@@ -231,8 +233,8 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
     <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
       <p className="text-slate-200 font-semibold">Accounts: {on ? 'shared with this space' : 'kept on each device'}</p>
       <p>{on
-        ? <>Ledger entries and bank lines reach everyone in “{spaceName}”. Switched on by {status.ledger!.by}. Before a VAT return, make sure everyone who takes payments has synced, and that directors and Finance have each said yes on their own computer.</>
-        : 'Each device only has the sales and payments recorded on it, so do VAT returns and accounts on one device, or share them.'}</p>
+        ? <>Ledger entries and bank lines reach everyone in “{spaceName}”. Switched on by {status.ledger!.by}. Before {ukTax() ? 'a VAT return' : 'you do your accounts'}, make sure everyone who takes payments has synced, and that directors and Finance have each said yes on their own computer.</>
+        : `Each device only has the sales and payments recorded on it, so do ${ukTax() ? 'VAT returns and accounts' : 'your accounts'} on one device, or share them.`}</p>
       {mayChange && <button onClick={change} disabled={busy || status.running} className="underline text-slate-300 hover:text-white disabled:opacity-50">{busy ? 'Working…' : on ? 'Stop sharing the accounts' : 'Share the accounts'}</button>}
       {error && <p role="alert" className="text-rose-400">{error}</p>}
     </div>
@@ -381,7 +383,7 @@ export default function TeamSyncPanel() {
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through {googleTeamSyncOn() ? 'a folder in your own Google Drive, SharePoint' : 'your own SharePoint'}, a shared folder or your own server. Who can see and edit is whoever that folder is shared with.</p>
-          <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.filter((t) => t.entityType !== 'projectCost').map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries, bank lines and project costs are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.filter((t) => t.entityType !== 'projectCost').map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries, bank lines and project costs are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, tax and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
@@ -401,9 +403,9 @@ export default function TeamSyncPanel() {
           </p>
           {settings.enabled && <SettingsAsked asks={status.asks ?? []} />}
           {settings.enabled && status.vat && (status.vat.differs ? (
-            <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
+            <p role="alert" className="text-rose-300">This device’s {here().taxNumber ?? 'tax number'} is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
           ) : (
-            <p>VAT number: {status.vat.number ? `${status.vat.number}, the same for the whole team.` : 'none, so nobody in the team adds VAT.'} Finance or the MD can change it in Finance → Invoices → Invoice settings.</p>
+            <p>{here().taxNumber ?? 'Tax number'}: {status.vat.number ? `${status.vat.number}, the same for the whole team.` : ukTax() ? 'none, so nobody in the team adds VAT.' : 'none.'} Finance or the MD can change it in Finance → Invoices → Invoice settings.</p>
           ))}
           {settings.enabled && status.details && (status.details.differs.length > 0 ? (
             <div role="alert" className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 space-y-2">
@@ -438,6 +440,9 @@ export default function TeamSyncPanel() {
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>
+          )}
+          {settings.enabled && !!status.leftOut && (
+            <p role="note" className="flex items-start gap-2 text-amber-300"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> <span>{leftOutText(status.leftOut)}</span></p>
           )}
           {settings.enabled && !!status.oldFiles?.length && (
             <p className="flex items-start gap-2 text-amber-300"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {oldFilesText(status.oldFiles)}</p>

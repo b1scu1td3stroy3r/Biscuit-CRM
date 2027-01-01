@@ -1,5 +1,6 @@
 // Own storage: a local or network folder, and a WebDAV server. Each runs the
 // same live check as Google and Microsoft, plus backups and edge cases.
+import { doubtedFiles } from '../packages/storage/src/sync/signedFileStore';
 import { describe, it, expect, vi } from 'vitest';
 import { DirHandle, FileHandle, FolderStore, folderBackupTarget } from '../packages/storage/src/sync/folderStore';
 import { WebDavClient, WebDavStore, checkWebDavUrl, parsePropfind, serverBackupFolder, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
@@ -184,6 +185,10 @@ describe('signed change files (folders and WebDAV record no author)', () => {
     await plant(shared, 'Biscuit/Team/Sales/alexDev.2.json', forged);
     const l = await sam.listBatches('Sales');
     expect(l.ok && l.value.map(r => r.seq)).toEqual([1]);
+    // Said on the Team sync screen, and not once it's gone.
+    expect(doubtedFiles('Sales').map((d) => d.deviceId)).toEqual(['alexDev']);
+    await plant(shared, 'Biscuit/Team/Sales/alexDev.2.json', ''); const { dir, name } = await raw(shared, 'Biscuit/Team/Sales/alexDev.2.json'); await dir.removeEntry(name);
+    await sam.listBatches('Sales'); expect(doubtedFiles('Sales')).toEqual([]);
   });
 
   it('notices an existing file being edited afterwards', async () => {

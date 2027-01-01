@@ -4,6 +4,7 @@
 // scripts, no cookies and nothing fetched from anyone else, and each page tells
 // the browser so. Only live pages and pictures they use are in it.
 
+import { taxWord, TaxWord, here } from './country';
 import { renderBody } from './helpArticles';
 import { esc } from './webForms';
 import { webLink } from '../../../lib/webLink';
@@ -51,7 +52,7 @@ export function footer(d: Details): string {
   const phone = target(d.phone, []), mail = target(d.email, []);
   const reach = [mail && 'url' in mail ? `<a href="${esc(mail.url)}">${esc(d.email.trim())}</a>` : '', phone && 'url' in phone ? `<a href="${esc(phone.url)}">${esc(d.phone.trim())}</a>` : esc(d.phone.trim())].filter(Boolean).join(' · ');
   if (reach) out.push(reach);
-  if (d.vat.trim()) out.push(`VAT number ${esc(d.vat.trim())}.`);
+  if (d.vat.trim()) out.push(`${here().taxNumber ?? 'Tax number'} ${esc(d.vat.trim())}.`);
   return out.map((l) => `<p>${l}</p>`).join('');
 }
 
@@ -66,7 +67,7 @@ function block(b: Block, x: Ctx): string {
   switch (b.kind) {
     case 'words': return b.text.trim() ? `<section><div class="in"><div class="words">${renderBody(b.text)}</div></div></section>` : '';
     case 'pics': { const all = b.pics.map(img).filter(Boolean); return wrap(all.length ? `<div class="grid pics${all.length === 1 ? ' one' : ''}">${all.join('')}</div>` : ''); }
-    case 'services': { const all = b.items.filter((i) => i.name.trim()), priced = all.some((i) => i.price.trim()); return wrap(all.length ? `${heading(b.title)}<ul class="grid">${all.map((i) => `<li class="card"><h3>${esc(i.name.trim())}</h3>${i.text.trim() ? `<p>${lines(i.text)}</p>` : ''}${i.price.trim() ? `<p class="price">${esc(i.price.trim())}</p>` : ''}</li>`).join('')}</ul>${priced && b.vat ? `<p class="note">${b.vat === 'inc' ? 'Prices include VAT.' : 'VAT is added to these prices.'}</p>` : ''}` : ''); }
+    case 'services': { const all = b.items.filter((i) => i.name.trim()), priced = all.some((i) => i.price.trim()); return wrap(all.length ? `${heading(b.title)}<ul class="grid">${all.map((i) => `<li class="card"><h3>${esc(i.name.trim())}</h3>${i.text.trim() ? `<p>${lines(i.text)}</p>` : ''}${i.price.trim() ? `<p class="price">${esc(i.price.trim())}</p>` : ''}</li>`).join('')}</ul>${priced && b.vat ? `<p class="note">${b.vat === 'inc' ? `Prices include ${taxWord()}.` : `${TaxWord()} is added to these prices.`}</p>` : ''}` : ''); }
     case 'hours': { const all = b.items.filter((i) => i.day.trim() && i.hours.trim()); return wrap(all.length ? `${heading(b.title)}<table>${all.map((i) => `<tr><th scope="row">${esc(i.day.trim())}</th><td>${esc(i.hours.trim())}</td></tr>`).join('')}</table>` : ''); }
     case 'questions': { const all = b.items.filter((i) => i.q.trim() && i.a.trim()); return wrap(all.length ? `${heading(b.title)}${all.map((i) => `<details><summary>${esc(i.q.trim())}</summary><p>${lines(i.a)}</p></details>`).join('')}` : ''); }
     // Never without a yes, even if something else let it through.

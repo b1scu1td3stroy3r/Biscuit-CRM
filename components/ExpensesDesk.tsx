@@ -8,7 +8,7 @@ import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Car, FileText, Paperclip, Plus, ReceiptText as ReceiptIcon, Trash2, X } from 'lucide-react';
-import { dayHere, locale, taxWord } from '../packages/storage/src/country';
+import { dayHere, locale, taxWord, inUK, TaxWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
 import { claimProblems, claimTotal, EXPENSE_TYPES, ExpenseClaim, ExpenseLine, MAX_RECEIPT_CHARS, mileageRates, possibleRepeats, receiptKind, samePerson, VEHICLES } from '../packages/storage/src/expenses';
@@ -16,7 +16,7 @@ import { addReceipt, deleteClaim, newClaim, newLine, paymentIdFor, Receipt, save
 import ReadReceipt from './ReadReceipt';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
-import { home, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const today = () => dayHere();
@@ -122,7 +122,7 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className={label}>Date<input type="date" max={today()} className={input} value={line.date} onChange={(e) => set({ date: e.target.value })} /></label>
-        <label className={`${label} lg:col-span-2`}>{line.kind === 'mileage' ? 'From, to and why' : 'What it was for'}<input className={input} maxLength={200} value={line.description} placeholder={line.kind === 'mileage' ? 'Workshop to Harbour Café and back, fitting' : 'Train to Leeds, client meeting'} onChange={(e) => set({ description: e.target.value })} /></label>
+        <label className={`${label} lg:col-span-2`}>{line.kind === 'mileage' ? 'From, to and why' : 'What it was for'}<input className={input} maxLength={200} value={line.description} placeholder={line.kind === 'mileage' ? 'Workshop to Harbour Café and back, fitting' : inUK() ? 'Train to Leeds, client meeting' : 'Train to see a client'} onChange={(e) => set({ description: e.target.value })} /></label>
         {line.kind === 'mileage' ? (
           <>
             <label className={label}>Vehicle<select className={input} value={line.vehicle} onChange={(e) => set({ vehicle: e.target.value as ExpenseLine['vehicle'] })}>{VEHICLES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
@@ -132,7 +132,7 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
           <>
             <label className={label}>Kind<select className={input} value={line.type} onChange={(e) => set({ type: e.target.value as ExpenseLine['type'] })}>{EXPENSE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
             <label className={label}>Total paid ({homeUnit()})<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.gross || ''} onChange={(e) => set({ gross: Number(e.target.value) || 0 })} /></label>
-            <label className={label}>VAT on the receipt ({homeUnit()})<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.vat ?? ''} placeholder="Leave blank if none" onChange={(e) => set({ vat: number(e.target.value) })} /></label>
+            <label className={label}>{TaxWord()} on the receipt ({homeUnit()})<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.vat ?? ''} placeholder="Leave blank if none" onChange={(e) => set({ vat: number(e.target.value) })} /></label>
             <div className={`${label} lg:col-span-2`}>
               <span>Receipt</span>
               {line.receiptId
@@ -141,7 +141,7 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
                     // Only what's still blank: what someone typed is never replaced.
                     const p: Partial<ExpenseLine> = {}, said: string[] = [];
                     if (!line.gross && f.total) { p.gross = f.total; said.push(`the total, ${gbp(f.total)}`); }
-                    if (line.vat == null && f.vat && (line.gross || f.total) === f.total) { p.vat = f.vat; said.push(`VAT, ${gbp(f.vat)}`); }
+                    if (line.vat == null && f.vat && (line.gross || f.total) === f.total) { p.vat = f.vat; said.push(`${taxWord()}, ${gbp(f.vat)}`); }
                     if (f.date && line.date === today() && f.date !== line.date) { p.date = f.date; said.push(`the date, ${ukDate(f.date)}`); }
                     if (!line.description.trim() && f.merchant) { p.description = f.merchant; said.push('the shop’s name'); }
                     if (f.type && f.type !== line.type && !line.description.trim()) p.type = f.type;
@@ -155,7 +155,7 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
         )}
       </div>
       {line.kind === 'mileage' && <p className="text-xs text-slate-400">HMRC’s approved rate for that date: {rates.first}p a mile{rates.after !== rates.first ? `, then ${rates.after}p after 10,000 miles in the tax year` : ''}. {line.gross > 0 && <>This journey: <b className="text-slate-200">{gbp(line.gross)}</b>.</>}</p>}
-      {line.type === 'entertaining' && <p className="text-xs text-slate-400">VAT on entertaining customers can’t be reclaimed, so Biscuit CRM counts the whole amount as a cost.</p>}
+      {ukTax() && line.type === 'entertaining' && <p className="text-xs text-slate-400">VAT on entertaining customers can’t be reclaimed, so Biscuit CRM counts the whole amount as a cost.</p>}
     </div>
   );
 }
@@ -219,7 +219,7 @@ export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onR
     <section aria-label="Expenses" className="space-y-5 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold">Expenses and mileage</h3>
+          <h3 className="text-base font-bold">{ukTax() ? 'Expenses and mileage' : 'Expenses'}</h3>
           <p className="text-xs text-slate-400">Claim back what you paid for yourself, and business miles in your own vehicle.</p>
         </div>
         {!draft && <button onClick={() => { setMsg(null); setDraft(newClaim(me)); }} className={`${btn} bg-amber-500 text-slate-950 hover:bg-amber-400`}><Plus className="h-4 w-4" /> New claim</button>}
@@ -233,7 +233,9 @@ export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onR
           {draft.lines.map((l) => <LineEditor key={l.id} line={l} claimId={draft.id} onChange={(p) => change((c) => ({ lines: c.lines.map((x) => (x.id === l.id ? { ...x, ...p } : x)) }))} onRemove={() => change((c) => ({ lines: c.lines.filter((x) => x.id !== l.id) }))} />)}
           <div className="flex flex-wrap gap-2">
             <button onClick={() => change((c) => ({ lines: [...c.lines, newLine('receipt')] }))} className={`${btn} border border-slate-600`}><ReceiptIcon className="h-3.5 w-3.5" /> Add an expense</button>
-            <button onClick={() => change((c) => ({ lines: [...c.lines, newLine('mileage')] }))} className={`${btn} border border-slate-600`}><Car className="h-3.5 w-3.5" /> Add a journey</button>
+            {/* The rates are HMRC’s, in pence, so nobody else is offered them. */}
+            {ukTax() && <button onClick={() => change((c) => ({ lines: [...c.lines, newLine('mileage')] }))} className={`${btn} border border-slate-600`}><Car className="h-3.5 w-3.5" /> Add a journey</button>}
+            {!ukTax() && <p className="basis-full text-xs text-slate-400">For business driving, add an expense with the amount your country’s rate gives. Biscuit CRM only knows the UK’s.</p>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3">
             <p className="text-sm">Total <b className="tabular-nums">{gbp(claimTotal(draft))}</b></p>

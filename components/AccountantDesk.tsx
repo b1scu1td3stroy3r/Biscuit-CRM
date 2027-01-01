@@ -13,7 +13,7 @@ import { downloadCsv } from '../packages/storage/src/csv';
 import { toIsoDate } from '../packages/storage/src/dates';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { EMPLOYER_NI_ACCOUNT, EMPLOYER_PENSION_ACCOUNT } from '../packages/storage/src/payroll';
-import { accountCode, ACCOUNTS, computeVatReturn } from '../packages/storage/src/vat';
+import { accountCode, ACCOUNTS, computeVatReturn, sayAccount } from '../packages/storage/src/vat';
 import { downloadText } from '../lib/downloadText';
 import { TrialView } from './AccountantPack';
 import ReportsPanel from './ReportsPanel';
@@ -112,7 +112,7 @@ function Ledger({ entries, askBtn }: { entries: BookEntry[]; askBtn: (s: string)
         <label className={label}>To<input type="date" className={input} value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
       <p className="text-sm text-slate-400">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}{shown.length > 500 ? '. The newest 500 are shown; every entry is in the download under Trial balance.' : '.'}</p>
-      <Table name="Ledger entries" head={['Date', 'Reference', 'Details', 'Debit', 'Credit', 'Amount', 'Ask']} rows={shown.slice(0, 500).map((e) => [day(e.entryDate), e.reference, e.memo, e.debitAccount, e.creditAccount, gbp(e.amount), askBtn(`${day(e.entryDate)}, ${e.reference}, ${gbp(e.amount)}: ${e.memo}`)])} />
+      <Table name="Ledger entries" head={['Date', 'Reference', 'Details', 'Debit', 'Credit', 'Amount', 'Ask']} rows={shown.slice(0, 500).map((e) => [day(e.entryDate), e.reference, e.memo, sayAccount(e.debitAccount), sayAccount(e.creditAccount), gbp(e.amount), askBtn(`${day(e.entryDate)}, ${e.reference}, ${gbp(e.amount)}: ${e.memo}`)])} />
     </section>
   );
 }

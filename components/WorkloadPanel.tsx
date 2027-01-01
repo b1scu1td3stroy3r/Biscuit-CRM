@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { locale, holidayWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { loadLeaveSettings, ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { rank, scopeOf } from '../packages/storage/src/progression';
@@ -123,7 +123,7 @@ export default function WorkloadPanel({ me }: { me: EmployeeProfile }) {
       <SkillsPanel me={me} team={team} people={d.people} held={held} names={names} today={today} />
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
         <label className="flex items-center gap-2">Hours in a working day <input type="number" min="1" max="24" step="0.25" disabled={rank(me.tier) < 2 && me.department !== 'MD'} className={`${input} w-20`} value={perDay} onChange={(e) => setPerDay(e.target.value)} onBlur={savePerDay} /></label>
-        <span>Counts jobs, tasks with hours, and boards with a person and an hours column. Days off, approved leave and bank holidays are taken out. Work is spread evenly up to its deadline.</span>
+        <span>Counts jobs, tasks with hours, and boards with a person and an hours column. Days off, approved leave and {holidayWord()}s are taken out. Work is spread evenly up to its deadline.</span>
       </div>
     </div>
   );

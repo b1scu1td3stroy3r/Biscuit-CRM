@@ -34,7 +34,7 @@ export default async function GuidePage({ guide, heading, intro, sources, childr
         </section>
         <section className="mt-14 text-sm text-slate-400 leading-relaxed [&_a]:underline [&_a]:text-slate-300">
           <h2 className="text-base font-semibold text-slate-200">Where this comes from</h2>
-          <p className="mt-2">Rules checked on {day(guide.checked)}. They change, so follow the links before you act on anything important. This is general information for UK businesses, not advice about yours.</p>
+          <p className="mt-2">Rules checked on {day(guide.checked)}. They change, so follow the links before you act on anything important. This is general information{guide.path === GUIDES.abroad.path ? '' : ' for UK businesses'}, not advice about yours.</p>
           <ul className="mt-3 space-y-1">{sources.map(([label, href]) => <li key={href}><a href={href} target="_blank" rel="noopener noreferrer">{label}</a></li>)}</ul>
         </section>
       </main>

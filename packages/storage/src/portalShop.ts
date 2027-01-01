@@ -10,7 +10,7 @@
 import type { Contact, InventoryItem } from './db';
 import { HIDDEN } from './contractWords';
 import { addDays, startingVat, stockVat, type CompanyDetails } from './invoicing';
-import { dayHere } from './country';
+import { dayHere, taxWord } from './country';
 import { MAX_EACH, MAX_ITEMS, MAX_ORDERS, type OrderState, type PortalOrder, type PortalShop, type StockWord } from './portalOrder';
 import { linePrice, type PriceBook } from './pricing';
 import { available, normaliseSku } from './stock';
@@ -48,7 +48,7 @@ export const stockWord = (i: Pick<InventoryItem, 'onHand' | 'reserved' | 'reorde
 /** Why this can't be offered yet, or null. */
 export function offerProblem(i: InventoryItem, company?: CompanyDetails): string | null {
   if (!(i.unitPrice! > 0)) return 'It has no selling price.';
-  if (startingVat(company) === 'standard' && !i.vatCode) return 'Nobody has said what VAT it’s sold with.';
+  if (startingVat(company) === 'standard' && !i.vatCode) return `Nobody has said what ${taxWord()} it’s sold with.`;
   if (i.name.length > 200 || HIDDEN.test(i.name)) return 'Its name is too long, or has hidden letters in it. Retype it.';
   return null;
 }

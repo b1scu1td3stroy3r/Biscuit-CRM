@@ -116,6 +116,10 @@ let chosen: Where | null = (() => { const v = kept(COUNTRY_KEY); return isCountr
 let clock: string | null = (() => { const v = kept(ZONE_KEY); return isZone(v) ? v : null; })();
 
 export const country = (): Where => chosen ?? countryFor(currency);
+/** For what only makes sense in the UK, whatever the currency: Companies House, UK law, sole traders. UK tax is ukTax() in homeCurrency.ts. */
+export const inUK = (): boolean => country() === 'GB';
+/** What days off for everybody are called, in the middle of a sentence. */
+export const holidayWord = (): string => (inUK() ? 'bank holiday' : 'public holiday');
 /** What the company said, or null if it hasn't. */
 export const chosenCountry = (): Where | null => chosen;
 export const here = (): Country => countryInfo(country());

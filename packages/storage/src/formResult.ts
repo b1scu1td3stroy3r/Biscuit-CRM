@@ -8,6 +8,7 @@
 // The sums are the business's, and anybody can work them out by trying answers,
 // so nothing secret belongs in one. The page never shows the points or prices.
 
+import { taxWord } from './country';
 import type { Answer, FormField, PublicForm } from './webForms';
 
 /** The key the result comes back under, next to their answers. A question can't have it. */
@@ -71,7 +72,7 @@ export function cleanResult(raw: unknown, fields: FormField[], line: Line, long:
     if (Object.values(pct).some((ns) => ns.some((n) => n < -100))) problems.push('A choice can’t take off more than 100%.');
     if (!Object.keys(each).length && !Object.keys(adds).length && !Object.keys(pct).length) problems.push('Give at least one question a price, or everybody gets the same figure.');
     const note = long(r.note, 500);
-    if (!note) problems.push('Say what the estimate is and isn’t, such as whether it includes VAT.');
+    if (!note) problems.push(`Say what the estimate is and isn’t, such as whether it includes ${taxWord()}.`);
     return { result: { kind: 'calc', base: base || 0, each, adds, pct, ...(least ? { least } : {}), ...(give ? { give } : {}), note, currency: /^[A-Z]{3}$/.test(String(r.currency)) ? String(r.currency) : 'GBP', locale: /^[a-z]{2}(-[A-Z]{2})?$/.test(String(r.locale)) ? String(r.locale) : 'en-GB' }, problems: [...new Set(problems)] };
   }
   return { problems: ['Choose a quiz or a calculator.'] };

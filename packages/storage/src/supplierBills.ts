@@ -8,7 +8,7 @@ import type { BillCis } from './cis';
 import { onAccount } from './costKinds';
 import { FX_ACCOUNT } from './invoicing';
 import { buyCode, ACCOUNTS, postingsForPurchaseInvoice, rateFor, splitNet, VatCode } from './vat';
-import { isHome } from './homeCurrency';
+import { isHome, home } from './homeCurrency';
 
 export interface SupplierBill {
   id?: string;
@@ -50,7 +50,7 @@ export function inPounds(net: number, vat: number, rate: number): { net: number;
  */
 export function foreignPayment(tx: SupplierBill, date: string, paid: number, reconciled: boolean): JournalEntry[] {
   const owed = pence(tx.grossAmount), left = pence(paid);
-  if (!(left > 0)) throw new Error('Enter what left your bank, in pounds.');
+  if (!(left > 0)) throw new Error(`Enter what left your bank, in ${home()}.`);
   const base = { entryDate: date, reference: billReference(tx), reconciled, createdAt: new Date().toISOString() };
   const outside = { ...base, vatCode: 'outside_scope' as const, vatRate: 0 };
   const out: JournalEntry[] = [{ ...base, memo: `Paid ${tx.counterparty}`, debitAccount: ACCOUNTS.creditors, creditAccount: ACCOUNTS.bank, amount: Math.min(owed, left) / 100 }];

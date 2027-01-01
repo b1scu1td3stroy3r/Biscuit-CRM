@@ -3,6 +3,8 @@
 // Scam check: look over a suspicious email or message, get help with a call,
 // and know what to do if it's gone wrong. Nothing checked here is saved.
 
+import ReportTo from './ReportTo';
+import { helpHere } from '../packages/storage/src/countryHelp';
 import React, { useRef, useState } from 'react';
 import { AlertTriangle, Info, Mail, PhoneCall, ShieldAlert } from 'lucide-react';
 import { db } from '../packages/storage/src/db';
@@ -48,6 +50,7 @@ function Result({ report }: { report: EmailReport }) {
 }
 
 export default function ScamCheck() {
+  const help = helpHere();
   const [text, setText] = useState('');
   const [report, setReport] = useState<EmailReport | null>(null);
   const [problem, setProblem] = useState('');
@@ -111,13 +114,12 @@ export default function ScamCheck() {
             <button type="button" onClick={() => setCall(true)} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400">Something feels off</button>
           </section>
           <section aria-labelledby="scam-report" className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-300">
-            <h3 id="scam-report" className="text-sm font-bold text-white">Reporting it (UK)</h3>
+            <h3 id="scam-report" className="text-sm font-bold text-white">Reporting it</h3>
             <ul className="list-disc space-y-1 pl-5">
-              <li><strong>Paid, or gave bank details:</strong> ring your bank first, on 159 or the number on your card.</li>
-              <li><strong>Emails:</strong> forward to <span className="font-mono text-slate-100">report@phishing.gov.uk</span>.</li>
-              <li><strong>Texts and scam numbers:</strong> forward to 7726, free.</li>
-              <li><strong>Lost money or been hacked:</strong> <a href="https://www.reportfraud.police.uk" target="_blank" rel="noopener noreferrer" className="underline">Report Fraud</a> or 0300 123 2040. In Scotland, Police Scotland on 101.</li>
-              <li><strong>Personal data got out:</strong> your business may have 72 hours to tell the ICO, so don’t wait.</li>
+              <li><strong>Paid, or gave bank details:</strong> ring your bank first, on {help.bank}.</li>
+              {help.messages?.map((m) => <li key={m.text}><ReportTo to={m} /></li>)}
+              {help.report.map((r) => <li key={r.text}><ReportTo to={r} /></li>)}
+              <li><strong>Personal data got out:</strong> your business may have to tell <ReportTo to={{ ...help.privacy, then: '.' }} />{!help.privacy.url && '.'} {help.privacy.then}</li>
             </ul>
           </section>
         </div>

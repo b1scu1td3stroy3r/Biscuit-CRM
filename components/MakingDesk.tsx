@@ -3,7 +3,7 @@
 // Making things: recipes, what's being made, what to order or make next, and
 // when it could be ready.
 
-import { locale } from '../packages/storage/src/country';
+import { locale, holidayWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -358,7 +358,7 @@ function When({ d, onOpen }: { d: Data; onOpen: (id: string) => void }) {
       </form> : <button className={stations.length ? quiet : main} onClick={() => setEdit({ name: '', hours: '8', days: [1, 2, 3, 4, 5] })}><Plus className="h-4 w-4" /> Add a place</button>}
       {open.length > 0 && <div className={card}><h2 className="font-bold">When things could be ready</h2><ul className="mt-2 divide-y divide-slate-800 text-sm">{open.map((m) => { const r = ready.get(m.id); return <li key={m.id}><button onClick={() => onOpen(m.id)} className="flex w-full flex-wrap justify-between gap-2 py-2 text-left hover:text-amber-300"><span>{m.quantity} × {m.name} <span className="text-xs text-slate-400">{m.number}</span></span><span className={m.due && (r ?? '9') > m.due ? 'text-rose-300' : 'text-slate-300'}>{r ? ukDate(r) : 'Won’t fit'}{m.due ? `, needed by ${ukDate(m.due)}` : ''}</span></button></li>; })}</ul></div>}
       {undated > 0 && stations.length > 0 && <p className="text-sm text-slate-400">{undated === 1 ? 'One thing has' : `${undated} things have`} no date, because no step left to do has both a place and a time.</p>}
-      {stations.length > 0 && <p className="text-xs text-slate-400">Soonest needed goes first, one step after another, leaving out bank holidays. It assumes the parts are here and someone’s free to do the work.</p>}
+      {stations.length > 0 && <p className="text-xs text-slate-400">Soonest needed goes first, one step after another, leaving out {holidayWord()}s. It assumes the parts are here and someone’s free to do the work.</p>}
     </div>
   );
 }

@@ -4,6 +4,7 @@
 // consent and unsubscribes kept properly, and results traced from campaign to
 // lead to paid invoice. Replaces the Mailchimp connector: no subscription needed.
 
+import { inUK } from '../packages/storage/src/country';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Megaphone, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Filter, MessageSquareQuote, Share2, BookOpen, Handshake } from 'lucide-react';
@@ -50,7 +51,7 @@ import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
-export const LEAD_SOURCES = ['Website', 'Referral', 'Partner', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', 'Companies House', 'Local search', 'Other'];
+export const leadSources = () => ['Website', 'Referral', 'Partner', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', ...(inUK() ? ['Companies House'] : []), 'Local search', 'Other'];
 
 function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   const [rows, setRows] = useState<T[] | undefined>(undefined);
@@ -95,7 +96,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['funnels', 'Funnels', Filter], ['courses', asks ? `Courses (${asks} asking)` : 'Courses', BookOpen], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['reviews', toReply ? `Reviews (${toReply} to answer)` : 'Reviews', MessageSquareQuote], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['partners', 'Partners', Handshake], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['adverts', 'Adverts', Megaphone], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+          {([['campaigns', 'Campaigns', Send], ...(inUK() ? [['find', 'Find businesses', Building2] as const] : []), ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['funnels', 'Funnels', Filter], ['courses', asks ? `Courses (${asks} asking)` : 'Courses', BookOpen], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['reviews', toReply ? `Reviews (${toReply} to answer)` : 'Reviews', MessageSquareQuote], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['partners', 'Partners', Handshake], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['adverts', 'Adverts', Megaphone], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
             <button aria-pressed={tab === id} key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
@@ -117,7 +118,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           onOpen={setEditing}
         />
       )}
-      {tab === 'find' && <FindBusinesses me={me} onAdded={onDataChanged} onOpenContact={onOpenContact} />}
+      {tab === 'find' && inUK() && <FindBusinesses me={me} onAdded={onDataChanged} onOpenContact={onOpenContact} />}
       {tab === 'website' && <Website me={me} />}
       {tab === 'events' && <Happenings canSend={mail.canSend} money={money} />}
       {tab === 'social' && <SocialPosts by={by} />}
@@ -126,8 +127,8 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'courses' && <CustomerCourses by={by} seesMoney={money} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'reviews' && <Reviews business={business.name} contacts={live} by={by} canSend={mail.canSend} />}
-      {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} contacts={live} />}
-      {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
+      {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...leadSources()]} canSend={mail.canSend} contacts={live} />}
+      {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...leadSources()]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
       {tab === 'automations' && <Webhooks />}
       {tab === 'automations' && <ApiKeys />}
       {tab === 'referrals' && <ReferralsPanel contacts={live} by={by} onOpenContact={onOpenContact} onChanged={onDataChanged} />}
@@ -377,7 +378,7 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
   const [addEmail, setAddEmail] = useState('');
   const shown = contacts.filter(c => `${c.name} ${c.company || ''} ${c.email}`.toLowerCase().includes(q.toLowerCase())).slice(0, 200);
   const suppressed = new Set(suppressions.map(s => s.id));
-  const sourceOptions = [...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES];
+  const sourceOptions = [...campaigns.filter(c => c.code).map(c => c.code), ...leadSources()];
 
   const setConsent = async (c: Contact, consent: Consent) => {
     if (!c.id) return;

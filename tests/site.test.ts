@@ -102,7 +102,7 @@ describe('what search engines are told', () => {
   });
   it('lists the public pages and keeps the server routes out', () => {
     expect(robots()).toMatchObject({ rules: { allow: '/', disallow: '/api/' }, sitemap: expect.stringMatching(/\/sitemap\.xml$/) });
-    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/faq', '/about', '/accessibility', '/privacy', '/terms']);
+    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/free-crm-canada-australia-new-zealand', '/faq', '/about', '/accessibility', '/privacy', '/terms']);
   });
 });
 

@@ -119,7 +119,7 @@ export async function handleApiRequest(request: Request, env: FormEnv | (Pick<Re
   }
   const once = request.headers.get('idempotency-key') || undefined;
   if (once && !/^[\w-]{8,100}$/.test(once)) return wrong(400, 'bad_key', 'An Idempotency-Key is 8 to 100 letters, numbers, dashes or underscores.');
-  if ((await kv.list({ prefix: 'aq:', limit: MAX_WAITING })).keys.length >= MAX_WAITING) return wrong(503, 'too_many_waiting', 'Biscuit CRM hasn’t been open for a while, and too many requests are waiting for it.');
+  if ((await kv.list({ prefix: 'aq:', limit: MAX_WAITING })).keys.length >= MAX_WAITING) return wrong(503, 'too_many_waiting', 'Too many requests are waiting for Biscuit CRM. Either it’s busy, or it isn’t open on the computer that answers. Try again in a minute.');
   const id = newEventId(now()), ask: ApiAsk = { id, key: token[1], method: request.method, path, query: Object.fromEntries([...url.searchParams].slice(0, 10).map(([k, v]) => [k.slice(0, 40), v.slice(0, 200)])), ...(body ? { body } : {}), ...(once ? { once } : {}) };
   await kv.put(`aq:${id}`, JSON.stringify({ key: token[1], sealed: await sealEvent(env.STORAGE_KEY, { id, source: 'api', receivedAt: new Date(now()).toISOString(), body: JSON.stringify(ask) }) }), { expirationTtl: ASK_SECONDS });
   for (let waited = 0; waited < WAIT_MS; waited += LOOK_MS) { await wait(LOOK_MS); const got = await reply(id); if (got) return got; }

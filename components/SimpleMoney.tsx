@@ -89,7 +89,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
         </div>
       )}
       <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/40">
-        {MORE.filter(([id]) => (!inMoney || WITHOUT_BOOKS.has(id)) && (ukTax() ? id !== 'tax_rates' : !UK_ONLY.has(id))).map(([id, label, text]) => (
+        {MORE.filter(([id]) => (!inMoney || WITHOUT_BOOKS.has(id)) && (ukTax() ? id !== 'tax_rates' : !UK_ONLY.has(id))).map(([id, label, text]) => (id === 'expenses' && !ukTax() ? [id, 'Expenses', 'What you paid for yourself.'] as const : [id, label, text] as const)).map(([id, label, text]) => (
           <li key={id}><button onClick={() => onOpen(id)} className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-slate-800/60"><span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-slate-400">{text}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button></li>
         ))}
       </ul>

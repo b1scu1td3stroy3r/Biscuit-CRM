@@ -3,8 +3,9 @@
 // The simple view's header and tabs. Five screens, with everything else under
 // More. On a phone the tabs sit at the bottom, in reach of a thumb.
 
+import MoneyIcon from './MoneyIcon';
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckSquare, FileText, MoreHorizontal, PoundSterling, ReceiptText, Users, X } from 'lucide-react';
+import { CheckSquare, FileText, MoreHorizontal, ReceiptText, Users, X } from 'lucide-react';
 import BiscuitLogo from './BiscuitLogo';
 import DisplayButton from './DisplaySettings';
 
@@ -12,7 +13,7 @@ const TABS = [
   { id: 'customers', label: 'Customers', icon: Users },
   { id: 'quotes', label: 'Quotes', icon: FileText },
   { id: 'invoices', label: 'Invoices', icon: ReceiptText },
-  { id: 'money', label: 'Money', icon: PoundSterling },
+  { id: 'money', label: 'Money', icon: MoneyIcon },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
 ] as const;
 

@@ -122,7 +122,7 @@ const tidy = (s: string) => s.replace(/^```[a-z]*\n?|\n?```$/g, '').replace(/\r/
 /** Up to six points about a conversation and what came before it. A point with a figure nobody said is left out. */
 export async function summarise(c: Said[], past: Past[], signal?: AbortSignal): Promise<string[]> {
   const before = [...past].reverse().map((p) => `${p.at.slice(0, 10)} ${p.what}: ${p.text}`).join('\n').slice(-3500), now = script(c, 5500);
-  const said = await askBrowser(`You sum up a customer's conversation for a colleague at a small UK business who's picking it up. Reply with at most six short points in plain British English, each on its own line starting "- ": what they want, what's been agreed, and what's still open. Use only what's there. ${NEVER}`, `${before ? `Earlier:\n${before}\n\n` : ''}Conversation:\n${now}`, { signal });
+  const said = await askBrowser(`You sum up a customer's conversation for a colleague at a small business who's picking it up. Reply with at most six short points in plain British English, each on its own line starting "- ": what they want, what's been agreed, and what's still open. Use only what's there. ${NEVER}`, `${before ? `Earlier:\n${before}\n\n` : ''}Conversation:\n${now}`, { signal });
   if (!said) throw new Error(NO_ANSWER);
   const had = figures(`${before}\n${now}`);
   const points = tidy(said).split('\n').map((l) => l.replace(/^[\s\-*•]+/, '').replace(/\*\*/g, '').trim()).filter((l) => l && [...figures(l)].every((n) => had.has(n)) && (l.match(DAY) ?? []).every((d) => `${before}\n${now}`.toLowerCase().includes(d.toLowerCase()))).map((l) => l.slice(0, 300)).slice(0, 6);
@@ -143,7 +143,7 @@ const LINK = /\b(?:https?:\/\/|www\.)\S+|[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/gi;
 export async function suggestReply(c: Said[], facts: Values, signal?: AbortSignal): Promise<string> {
   const known = MAY_SAY.flatMap((k) => { const v = facts[k] == null ? '' : show(facts[k]); return v ? [`${NAMES[k]}: ${v}`] : []; }).join('\n');
   const asked = questionsIn(sinceUs(c)), now = script(c, 6000);
-  const said = await askBrowser(`You help a small UK business answer its customers. Write one short, friendly email in plain British English answering the customer's latest message, and every question in it. You only know what's below. Never invent a price, date, promise or fact: where you'd need one, write what's missing in square brackets, such as [the price] or [a day that suits]. Reply with the email only, with no subject. ${NEVER}`,
+  const said = await askBrowser(`You help a small business answer its customers. Write one short, friendly email in plain British English answering the customer's latest message, and every question in it. You only know what's below. Never invent a price, date, promise or fact: where you'd need one, write what's missing in square brackets, such as [the price] or [a day that suits]. Reply with the email only, with no subject. ${NEVER}`,
     `What you know:\n${known || 'Nothing more.'}\n\nConversation:\n${now}${asked.length ? `\n\nQuestions to answer:\n${asked.map((q) => `- ${q}`).join('\n')}` : ''}`, { signal });
   if (!said) throw new Error(NO_ANSWER);
   const seen = `${known}\n${now}`, had = figures(seen), low = seen.toLowerCase();

@@ -4,7 +4,7 @@
 // be careful about and what to ask. Fixed rules on the records already here. No
 // AI, nothing is sent anywhere, and nothing is saved.
 
-import { locale } from './country';
+import { locale, taxWord } from './country';
 import type { BoardTask, CallLog, Contact } from './db';
 import { NEXT_STEPS, planFollowUp } from './callFollowUp';
 import type { Action, Scorecard } from './callReview';
@@ -103,7 +103,7 @@ export function callBrief(c: Contact, r: BriefRecords, sees: Sees, today: string
 
   for (const q of quotes.filter((x) => x.status === 'sent')) {
     const gone = isExpired(q, today);
-    open.push(`Quote ${q.number}, ${gbp(quoteTotals(q).net)} before VAT, ${gone ? `ran out on ${uk(q.validUntil)} with no answer` : `sent ${isDay(q.sentAt) ? ago(q.sentAt, today) : 'already'}, good until ${uk(q.validUntil)}`}`);
+    open.push(`Quote ${q.number}, ${gbp(quoteTotals(q).net)} before ${taxWord()}, ${gone ? `ran out on ${uk(q.validUntil)} with no answer` : `sent ${isDay(q.sentAt) ? ago(q.sentAt, today) : 'already'}, good until ${uk(q.validUntil)}`}`);
     ask.push(gone ? `Would they like quote ${q.number} again?` : `What did they think of quote ${q.number}?`);
   }
   for (const q of quotes.filter((x) => x.status === 'accepted' && !x.convertedTo)) open.push(`Said yes to ${q.number}, and it isn’t an order, job or invoice yet`);

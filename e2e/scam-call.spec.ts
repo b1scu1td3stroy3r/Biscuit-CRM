@@ -99,6 +99,7 @@ test('refreshing the page during a call keeps the call and its notes', async ({ 
   await expect(page.getByLabel('Notes', { exact: true })).toHaveValue('Wants two signs');
   await page.getByRole('button', { name: 'End call and log it' }).click();
   await expect.poll(async () => (await rows(page, 'callLogs')).at(-1).notes).toBe('Wants two signs');
+  await expect(page.getByText(/^Call with .* logged/)).toBeVisible(); // not hidden by what was said after the refresh
   await page.reload();
   await expect(tab(page, 'More')).toBeVisible();
   await expect(bar).toHaveCount(0);

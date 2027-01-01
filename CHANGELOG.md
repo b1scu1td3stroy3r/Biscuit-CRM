@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+**What applies in your country, and no more** (1 January 2027)
+- A company outside the UK no longer sees HMRC, Companies House, CIS, Gift Aid, Bacs, UK employment law or the UK-law training courses. ([guide](docs/countries.md#what-youre-shown))
+- **Mileage was wrong outside the UK.** Journeys were priced at HMRC's pence as if they were your own cents. Mileage is now only for UK companies. If you claimed any elsewhere, check them.
+- **Sales territories work outside the UK.** WA in Australia was read as Warrington, and Canadian postcodes never matched. Use states, towns or postcodes, such as 6000-6199.
+- After a scam call, it says who to tell in Canada, Australia and New Zealand, and which do-not-call list to check before a sales call.
+- A company outside the UK can publish a website without a British company number, and claim a receipt with more than 20% tax on it.
+- Nothing has changed for a company in the UK.
+
+**Fixes** (1 January 2027)
+- If bank money was recorded as a sale and it matches an invoice still shown as unpaid, Biscuit CRM asks whether it's the same money, and puts it right if you say so. ([guide](docs/invoicing.md#things-that-arent-in-the-books))
+- Team sync says when a change file in the shared folder can't be trusted. It was always left out, but nobody was told.
+- The API says it's busy when it is, instead of that Biscuit CRM hasn't been open for a while.
+- After a refresh during a call, hanging up says the call was logged. **Back to the call** works while the page is still loading.
+
 **Orders cancelled while they're being picked** (1 January 2027)
 - A picking round now says to put back everything already on the trolley for an order that's been cancelled. It only mentioned the line being picked at the time.
 - Cancelling an order lists what's already been picked.

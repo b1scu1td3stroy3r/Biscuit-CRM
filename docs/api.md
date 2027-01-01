@@ -133,7 +133,7 @@ do {
 | 413 | Over 16 KB sent, or too much for one answer |
 | 422 | A field is missing, isn't one you can set, or has something in it that doesn't fit |
 | 429 | Over 60 a minute or 5,000 a day for this key |
-| 503 | 50 requests are already waiting for Biscuit CRM to be opened |
+| 503 | 50 requests are already waiting. Biscuit CRM is busy, or isn't open on the computer that answers. Try again in a minute |
 
 ## Zapier and Make
 
