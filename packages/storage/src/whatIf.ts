@@ -7,6 +7,7 @@
 // It's a sum, not a forecast. It leaves out tax, VAT, what owners take out and
 // the wait for customers to pay, and the screen says so.
 
+import { taxWord } from './country';
 import { newRecordId } from './contract/ids';
 import { db, JournalEntry } from './db';
 import { toIsoDate } from './dates';
@@ -50,12 +51,12 @@ export type ChangeKind = 'sales' | 'price' | 'customer' | 'person' | 'cost' | 'i
 export const CHANGE: Record<ChangeKind, { label: string; amount: string; unit: '%' | 'money'; hint?: string }> = {
   price: { label: 'Prices go up or down', amount: 'By how much', unit: '%', hint: 'Use a minus for down. If you think you’d lose some sales, add that as another change.' },
   sales: { label: 'You sell more or less', amount: 'By how much', unit: '%', hint: 'Use a minus for less. Direct costs, such as materials, go up and down with it.' },
-  customer: { label: 'You lose a customer', amount: 'What they spend a month, before VAT', unit: 'money', hint: 'Your direct costs go down by the same share.' },
+  customer: { label: 'You lose a customer', get amount() { return `What they spend a month, before ${taxWord()}`; }, unit: 'money', hint: 'Your direct costs go down by the same share.' },
   person: { label: 'You take somebody on', amount: 'Their pay a year, before tax', unit: 'money' },
   cost: { label: 'A new regular cost, or a saving', amount: 'A month', unit: 'money', hint: 'Use a minus for a saving.' },
-  income: { label: 'New regular income', amount: 'A month, before VAT', unit: 'money' },
+  income: { label: 'New regular income', get amount() { return `A month, before ${taxWord()}`; }, unit: 'money' },
   once_out: { label: 'A one-off cost', amount: 'How much', unit: 'money' },
-  once_in: { label: 'One-off income', amount: 'How much, before VAT', unit: 'money' },
+  once_in: { label: 'One-off income', get amount() { return `How much, before ${taxWord()}`; }, unit: 'money' },
   loan: { label: 'You borrow money', amount: 'How much you borrow', unit: 'money', hint: 'The money and the repayments go through the bank. Only the interest counts as a cost.' },
 };
 export interface Change { id: string; kind: ChangeKind; from: string; amount: number; /** Who, or what for. */ what?: string; /** On top of pay, a year: what an employer pays in tax and pension. */ extra?: number; /** A loan's payment each month, and how many. */ repay?: number; times?: number }

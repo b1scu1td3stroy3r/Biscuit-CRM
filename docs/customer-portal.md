@@ -1,6 +1,6 @@
 # Customer portal: security design
 
-**Status, 27 December 2026: all three parts are built. It's experimental: don't put real customers on it until someone outside the project has tried to break in.** [The Worker](../workers/customer-portal/README.md) and Biscuit CRM's side (Customer Services → Customer portal) work together on Cloudflare's local runtime; it hasn't run on a deployed portal yet. Cloudflare facts were checked against its documentation on that date.
+**Status, 27 December 2026: all three parts are built. It's experimental: don't put real customers on it until someone outside the project has tried to break in.** [The Worker](../workers/customer-portal/README.md) and Biscuit CRM's side (Customer Services → Customer portal) were first run together on Cloudflare's local runtime. On 1 January 2027 they passed on a real, free Cloudflare account, and an attack suite of 45 checks found nothing. That was the project testing itself, so the warning above still stands. Cloudflare facts were checked against its documentation on 27 December 2026.
 
 A customer opens a private page to see their quotes, invoices and visits, says yes to a quote, pays by card link, or sends a message. If you share a [Messages channel](messages.md#channels-with-customers-and-suppliers) with them, it's a conversation, with files. A supplier can have a page too, with only their purchase orders and that conversation.
 

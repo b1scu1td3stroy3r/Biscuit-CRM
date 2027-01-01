@@ -1,6 +1,7 @@
 // packages/storage/src/websiteStore.ts
 // Saves the website. Rules in website.ts, files in websitePages.ts.
 
+import { inUK } from './country';
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { loadInvoiceSettings } from './invoiceSettings';
@@ -28,7 +29,7 @@ export async function startSite(kind: Kind, legal: Legal): Promise<void> {
   const d = await detailsFromInvoices(), at = now();
   await db.transaction('rw', db.website, db.webPages, async () => {
     if (await db.website.get('site')) throw new Error('There’s a website here already.');
-    const details: Details = { ...d, legal, owner: '', place: legal === 'company' ? 'England and Wales' : '', office: legal === 'company' ? d.address : '', charity: '', addressOk: false };
+    const details: Details = { ...d, legal, owner: '', place: legal === 'company' && inUK() ? 'England and Wales' : '', office: legal === 'company' ? d.address : '', charity: '', addressOk: false };
     await db.website.put({ id: 'site', name: d.name, tagline: '', style: 'clean', font: 'plain', colour: '#1d4ed8', url: '', details, publishers: [], updatedAt: at });
     await db.webPages.bulkPut(starterPages(kind, d, newRecordId, at));
   });

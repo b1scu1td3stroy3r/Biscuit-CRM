@@ -7,6 +7,7 @@ import { db } from '../packages/storage/src/db';
 import { invoiceTotals, newDraft } from '../packages/storage/src/invoicing';
 import { currentVatBasis, issueInvoice, leaveCashAccounting, payInvoice, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { localDocs } from '../packages/storage/src/localDocs';
+import { markPaidFromBank, maybePaid, notThat } from '../packages/storage/src/paidFromBank';
 import { posting } from '../packages/storage/src/postings';
 import { settleLedger } from '../packages/storage/src/sync/ledgerSync';
 import { closeTill, openTill, sell } from '../packages/storage/src/tillStore';
@@ -272,5 +273,27 @@ describe('refunds and claims', () => {
     await db.expenseClaims.put({ id: 'e1', number: 'EXP-1', employeeId: 1, employeeName: 'Sam', title: 'Trip', status: 'approved', lines: [], decidedAt: '2026-11-20T09:00:00Z', createdAt: '', updatedAt: '' } as any);
     expect((await booksWaiting())!.waiting).toMatchObject([{ key: 'exp-e1', kind: 'claim', date: '2026-11-20' }]);
     await putInBooks(await keys()); expect(await money()).toMatchObject([{ id: 'exp-e1', syncId: 'exp-e1', claimId: 'e1', status: 'Pending' }]); expect(await keys()).toEqual([]);
+  });
+});
+
+describe('an invoice the bank may have paid already', () => {
+  const bank = async (amount: number, description = 'FASTER PAYMENT', date = '2026-11-21', code = 'standard') => { const id = await db.bankLines.add({ date, description, type: 'CREDIT', amount, status: 'PENDING' } as any) as number; await postUnmatched(id, code as any); return id; };
+  it.each(['standard', 'outside_scope'])('is spotted, and put right to the penny: %s', async (code) => {
+    const a = await bill([line(800)]); await pay(a.id, 960, 960, '2026-11-21'); const right = await books();
+    await Promise.all([db.invoices.clear(), db.journalEntries.clear()]);
+    const b = await bill([line(800)]), id = await bank(960, 'FASTER PAYMENT', '2026-11-21', code), [m] = await maybePaid();
+    expect([m.invoiceId, m.amount, m.date]).toEqual([b.id, 960, '2026-11-21']); expect((await booksWaiting())!.waiting).toEqual([]);
+    await markPaidFromBank(m.key); expect(await books()).toEqual(right);
+    expect((await db.invoices.get(b.id))!.status).toBe('paid'); expect((await db.bankLines.get(id))!.matchedTo).toMatchObject({ kind: 'invoice', id: b.id });
+    expect(await maybePaid()).toEqual([]); expect((await booksWaiting())!.waiting).toEqual([]); await expect(markPaidFromBank(m.key)).rejects.toThrow('Look again');
+    expect(await settleLedger(new Set())).toBe(0); expect(await books()).toEqual(right);
+  });
+  it('isn’t guessed at when it could be either of two, unless the bank names one', async () => {
+    const a = await bill([line(100)]), b = await bill([line(100)]); await bank(120); expect(await maybePaid()).toEqual([]);
+    await bank(120, `REF ${b.number.replace(/-/g, '')}`); expect((await maybePaid()).map((m) => m.number)).toEqual([b.number]); expect(a.number).not.toBe(b.number);
+  });
+  it('is left alone if it’s another amount, came before the invoice, or somebody’s said it’s different', async () => {
+    await bill([line(100)]); await bank(119); await bank(120, 'ACME', '2026-11-09'); expect(await maybePaid()).toEqual([]);
+    await bank(120, 'ACME'); const [m] = await maybePaid(); await notThat(m.key); expect(await maybePaid()).toEqual([]);
   });
 });

@@ -128,7 +128,7 @@ export function ReferralForm({ value, onChange }: { value?: ReferralReward; onCh
         <select aria-label="Kind of reward" className={field} value={value?.kind ?? 'none'} onChange={(e) => onChange(e.target.value === 'none' ? undefined : { kind: e.target.value as ReferralReward['kind'], value: value?.value || (e.target.value === 'amount' ? 25 : 5) })}>
           <option value="none">No reward</option><option value="amount">A set amount ({homeUnit()})</option><option value="percent">A share of their first paid invoice (%)</option>
         </select>
-        {value && <input aria-label={value.kind === 'amount' ? 'Reward in pounds' : 'Reward as a percentage'} type="number" min={0} step="0.01" className={`${field} w-28`} value={value.value} onChange={(e) => onChange({ ...value, value: Number(e.target.value) })} />}
+        {value && <input aria-label={value.kind === 'amount' ? `Reward (${homeUnit()})` : 'Reward as a percentage'} type="number" min={0} step="0.01" className={`${field} w-28`} value={value.value} onChange={(e) => onChange({ ...value, value: Number(e.target.value) })} />}
       </div>
     </section>
   );

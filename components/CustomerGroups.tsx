@@ -4,7 +4,7 @@
 // and email them or download the list (customerGroups.ts).
 
 import React, { useMemo, useState } from 'react';
-import { locale } from '../packages/storage/src/country';
+import { locale, inUK } from '../packages/storage/src/country';
 import { groupsUsed } from '../packages/storage/src/automation';
 import { Download, Mail, Plus, Trash2, Users, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
@@ -131,7 +131,7 @@ function RuleFields({ r, fields, stages, sources, onChange }: { r: Rule; fields:
     case 'paid': return <>Paid {homeSign()}<input aria-label="Amount" type="number" min={0} step="0.01" className={`${box} w-24`} value={shown(r.amount)} onChange={e => onChange({ ...r, amount: num(e.target.value) })} />{least(r, 'or less')}<When days={r.days} ever="at any time" onChange={days => onChange({ ...r, days })} /></>;
     case 'times': return <>Bought<input aria-label="Times" type="number" min={0} className={`${box} w-16`} value={shown(r.count)} onChange={e => onChange({ ...r, count: num(e.target.value) })} />times {least(r, 'or fewer')}<When days={r.days} ever="at any time" onChange={days => onChange({ ...r, days })} /></>;
     case 'item': return <>{yes(r, 'Have bought', 'Haven’t bought')}<input aria-label="What they bought" maxLength={80} placeholder="oak table" className={`${box} w-44`} value={r.text} onChange={e => onChange({ ...r, text: e.target.value })} /></>;
-    case 'place': return <>{yes(r, 'Address has', 'Address doesn’t have')}<input aria-label="Town or postcode" maxLength={80} placeholder="Warrington, or WA1" className={`${box} w-44`} value={r.text} onChange={e => onChange({ ...r, text: e.target.value })} /></>;
+    case 'place': return <>{yes(r, 'Address has', 'Address doesn’t have')}<input aria-label="Town or postcode" maxLength={80} placeholder={inUK() ? 'Warrington, or WA1' : 'A town, or a postcode'} className={`${box} w-44`} value={r.text} onChange={e => onChange({ ...r, text: e.target.value })} /></>;
     case 'owes': return <Pick label="What they owe" value={r.what} options={[['overdue', 'Have something overdue'], ['anything', 'Owe you money'], ['nothing', 'Don’t owe you anything']]} onChange={v => onChange({ ...r, what: v as 'overdue' })} />;
     case 'quote': return yes(r, 'Have a quote to answer', 'Have no quote to answer');
     case 'stage': return <>{yes(r, 'Are in', 'Aren’t in')}<Pick label="Stage" value={r.stage} options={stages.map(s => [s, s])} onChange={v => onChange({ ...r, stage: v })} /></>;

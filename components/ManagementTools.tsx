@@ -7,7 +7,7 @@
 // Tabs: team overview, workload, people (1:1s, goals, XP awards), approvals,
 // announcements, KPIs, and (directors) how the business is set up.
 
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { fillFromStock } from '../packages/storage/src/costs';
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { normaliseSku } from '../packages/storage/src/stock';
@@ -431,7 +431,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
         <h3 className="text-xs font-bold text-slate-100">Orders from the customer portal</h3>
         <label className="block space-y-1 text-[11px] text-slate-400">What to tell customers about delivery: when, how, and what it costs. They see it before they order.
-          <textarea rows={3} maxLength={1000} value={s.deliveryNote ?? ''} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder={`We deliver on Fridays. It’s free over ${homeSign()}100, and ${homeSign()}8 plus VAT below that.`} className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200" /></label>
+          <textarea rows={3} maxLength={1000} value={s.deliveryNote ?? ''} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder={`We deliver on Fridays. It’s free over ${homeSign()}100, and ${homeSign()}8 plus ${taxWord()} below that.`} className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200" /></label>
       </section>
 
       <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />

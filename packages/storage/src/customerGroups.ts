@@ -8,7 +8,7 @@
 // that isn't finished or one this version doesn't know, means nobody's in it.
 // It must never mean everybody.
 
-import { dayHere, locale } from './country';
+import { dayHere, locale, inUK } from './country';
 import type { Contact } from './db';
 import { dayOf, withWorked, workedFields } from './workedOut';
 import { OwnField, OwnTest, sayTest, testHolds, testProblem } from './ownFields';
@@ -85,7 +85,7 @@ export function ruleProblem(r: Rule, fields?: OwnField[]): string | null {
   if (!KINDS.has(r?.kind)) return 'One of these rules needs a newer version of Biscuit CRM. Reload the page.';
   if ('days' in r && !(r.kind === 'added' ? whole(r.days, 1, 3650) : goodDays(r.days))) return 'Give a number of days from 1 to 3,650.';
   switch (r.kind) {
-    case 'paid': return Number.isFinite(r.amount) && r.amount >= 0 ? null : 'Give an amount in pounds.';
+    case 'paid': return Number.isFinite(r.amount) && r.amount >= 0 ? null : `Give an amount${inUK() ? ' in pounds' : ''}.`;
     case 'times': return whole(r.count, 0, 10_000) ? null : 'Give a whole number of times.';
     case 'item': return r.text.trim() ? null : 'Say what they bought, such as a word from the invoice.';
     case 'place': return r.text.trim() ? null : 'Give a town or the start of a postcode.';

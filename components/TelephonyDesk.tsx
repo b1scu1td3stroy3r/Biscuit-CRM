@@ -55,6 +55,9 @@ type Tab = 'ring' | 'back' | 'campaigns' | 'figures' | 'system';
 
 const PROTOCOL_KEY = 'biscuit_crm_cti_protocol', MINE_KEY = 'biscuit_crm_my_phone';
 
+/** Gives way to what was logged once the call ends. */
+const PICKED_UP = 'The page was refreshed, so your call and notes were picked back up. If you were recording or listening, start that again.';
+
 export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview, sees, onLive, onQuote, onInvoice, onPayment }: TelephonyDeskProps) {
   const [protocol, setProtocol] = useState<DialProtocol | 'ours'>('tel');
   const plan = usePhonePlan(), myPhones = plan ? [...new Map(plan.teams.flatMap((t) => t.people).map((p) => [p.phone, p])).values()] : [];
@@ -143,7 +146,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       if (Object.hasOwn(CALL_LOG_OUTCOME, k.outcome)) setOutcome(k.outcome as Outcome);
       setSeconds(Math.floor((Date.now() - k.startedAt) / 1000));
       setActive({ contact, direction: k.direction, startedAt: k.startedAt, from: k.from });
-      setNotice({ kind: 'ok', text: 'The page was refreshed, so your call and notes were picked back up. If you were recording or listening, start that again.' });
+      setNotice({ kind: 'ok', text: PICKED_UP });
     }).catch(() => {});
     return () => { on = false; };
   }, []);
@@ -329,7 +332,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     setNextStepTouched(false);
     setFollowUpOn('');
     const logged = `Call with ${contact.name} logged (${duration}s)${extra ? `; ${extra}` : ''}.`;
-    setNotice((n) => n || { kind: 'ok', text: logged });
+    setNotice((n) => (n && n.text !== PICKED_UP ? n : { kind: 'ok', text: logged }));
     if (!from || !ringNext) return;
     const next = await loadNext(from.campaign.id, { id: me?.id, name: currentUser }, holidays);
     if (next.kind === 'wait') { setNotice((n) => (n?.kind === 'error' ? n : { kind: 'ok', text: `${logged} ${sayWhy(next, from.campaign)}` })); return; }

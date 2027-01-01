@@ -4,6 +4,7 @@
 // about it. Plain rules on the same records as the dashboards: no AI, nothing
 // is sent anywhere, and nothing is changed. It only ever suggests.
 
+import { taxWord } from './country';
 import type { Records } from './dashboards';
 import { due } from './documents';
 import { gbp } from './dashboards';
@@ -59,7 +60,7 @@ export function briefing(r: Records, today: string, money: boolean, now = Date.n
   }
 
   for (const q of r.quotes) {
-    const worth = money ? `, worth ${gbp(quoteTotals(q).net)} before VAT` : '', size = quoteTotals(q).net;
+    const worth = money ? `, worth ${gbp(quoteTotals(q).net)} before ${taxWord()}` : '', size = quoteTotals(q).net;
     if (q.status === 'accepted' && !q.convertedTo && isDay(day(q.decidedOn)) && daysBetween(day(q.decidedOn), today) >= 3) add({ id: `yes:${q.id}`, area: 'quotes', level: 'now', what: `${q.customerName} said yes to ${q.number}, and nothing’s happened`, why: `Accepted ${days(daysBetween(day(q.decidedOn), today))} ago${worth}. There’s no order, job or invoice.`, next: 'Turn it into an order, a job or an invoice.', size });
     if (q.status !== 'sent' || isExpired(q, today)) continue;
     const left = isDay(day(q.validUntil)) ? daysBetween(today, day(q.validUntil)) : Infinity, quiet = isDay(day(q.sentAt)) ? daysBetween(day(q.sentAt), today) : 0;

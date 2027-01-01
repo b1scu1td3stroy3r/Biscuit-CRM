@@ -11,6 +11,7 @@
 //     is reconciled, i.e. when money actually moves.
 // Money is handled in whole pence to avoid floating-point drift.
 
+import { inUK, taxWord } from './country';
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { ukTax } from './homeCurrency';
@@ -69,6 +70,8 @@ export const ACCOUNTS = {
   nonVatCosts: '8000 Costs outside the scope of VAT',
 } as const;
 
+/** An account's name for the screen. Ones with VAT in them are kept under that name everywhere, and say GST or tax where that's the word. */
+export const sayAccount = (account: string): string => (inUK() ? account : account.replace(/\bVAT\b/, taxWord() === 'GST' ? 'GST' : 'tax'));
 /** The numeric account code at the start of an account name, e.g. "2200 VAT..." -> "2200". */
 export function accountCode(account: string | undefined): string {
   return /^\s*(\d{3,5})/.exec(account ?? '')?.[1] ?? '';

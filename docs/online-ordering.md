@@ -1,6 +1,6 @@
 # Ordering through the customer portal: security design
 
-**Status, 27 December 2026: agreed, with all seven suggestions. All three steps are built. It hasn't run on a deployed portal, and nobody outside the project has tried to break it, so use made-up customers until both are done.** It adds to the [customer portal](customer-portal.md), which is itself still experimental.
+**Status, 27 December 2026: agreed, with all seven suggestions. All three steps are built. Nobody outside the project has tried to break it, so use made-up customers until somebody has.** One order has gone from start to finish on a real Cloudflare account (1 January 2027). It adds to the [customer portal](customer-portal.md), which is itself still experimental.
 
 A customer who's already in the portal sees what they can buy, at their own prices, and sends an order. A person in Biscuit CRM confirms it, and it becomes a sales order: stock is reserved, and it's picked, dispatched and invoiced as usual. It's free, and nothing is hosted by Biscuit CRM.
 
@@ -140,12 +140,12 @@ So the suggestion is to start with businesses. Switching a customer on asks "Do 
 - **An older version collecting while an order is waiting.** It has to still be there afterwards.
 - A customer switched off, or whose email changed, while an order waits.
 - What the portal makes the total and what the invoice does, compared over thousands of made-up baskets.
-- Then the whole journey on a real Cloudflare account, and someone outside the project trying to break it.
+- One order from start to finish on a real Cloudflare account, done on 1 January 2027 for a Canadian company. Still to do: someone outside the project trying to break it.
 
 ## Order of work
 
 1. Stop Biscuit CRM deleting what it doesn't recognise, give stock items a VAT rate, and make one way to raise an order. Useful by themselves, and no risk to the portal.
-2. The portal: the list, checking and sending, with the attacks above that reach it. **Built.** Tested on Cloudflare's local runtime with a made-up customer, not on a deployed portal.
+2. The portal: the list, checking and sending, with the attacks above that reach it. **Built.** Tested on Cloudflare's local runtime with a made-up customer, then on a real Cloudflare account on 1 January 2027.
 3. Biscuit CRM: choosing items and customers, confirming, and the customer's order history. **Built.** The whole journey was run in Chrome with the portal on Cloudflare's local runtime.
 
 Not planned: a public shop, paying at the time of ordering, promo codes typed by customers, photos, delivery prices worked out by weight or distance, or orders accepted without a person.

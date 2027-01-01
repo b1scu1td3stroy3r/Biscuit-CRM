@@ -2,7 +2,7 @@
 // Leave settings and the bank holiday list, kept in the local database so
 // day counts still work offline once they've been fetched.
 
-import { country } from './country';
+import { country, inUK } from './country';
 import { db } from './db';
 import { holidaysAround } from './publicHolidays';
 import { DEFAULT_LEAVE_SETTINGS, LeaveSettings, parseBankHolidays } from './leave';
@@ -41,5 +41,5 @@ export async function loadBankHolidays({ region, holidaysWorked = [], closedOn =
     } catch {}
   }
   if (saved?.json) return { dates: new Set(parseBankHolidays(saved.json, region)), fetchedAt: saved.fetchedAt };
-  return { dates: new Set(), error: 'Bank holidays not loaded yet: day counts include them until Biscuit CRM is online.' };
+  return { dates: new Set(), error: `${inUK() ? 'Bank' : 'Public'} holidays not loaded yet: day counts include them until Biscuit CRM is online.` };
 }

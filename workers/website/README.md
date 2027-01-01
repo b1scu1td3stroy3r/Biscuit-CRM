@@ -4,7 +4,7 @@ A small Cloudflare Worker that shows your [website](../../docs/website.md) and l
 
 You don't need this. You can also download your website from Biscuit CRM and upload it anywhere.
 
-**Not yet run on a real Cloudflare account.** It passed on Cloudflare's own software, run locally. What it relies on, a key that works on one Worker only, was tried on a real account on 28 December 2026.
+**Run on a real Cloudflare account** on 1 January 2027, with a made-up business: updates, a connection cut part way, two people at once, attacks with and without the token, and a deleted key. Not used by a real business yet.
 
 ## Set it up
 
@@ -20,7 +20,7 @@ About 20 minutes, once. You need [Node.js](https://nodejs.org) 22 or later, and 
 
    Note the address it gives you, ending in `.workers.dev`. It shows "Nothing here yet" for now.
 3. **Make the key.** In the Cloudflare dashboard, open **Manage Account → Account API Tokens** and create one. Set its scope to **Specified Workers**, choose only **biscuit-website**, with the **Editor** role, and add nothing else. If you give it an end date, put that date in your calendar. Copy it.
-4. Run `bash set-keys.sh`. It asks for your account ID, which is in the dashboard's address after `dash.cloudflare.com/`, and the key. Nothing shows as you paste the key.
+4. Run `bash set-keys.sh`. It asks for your account ID, which is in the dashboard's address after `dash.cloudflare.com/`, and the key. Nothing shows as you paste the key. Then close the page that shows it.
 5. In Biscuit CRM, open Marketing → Website → **Check and publish → Update it with one button instead**. Paste the address, and the token from `biscuit-website-key.txt`. Press **Connect**, then delete that file.
 6. Press **Update my website**.
 

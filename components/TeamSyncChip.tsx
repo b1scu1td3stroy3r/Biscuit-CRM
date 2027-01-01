@@ -21,7 +21,7 @@ export default function TeamSyncChip({ onOpen }: { onOpen: () => void }) {
   if (!loadTeamSyncSettings()?.enabled) return null;
   const Icon = s.error ? CloudOff : s.lastRunAt ? Users : RefreshCw;
   return (
-    <button type="button" onClick={onOpen} title={s.error || 'Team sync'} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${s.error ? 'border-amber-500/40 bg-amber-500/10 text-amber-200' : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-white'}`}>
+    <button type="button" onClick={onOpen} title={s.error || (s.leftOut ? 'Some change files were left out. Open team sync to see why.' : 'Team sync')} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${s.error || s.leftOut ? 'border-amber-500/40 bg-amber-500/10 text-amber-200' : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-white'}`}>
       <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {sharedWhen(s)}
     </button>
   );

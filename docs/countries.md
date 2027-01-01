@@ -50,12 +50,28 @@ It decides what day it is, when shifts, booking hours, events and ticket hours s
 - Times things happened, such as when a message was sent, show on the clock of whoever's looking.
 - Website visits are counted in UK days.
 
+## What you're shown
+
+A company outside the UK isn't shown what only applies in the UK:
+
+- **Tax and pay:** HMRC, VAT returns, CIS, Gift Aid and payroll.
+- **Companies House,** finding businesses on the map, and "Limited" on your website.
+- **Mileage.** The rates are HMRC's. Add what your own country's rate gives as an expense. Until 1 January 2027 a journey was priced at HMRC's pence as if they were your own cents, so check any you claimed.
+- **Four training courses** that teach UK law: safety, respect, scams and GDPR. Your first week and Using Biscuit CRM are still there.
+- **Words:** bank holiday, Bacs, P45, DBS and the like say what they mean in general.
+
+Some parts change to fit:
+
+- **Scams:** who to ring and where to report one, in the UK, Canada, Australia and New Zealand. Anywhere else, it says to tell your bank and your police.
+- **Sales calls:** the do-not-call list to check first.
+- **[Sales territories](territories.md):** states, towns and postcodes as they're written in your customers' addresses. Until 1 January 2027, WA in Australia was read as Warrington.
+- **The rota** gives no advice about working hours outside the UK, because Biscuit CRM only knows UK law.
+
 ## What's still British
 
-- Finding businesses, Companies House and territories by postcode.
-- Rules on marketing and selling by phone, which are the UK's. The rota gives no advice about working hours outside the UK, because it only knows UK law.
 - Online subscriptions, which only work in pounds.
-- Spelling, and the training courses.
+- Spelling.
+- The list of accounts and the files for an accountant. See [home-currency.md](home-currency.md).
 
 ## With a team
 
@@ -65,4 +81,4 @@ Once there are amounts in a company, it can't move into or out of the UK, or bet
 
 ## How it works
 
-`packages/storage/src/country.ts` has one entry for each country, with its time zones in `ZONES`, and `publicHolidays.ts` its holidays. To add a country, add all three. Dates and amounts on screen use `locale()`; a test in `tests/country.test.ts` fails if a new screen writes the British way itself. `dayHere()` says what day it is and `zone()` which clock; `tests/timeZones.test.ts` checks nothing goes round them. The relay is told the clock with each page (`Clock`). `ukTax()` in `homeCurrency.ts` decides whether there's VAT.
+`packages/storage/src/country.ts` has one entry for each country, with its time zones in `ZONES`, and `publicHolidays.ts` its holidays. To add a country, add all three. Dates and amounts on screen use `locale()`; a test in `tests/country.test.ts` fails if a new screen writes the British way itself. `dayHere()` says what day it is and `zone()` which clock; `tests/timeZones.test.ts` checks nothing goes round them. The relay is told the clock with each page (`Clock`). `ukTax()` in `homeCurrency.ts` decides whether there's VAT, and `inUK()` in `country.ts` whether to show anything else that's only British. Who to report a scam to is in `countryHelp.ts`, with the date it was checked. `e2e/abroad.spec.ts` goes round every screen as an Australian company and fails if one mentions something British.

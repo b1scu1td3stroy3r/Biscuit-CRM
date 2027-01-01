@@ -46,7 +46,15 @@ export const GUIDES = {
     title: 'Moving From Xero or QuickBooks, Step by Step | Biscuit CRM',
     description: 'What to export from Xero or QuickBooks, what comes across to Biscuit CRM and what doesn’t, and how to switch without losing records you must keep.',
     checked: '2026-12-26',
-    updated: '2026-12-29',
+    updated: '2027-01-01',
+  },
+  abroad: {
+    path: '/free-crm-canada-australia-new-zealand',
+    link: 'Canada, Australia and New Zealand',
+    title: 'Free CRM: Canada, Australia, New Zealand | Biscuit CRM',
+    description: 'Free CRM and invoicing for small businesses in Canada, Australia and New Zealand: your own tax rates, dates and currency, and what it can’t do yet.',
+    checked: '2027-01-01',
+    updated: '2027-01-01',
   },
 } as const;
 

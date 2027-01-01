@@ -3,6 +3,7 @@
 // Keeping the books in a folder only some people can open: making it, moving
 // them, and using it once you've been let in (packages/storage/src/sync/moneyFolder.ts).
 
+import { ukTax } from '../packages/storage/src/homeCurrency';
 import React, { useEffect, useState } from 'react';
 import { loadIdentity } from '../packages/storage/src/identity';
 import { beforeMoving, dropKept, lookAtMoney, makeMoneyFolder, moveBooks, stopMove, storeFor, TeamSyncSettings, TeamSyncStatus, unsentBooks, useMoneyFolder as startUsing, whoCanOpen } from '../packages/storage/src/sync/teamSync';
@@ -65,7 +66,7 @@ function Make({ settings, status, moving }: { settings: TeamSyncSettings; status
     <div className={box}>
       <p className="font-semibold text-slate-200">Keep the books in a folder of their own <span className="ml-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300">Experimental</span></p>
       {!moving && <>
-        <p>The ledger, bank lines, bills, Gift Aid claims and suppliers’ bank checks move to a second folder. Everyone else keeps customers, quotes, jobs and invoices, and sees who to ask in place of the figures.</p>
+        <p>The ledger, bank lines, bills{ukTax() && ', Gift Aid claims'} and suppliers’ bank checks move to a second folder. Everyone else keeps customers, quotes, jobs and invoices, and sees who to ask in place of the figures.</p>
         <p className="text-amber-200">It’s new, and hasn’t been used by a real business yet. Try it with a made-up team first.</p>
         {wrong === null ? <p>Checking…</p> : wrong.length > 0 ? <div role="alert"><p className="text-amber-200">Before you can move them:</p><ul className="list-disc pl-5">{wrong.map((w) => <li key={w}>{w}</li>)}</ul></div> : <p className="text-emerald-300">Everything’s ready.</p>}
       </>}

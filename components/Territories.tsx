@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, MapPin, Plus, Trash2 } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { locale, country, inUK, Where } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -18,6 +18,9 @@ const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs f
 const field = 'w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const people = (n: number) => `${n.toLocaleString(locale())} customer${n === 1 ? '' : 's'}`;
 
+/** Examples from each country. Anywhere else gets words. */
+const AREAS: Partial<Record<Where, string>> = { GB: 'WA, CH1-CH8, Liverpool', AU: 'WA, Perth, 6000-6199', CA: 'ON, Toronto, M5V', NZ: 'Auckland, 1010-1072', US: 'CA, San Diego, 92101-92199' };
+
 function Row({ t, i, last, staff, onChange, onMove, onDelete }: { t: Territory; i: number; last: boolean; staff: string[]; onChange: (p: Partial<Territory>) => void; onMove: (by: number) => void; onDelete: () => void }) {
   // Kept as typed, so a comma or a space isn't tidied away mid-word.
   const [typed, setTyped] = useState(t.areas.join(', '));
@@ -27,13 +30,13 @@ function Row({ t, i, last, staff, onChange, onMove, onDelete }: { t: Territory; 
   return (
     <li className="space-y-2 border-t border-slate-800 pt-3">
       <div className="flex items-end gap-2">
-        <label className="flex-1 text-[11px] text-slate-400">Name<input className={field} maxLength={60} placeholder="e.g. North West" value={t.name} onChange={(e) => onChange({ name: e.target.value })} /></label>
+        <label className="flex-1 text-[11px] text-slate-400">Name<input className={field} maxLength={60} placeholder={inUK() ? 'e.g. North West' : 'e.g. West'} value={t.name} onChange={(e) => onChange({ name: e.target.value })} /></label>
         <button aria-label={`Move ${label} up`} disabled={i === 0} onClick={() => onMove(-1)} className="p-1.5 text-slate-400 hover:text-slate-100 disabled:opacity-30"><ArrowUp className="w-3.5 h-3.5" /></button>
         <button aria-label={`Move ${label} down`} disabled={last} onClick={() => onMove(1)} className="p-1.5 text-slate-400 hover:text-slate-100 disabled:opacity-30"><ArrowDown className="w-3.5 h-3.5" /></button>
         <button aria-label={`Delete ${label}`} onClick={onDelete} className="p-1.5 text-slate-400 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button>
       </div>
       <label className="block text-[11px] text-slate-400">Postcodes and places, with commas between
-        <textarea rows={2} className={field} placeholder="WA, CH1-CH8, Liverpool" value={typed} onChange={(e) => { setTyped(e.target.value); onChange({ areas: splitAreas(e.target.value) }); }} /></label>
+        <textarea rows={2} className={field} placeholder={AREAS[country()] ?? 'A town, a region or a postcode'} value={typed} onChange={(e) => { setTyped(e.target.value); onChange({ areas: splitAreas(e.target.value) }); }} /></label>
       <fieldset className="text-xs text-slate-300">
         <legend className="text-[11px] text-slate-400 mb-1">Who looks after it</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -55,7 +58,7 @@ export function TerritoriesForm({ value, onChange }: { value?: Territory[]; onCh
       <div>
         <h3 className="text-xs font-bold text-slate-100">Sales territories</h3>
         <p className="text-[11px] text-slate-400">Give each area to someone, and new leads from your website and imports go to them. With several people on one, each lead goes to whoever has the fewest open. Anyone on leave today is passed over.</p>
-        {list.length > 0 && <p className="text-[11px] text-slate-500">“WA” is every WA postcode and “WA1” only that district. If two match, the smaller area wins.</p>}
+        {list.length > 0 && <p className="text-[11px] text-slate-500">{inUK() ? '“WA” is every WA postcode and “WA1” only that district.' : 'Write them as they are in your customers’ addresses, such as a state, a town or a postcode.'} If two match, the smaller area wins.</p>}
       </div>
       <ul className="space-y-3">{list.map((t, i) => <Row key={t.id} t={t} i={i} last={i === list.length - 1} staff={staff} onChange={(p) => onChange(list.map((x) => (x.id === t.id ? { ...x, ...p } : x)))} onMove={(by) => move(i, by)} onDelete={() => onChange(list.filter((x) => x.id !== t.id))} />)}</ul>
       <button disabled={list.length >= 60} onClick={() => onChange([...list, { id: newRecordId(), name: '', areas: [], people: [] }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add territory</button>

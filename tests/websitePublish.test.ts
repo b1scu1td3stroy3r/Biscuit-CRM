@@ -208,6 +208,43 @@ describe('Update my website', () => {
     await savePage({ ...p, slug: 'more' }); await update(c);
     expect(c.page('/extra/index.html')).toContain('../more/');
   });
+  it('knows its own update when the answer was lost, even if something’s changed since', async () => {
+    await update(c);
+    await savePage({ ...(await db.webPages.toArray()).find((p) => p.slug === 'about')!, title: 'Two' } as any);
+    const lost = (async (url: any, init: any) => { const a = await c.site(url, init); if (String(url).endsWith('/finish')) throw new TypeError('Failed to fetch'); return a; }) as typeof fetch;
+    await expect(updateWebsite(MD, (await prepare()).prints, false, undefined, lost, noWait)).rejects.toThrow('couldn’t reach');
+    await savePage({ ...(await db.webPages.toArray()).find((p) => p.slug === 'about')!, title: 'Three' } as any);
+    expect(await lookAtWebsite(c.site)).toBe('ours');
+    expect((await update(c)).live).toBe(true); expect(await lookAtWebsite(c.site)).toBe('ours');
+    expect(JSON.parse(store.biscuit_website_settings)).toEqual({ url: URL_, token: TOKEN });
+  });
+  it('but one that never went live doesn’t hide a colleague’s', async () => {
+    await update(c);
+    await savePage({ ...(await db.webPages.toArray()).find((p) => p.slug === 'about')!, title: 'Two' } as any);
+    const cut = (async (url: any, init: any) => { if (String(url).endsWith('/finish')) throw new TypeError('Failed to fetch'); return c.site(url, init); }) as typeof fetch;
+    await expect(updateWebsite(MD, (await prepare()).prints, false, undefined, cut, noWait)).rejects.toThrow('couldn’t reach');
+    expect(await lookAtWebsite(c.site)).toBe('ours'); // the old one's still there
+    c.env.SITE = 'f'.repeat(32);
+    expect(await lookAtWebsite(c.site)).toBe('other'); await expect(update(c)).rejects.toMatchObject({ status: 409 });
+  });
+  it('sends files again if there’s no answer, and gives up with a reason if there still isn’t', async () => {
+    const { prints } = await prepare(), said: string[] = [];
+    let quiet = 1, tries = 0;
+    const slow = ((url: any, init: any) => {
+      if (!String(url).endsWith('/_publish/files')) return c.site(url, init);
+      tries++; if (quiet-- <= 0) return c.site(url, init);
+      return new Promise((_, no) => init.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))));
+    }) as typeof fetch;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const wait = async <T,>(p: Promise<T>) => { let over = false; const q = p.finally(() => { over = true; }); q.catch(() => {}); while (!over) { await new Promise((r) => setImmediate(r)); await vi.advanceTimersByTimeAsync(5_000); } return q; };
+      expect((await wait(updateWebsite(MD, prints, false, (t) => said.push(t), slow, noWait))).live).toBe(true);
+      expect(said.filter((t) => t.includes('sending them again'))).toHaveLength(1); expect(tries).toBeGreaterThan(1);
+      c.held.clear(); c.env.SITE = ''; c.live = {}; quiet = 99; tries = 0;
+      await expect(wait(updateWebsite(MD, prints, false, () => {}, slow, noWait))).rejects.toThrow('didn’t answer in time');
+      expect([tries, c.env.SITE]).toEqual([2, '']);
+    } finally { vi.useRealTimers(); }
+  });
   it('stops if Cloudflare never says it has everything', async () => {
     const short = (async (u: any, i: any) => (String(u).endsWith('/files') ? Response.json({ pass: null }) : c.site(u, i))) as typeof fetch;
     await expect(updateWebsite(MD, (await prepare()).prints, false, undefined, short, noWait)).rejects.toThrow(/didn’t get every file/);

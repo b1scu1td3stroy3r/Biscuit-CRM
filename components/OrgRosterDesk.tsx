@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Users, UserPlus, Shield, Crown, Laptop, Briefcase, HeartHandshake, 
-  Megaphone, Wrench, PoundSterling, Shuffle, ArrowRight, CheckCircle2,
+  Megaphone, Wrench, Shuffle, ArrowRight, CheckCircle2,
   AlertTriangle, GitFork, Network, Layers, ChevronRight, Check
 } from 'lucide-react';
 import { startChecklist } from '../packages/storage/src/peopleOpsStore';

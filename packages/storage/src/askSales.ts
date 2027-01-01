@@ -4,7 +4,7 @@
 // figure and sentence is worked out here, so an answer can't be made up. It
 // says what it counted, and when there's too little to go on. Nothing is saved.
 
-import { locale } from './country';
+import { locale, taxWord } from './country';
 import { readPeriod, Period } from './ask';
 import { Competitor, LOST_WHY } from './competitors';
 import type { CallLog } from './db';
@@ -221,9 +221,9 @@ export function answerSales(q: SalesQuestion, r: SalesRecords): SalesAnswer {
       }
       const all = [...by.values()].sort((a, b) => b.quotes - a.quotes || b.worth - a.worth || a.name.localeCompare(b.name));
       if (!all.length) return { text: `No quotes were accepted ${p.label}, so there’s nothing to go on.`, rows: [], note: `Quotes accepted ${dates}.` };
-      if (won.length === 1) return { text: `Only one quote was accepted ${p.label}, so it’s too soon to say. It was for ${all.length === 1 ? all[0].name : some(all.length, 'thing')}.`, rows: all.map((g) => ({ name: g.name, says: `worth ${gbp(g.worth)}` })), note: `Quotes accepted ${dates}, before VAT.` };
+      if (won.length === 1) return { text: `Only one quote was accepted ${p.label}, so it’s too soon to say. It was for ${all.length === 1 ? all[0].name : some(all.length, 'thing')}.`, rows: all.map((g) => ({ name: g.name, says: `worth ${gbp(g.worth)}` })), note: `Quotes accepted ${dates}, before ${taxWord()}.` };
       const tie = all[1]?.quotes === all[0].quotes;
-      return { text: `${tie ? 'It’s close. ' : ''}${all[0].name} is on ${all[0].quotes} of the ${some(won.length, 'quote')} people accepted ${p.label}, worth ${gbp(all[0].worth)}.`, rows: all.map((g) => ({ name: g.name, says: `${some(g.quotes, 'quote')}, worth ${gbp(g.worth)}`, size: g.quotes })), note: `Quotes accepted ${dates}, before VAT. Sales that never had a quote aren’t in this.` };
+      return { text: `${tie ? 'It’s close. ' : ''}${all[0].name} is on ${all[0].quotes} of the ${some(won.length, 'quote')} people accepted ${p.label}, worth ${gbp(all[0].worth)}.`, rows: all.map((g) => ({ name: g.name, says: `${some(g.quotes, 'quote')}, worth ${gbp(g.worth)}`, size: g.quotes })), note: `Quotes accepted ${dates}, before ${taxWord()}. Sales that never had a quote aren’t in this.` };
     }
     case 'lapsed': {
       const last = new Map<number, string>(), add = (id: number | undefined, on: string) => { if (id != null && on && on <= r.today && on > (last.get(id) ?? '')) last.set(id, on); };
@@ -250,7 +250,7 @@ export function answerSales(q: SalesQuestion, r: SalesRecords): SalesAnswer {
     }
     case 'stuck': {
       const all = stuck(r);
-      return { text: all.length ? `${all[0].what} ${all[0].value ? 'hold the most money' : 'are the most common'}: ${all[0].count}${all[0].value ? `, worth ${gbp(all[0].value)}` : ''}.` : 'Nothing’s stuck. Every quote is moving, and no lead has been waiting long.', rows: all.map((s) => ({ name: s.what, says: `${s.count}${s.value ? `, worth ${gbp(s.value)}` : ''}`, size: s.value })), note: 'As things are today, before VAT. Something can be in more than one of these.' };
+      return { text: all.length ? `${all[0].what} ${all[0].value ? 'hold the most money' : 'are the most common'}: ${all[0].count}${all[0].value ? `, worth ${gbp(all[0].value)}` : ''}.` : 'Nothing’s stuck. Every quote is moving, and no lead has been waiting long.', rows: all.map((s) => ({ name: s.what, says: `${s.count}${s.value ? `, worth ${gbp(s.value)}` : ''}`, size: s.value })), note: `As things are today, before ${taxWord()}. Something can be in more than one of these.` };
     }
     case 'focus': {
       const all = focus(r);
@@ -262,12 +262,12 @@ export function answerSales(q: SalesQuestion, r: SalesRecords): SalesAnswer {
     }
     case 'open': {
       const all = r.quotes.filter((x) => x.status === 'sent' && !isExpired(x, r.today)).map((x) => ({ x, net: quoteTotals(x).net })).sort((a, b) => b.net - a.net);
-      return { text: all.length ? `${some(all.length, 'quote is', 'quotes are')} waiting for an answer, worth ${gbp(all.reduce((t, x) => t + x.net, 0))}. The biggest is ${all[0].x.customerName}’s, at ${gbp(all[0].net)}.` : 'No quotes are waiting for an answer.', rows: all.map(({ x, net }) => ({ name: `${x.customerName}, ${x.number}`, says: gbp(net), size: net, contactId: x.contactId })), note: 'Sent and still in date, before VAT.' };
+      return { text: all.length ? `${some(all.length, 'quote is', 'quotes are')} waiting for an answer, worth ${gbp(all.reduce((t, x) => t + x.net, 0))}. The biggest is ${all[0].x.customerName}’s, at ${gbp(all[0].net)}.` : 'No quotes are waiting for an answer.', rows: all.map(({ x, net }) => ({ name: `${x.customerName}, ${x.number}`, says: gbp(net), size: net, contactId: x.contactId })), note: `Sent and still in date, before ${taxWord()}.` };
     }
     case 'forecast': {
       const m = (r.money ? salesForecast : withoutMoney)(r, r.today).months[q.ahead ?? 0], name = new Date(`${m.month}-01T00:00:00Z`).toLocaleDateString(locale(), { month: 'long', timeZone: 'UTC' });
       if (!m.most && !m.invoiced) return { text: `Nothing’s recorded for ${name} yet: no agreed work, and no open quotes expected then.`, rows: [], note: 'On the same terms as the Sales forecast.' };
-      return { text: m.likely === null ? `${gbp(m.agreed)} is agreed for ${name}, and at most ${gbp(m.most)} if every open quote is accepted. Fewer than ${ENOUGH_ANSWERS} quotes have been answered in the last year, so there’s no likely figure yet.` : `About ${gbp(m.likely)} is likely still to come in ${name}. ${gbp(m.agreed)} of it is agreed.`, rows: [...(m.invoiced ? [{ name: 'Already invoiced', says: gbp(m.invoiced), size: m.invoiced }] : []), { name: 'Agreed', says: gbp(m.agreed), size: m.agreed }, ...(m.likely === null ? [] : [{ name: 'Likely', says: gbp(m.likely), size: m.likely }]), { name: 'At most', says: gbp(m.most), size: m.most }], note: `Before VAT, on the same terms as the Sales forecast.${r.money ? '' : ' It only counts quotes and people who’ve said they’ll order.'}` };
+      return { text: m.likely === null ? `${gbp(m.agreed)} is agreed for ${name}, and at most ${gbp(m.most)} if every open quote is accepted. Fewer than ${ENOUGH_ANSWERS} quotes have been answered in the last year, so there’s no likely figure yet.` : `About ${gbp(m.likely)} is likely still to come in ${name}. ${gbp(m.agreed)} of it is agreed.`, rows: [...(m.invoiced ? [{ name: 'Already invoiced', says: gbp(m.invoiced), size: m.invoiced }] : []), { name: 'Agreed', says: gbp(m.agreed), size: m.agreed }, ...(m.likely === null ? [] : [{ name: 'Likely', says: gbp(m.likely), size: m.likely }]), { name: 'At most', says: gbp(m.most), size: m.most }], note: `Before ${taxWord()}, on the same terms as the Sales forecast.${r.money ? '' : ' It only counts quotes and people who’ve said they’ll order.'}` };
     }
   }
 }

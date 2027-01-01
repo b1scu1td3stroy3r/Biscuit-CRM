@@ -7,7 +7,7 @@ import { ukTax } from '../packages/storage/src/homeCurrency';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowLeft, ArrowUp, Download, ImagePlus, Monitor, Plus, Smartphone, Trash2, Upload } from 'lucide-react';
-import { locale, taxWord, TaxWord } from '../packages/storage/src/country';
+import { locale, taxWord, TaxWord, here, inUK } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Block, blockProblems, BlockKind, BLOCKS, allNews, byOrder, canPublish, changesSince, checkSite, Details, eventsNow, detailProblems, fileName, gapsIn, isHome, isLink, isNews, jobsNow, Kind, KINDS, Last, Legal, longDay, newBlock, pathOf, Problem, Site, slugOf, target, WebPage, WebPic, World } from '../packages/storage/src/website';
@@ -258,16 +258,16 @@ function DetailsForm({ site, me }: { site: Site; me: Me }) {
   const left = detailProblems(v);
   return (
     <div className={`${card} max-w-2xl space-y-4`}>
-      <p className="text-sm text-slate-300">These go at the foot of every page. The law asks businesses to show most of them. This isn’t legal advice.</p>
+      <p className="text-sm text-slate-300">These go at the foot of every page. {inUK() ? 'The law asks businesses to show most of them.' : 'Check which ones your own law asks for.'} This isn’t legal advice.</p>
       <button type="button" className={quiet} onClick={async () => { const d = await detailsFromInvoices(); set({ ...d, ...(v.legal === 'company' && !v.office ? { office: d.address } : {}) }); }}>Fill them in from my invoices</button>
       <label className={label}>What the business is<select className={input} value={v.legal} onChange={(e) => set({ legal: e.target.value as Legal })}>{Object.entries(LEGAL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-      {field('name', v.legal === 'company' ? 'Registered name, with Ltd or Limited' : 'Business name')}
+      {field('name', v.legal === 'company' ? `Registered name${inUK() ? ', with Ltd or Limited' : ''}` : 'Business name')}
       {v.legal === 'sole' && field('owner', 'Your own name')}{v.legal === 'partners' && field('owner', 'The partners’ names')}
-      {v.legal === 'company' && <>{field('companyNumber', 'Company number')}{field('place', 'Registered in (England and Wales, Wales, Scotland or Northern Ireland)')}<label className={label}>Registered office<textarea rows={3} className={input} maxLength={400} value={v.office} onChange={(e) => set({ office: e.target.value })} /></label></>}
+      {v.legal === 'company' && <>{field('companyNumber', here().companyNumber)}{field('place', inUK() ? 'Registered in (England and Wales, Wales, Scotland or Northern Ireland)' : 'Where it’s registered')}<label className={label}>Registered office<textarea rows={3} className={input} maxLength={400} value={v.office} onChange={(e) => set({ office: e.target.value })} /></label></>}
       <label className={label}>Business address<textarea rows={3} className={input} maxLength={400} value={v.address} onChange={(e) => set({ address: e.target.value })} /></label>
       <label className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm text-amber-100"><input type="checkbox" className="mt-1" checked={v.addressOk} onChange={(e) => set({ addressOk: e.target.checked })} /><span>I’m happy for {v.legal === 'company' ? 'these addresses' : 'this address'} to be public<span className="block text-xs text-amber-200/80">If you work from home, anyone will be able to see where you live. A website can be copied, so taking it down later may not undo it. Some businesses use an accountant’s or a paid office address instead.</span></span></label>
       <div className="grid gap-3 sm:grid-cols-2">{field('email', 'Email')}{field('phone', 'Phone (optional)')}{field('vat', `${ukTax() ? 'VAT number' : 'Tax number'}, if you have one`)}{field('charity', 'Charity number, if you have one')}</div>
-      <label className={label}>Your web address, once you have one<input className={input} placeholder="https://www.example.co.uk" maxLength={200} value={s.url} onChange={(e) => setS({ ...s, url: e.target.value })} /></label>
+      <label className={label}>Your web address, once you have one<input className={input} placeholder={inUK() ? 'https://www.example.co.uk' : 'https://www.example.com'} maxLength={200} value={s.url} onChange={(e) => setS({ ...s, url: e.target.value })} /></label>
       {me.department === 'MD' && people.some((p) => p.department !== 'MD') && <fieldset className="space-y-1"><legend className="text-xs text-slate-300">Who else can publish it?</legend>{people.filter((p) => p.department !== 'MD' && p.id !== undefined).map((p) => <label key={p.id} className="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" checked={s.publishers.includes(p.id!)} onChange={() => setS({ ...s, publishers: s.publishers.includes(p.id!) ? s.publishers.filter((x) => x !== p.id) : [...s.publishers, p.id!] })} />{p.name}</label>)}</fieldset>}
       {left.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-amber-200">{left.map((x) => <li key={x}>{x}</li>)}</ul>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
@@ -309,15 +309,24 @@ function Out({ d, me, onEdit, onDetails }: { d: All; me: Me; onEdit: (p: WebPage
 function GoLive({ me, prints, ready }: { me: Me; prints: Record<string, string>; ready: boolean }) {
   const [state, setState] = useState<SiteState | null>(null), [over, setOver] = useState(false), [doing, setDoing] = useState(''), [said, setSaid] = useState(''), [error, setError] = useState('');
   const url = loadWebsiteLink()?.url;
-  useEffect(() => { let on = true; lookAtWebsite().then((x) => on && setState(x)).catch((e) => on && setError(why(e))); return () => { on = false; }; }, []);
+  const busy = useRef(false);
+  useEffect(() => {
+    let on = true;
+    const look = (first: boolean) => { if (!busy.current) lookAtWebsite().then((x) => { if (!on || busy.current) return; setState(x); if (x === 'other') setSaid(''); }).catch((e) => { if (on && first) setError(why(e)); }); };
+    look(true);
+    // Somebody else may have updated it while this was left open.
+    const back = () => { if (document.visibilityState === 'visible') look(false); };
+    window.addEventListener('focus', back); document.addEventListener('visibilitychange', back);
+    return () => { on = false; window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); };
+  }, []);
   const run = async () => {
-    setError(''); setSaid(''); setDoing('Checking what’s changed…');
+    busy.current = true; setError(''); setSaid(''); setDoing('Checking what’s changed…');
     try {
       const r = await updateWebsite(me, prints, over, setDoing);
       setState('ours'); setOver(false);
       setSaid(r.live ? 'Your website is up to date.' : 'Cloudflare has your new website. The old one was still showing a minute later, so look again shortly.');
     } catch (e) { setError(why(e)); if (e instanceof WebsiteError && e.status === 409) setState('other'); }
-    setDoing('');
+    busy.current = false; setDoing('');
   };
   return (
     <div className="space-y-2">
