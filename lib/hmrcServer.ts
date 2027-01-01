@@ -13,7 +13,7 @@ import {
   HMRC_RT_MAX_AGE,
   tokenCookieOptions,
 } from './hmrcAuth';
-import { apiBase, appFor, HmrcApp, tokenUrl } from './hmrcApp';
+import { apiBase, appFor, filingOn, HmrcApp, tokenUrl } from './hmrcApp';
 import { appBaseUrl } from './oauthPkce';
 import { openToken, sealToken } from './tokenSeal';
 import { buildFraudHeaders, vendorPublicIp } from './hmrcFraud';
@@ -62,6 +62,8 @@ export async function exchangeToken(app: HmrcApp, params: Record<string, string>
  * `expired` means the business must sign in to HMRC again.
  */
 export async function userAccessToken(req: NextRequest): Promise<{ token?: string; updates: CookieUpdate[]; expired?: boolean }> {
+  // Someone who connected before it was switched off may still have a token.
+  if (!filingOn()) return { updates: [] };
   // Access tokens saved before encryption last at most 4 hours, so they are just read.
   const current = openToken('hmrc', req.cookies.get(HMRC_AT_COOKIE)?.value);
   if (current) return { token: current.token, updates: [] };

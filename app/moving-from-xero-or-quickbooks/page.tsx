@@ -25,7 +25,7 @@ export default function MovingIn() {
     >
       <h2>Is it worth moving yet?</h2>
       <p>Biscuit CRM is free and covers more than accounts: quotes, stock, customer service and your team are in the same app. But it’s an early release, and no business has run on it for a full month yet.</p>
-      <p><strong>Stay where you are for now</strong> if you need live bank feeds, payroll, or VAT returns filed without any setting up. Biscuit CRM imports bank statements instead of connecting to your bank, though it can pick them up from a folder you save them in. It keeps payroll totals but doesn’t run payroll for HMRC, and <a href={GUIDES.vat.path}>needs your own HMRC application to file VAT</a>.</p>
+      <p><strong>Stay where you are for now</strong> if you need live bank feeds, payroll, or VAT returns sent to HMRC for you. Biscuit CRM imports bank statements instead of connecting to your bank, though it can pick them up from a folder you save them in. It keeps payroll totals but doesn’t run payroll for HMRC, and <a href={GUIDES.vat.path}>you send its VAT figures with other software</a>.</p>
 
       <h2>What to export</h2>
       <div className="overflow-x-auto">

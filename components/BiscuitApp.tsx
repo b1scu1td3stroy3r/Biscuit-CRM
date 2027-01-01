@@ -46,7 +46,6 @@ import { HOME_EVENT } from '../packages/storage/src/homeCurrencyStore';
 import { savedDetails } from '../packages/storage/src/invoiceSettings';
 import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
-import '../lib/cloudGuard';
 import { canAccessManagerHub, canEditTaxInfo } from '../lib/permissions';
 import { loadStageOverrides, applyStageOverrides, StageOverrides } from '../lib/workspaceConfig';
 import WorkspaceConfigModal from '../components/WorkspaceConfigModal';

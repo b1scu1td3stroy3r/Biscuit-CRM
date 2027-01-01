@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HMRC_AT_COOKIE, HMRC_RT_COOKIE, redirectUri, tokenCookieOptions } from '../../../../../lib/hmrcAuth';
-import { appFor, clearOwnApp, credentialProblem, describeApp, HMRC_APP_COOKIE, readOwnApp, saveOwnApp, sharedApp, testCredentials } from '../../../../../lib/hmrcApp';
+import { appFor, clearOwnApp, credentialProblem, describeApp, filingOn, HMRC_APP_COOKIE, readOwnApp, saveOwnApp, sharedApp, testCredentials } from '../../../../../lib/hmrcApp';
 import { sameOrigin } from '../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
 /** Connects the business's own HMRC application, after HMRC has accepted its credentials. */
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403, ...noStore });
+  if (!filingOn()) return NextResponse.json({ error: 'Sending returns to HMRC is switched off here.' }, { status: 404, ...noStore });
   const input = await req.json().catch(() => null);
   const clientId = String(input?.clientId ?? '').trim();
   const clientSecret = String(input?.clientSecret ?? '').trim();

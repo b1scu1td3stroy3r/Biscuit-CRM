@@ -27,6 +27,14 @@ export interface HmrcApp {
   own: boolean;
 }
 
+/**
+ * Sending returns straight to HMRC is switched off unless the server says
+ * otherwise. HMRC has to approve the software first, and Biscuit CRM has no
+ * registered business to apply as. Off, there's no application to use, so nothing
+ * can connect or be sent. See docs/hmrc-vat.md.
+ */
+export const filingOn = () => process.env.HMRC_FILING === 'on';
+
 export const HMRC_APP_COOKIE = 'biscuit_hmrc_app';
 const MAX_AGE = 60 * 60 * 24 * 548; // as long as HMRC's own authority lasts
 
@@ -69,7 +77,7 @@ export function readOwnApp(req: NextRequest): HmrcApp | null {
 
 /** The business's own application if it has connected one, otherwise Biscuit's. */
 export function appFor(req: NextRequest): HmrcApp | null {
-  return readOwnApp(req) || sharedApp();
+  return filingOn() ? readOwnApp(req) || sharedApp() : null;
 }
 
 /** What the page may know: never the secret. */

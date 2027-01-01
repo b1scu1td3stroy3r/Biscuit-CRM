@@ -21,6 +21,7 @@ const req = (url: string, init: { method?: string; cookie?: string; body?: unkno
 describe('a business’s own HMRC application', () => {
   beforeEach(() => {
     process.env.HMRC_CLIENT_ID = 'BiscuitSharedClientId0001';
+    process.env.HMRC_FILING = 'on';
     process.env.HMRC_CLIENT_SECRET = 'shared-secret-0000-0000-0000-000000000000';
     process.env.HMRC_API_BASE = 'https://test-api.service.hmrc.gov.uk';
     process.env.TOKEN_ENCRYPTION_KEY = 'a'.repeat(64);

@@ -106,6 +106,18 @@ test('in January, last year’s VAT can still be seen and downloaded', async ({ 
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download these figures (CSV)' }).click();
   expect((await file).suggestedFilename()).toMatch(/^VAT_figures_2026-Q4_/);
+  // Sending it with other software, and paying. Nothing here offers to send it to HMRC.
+  const next = page.getByRole('region', { name: 'Send and pay' });
+  await expect(next).toContainText('7 February 2027');
+  await expect(next.getByText(/hasn’t finished/)).toHaveCount(0);
+  const book = page.waitForEvent('download');
+  await next.getByRole('button', { name: 'Download for bridging software' }).click();
+  expect((await book).suggestedFilename()).toBe('VAT_return_2026-Q4.xlsx');
+  await expect(next.getByRole('link', { name: 'Find software on GOV.UK' })).toHaveAttribute('href', /^https:\/\/www\.gov\.uk\//);
+  await expect(page.getByRole('button', { name: /Connect to HMRC|Submit VAT return/ })).toHaveCount(0);
+  await quarter.selectOption({ label: 'January to March 2027' });
+  await expect(next).toContainText('This quarter hasn’t finished');
+  await quarter.selectOption({ label: 'October to December 2026' });
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', 'vat.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

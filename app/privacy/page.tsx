@@ -6,7 +6,7 @@ export const metadata = pageMetadata('/privacy', 'Privacy Notice | Biscuit CRM',
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy notice" updated="31 December 2026">
+    <LegalPage title="Privacy notice" updated="1 January 2027">
       <p>
         Biscuit CRM is free, open-source business software, built so that your business&apos;s records are never kept by
         Biscuit CRM. This notice says what stays with you, what passes through Biscuit CRM&apos;s servers, and why.
@@ -44,8 +44,8 @@ export default function Privacy() {
 
       <h2>What passes through Biscuit CRM&apos;s servers</h2>
       <ul>
-        <li><strong>Sign-in tokens.</strong> When you sign in with Google, Microsoft or HMRC, the server exchanges the sign-in code for tokens. Long-lived tokens are encrypted and kept only in secure cookies on your device; the server keeps no copy. For Google and Microsoft, short-lived access tokens are given to your browser so it can reach your storage directly.</li>
-        <li><strong>HMRC Making Tax Digital.</strong> VAT returns and lookups are sent to HMRC through the server, with the fraud prevention information the law requires (for example your device&apos;s IP address, browser, screen size, time zone, your name in Biscuit CRM and an ID for your browser). Biscuit CRM keeps no copy. If you add your business&apos;s own HMRC application, its secret is encrypted and kept only in a secure cookie on your device.</li>
+        <li><strong>Sign-in tokens.</strong> When you sign in with Google or Microsoft, the server exchanges the sign-in code for tokens. Long-lived tokens are encrypted and kept only in secure cookies on your device; the server keeps no copy. For Google and Microsoft, short-lived access tokens are given to your browser so it can reach your storage directly.</li>
+        <li><strong>HMRC Making Tax Digital.</strong> This is switched off on biscuitcrm.app, so nothing is sent to HMRC. You download your VAT figures and send them yourself. On a copy of Biscuit CRM that has it switched on, VAT returns and lookups are sent to HMRC through the server, with the fraud prevention information the law requires (for example your device&apos;s IP address, browser, screen size, time zone, your name in Biscuit CRM and an ID for your browser). Biscuit CRM keeps no copy. If you add your business&apos;s own HMRC application, its secret is encrypted and kept only in a secure cookie on your device.</li>
         <li><strong>Lookups.</strong> Companies House searches, searches for local businesses, exchange rates and UK bank holidays are fetched through the server from Companies House, postcodes.io, a copy of OpenStreetMap run by Private.coffee or, when that’s busy, by Christian Dresel in Germany, Frankfurter (an exchange rate service) and GOV.UK. They get the search (a name, a company number, or a kind of business and a place), or the currency and date, and not who asked.</li>
         <li><strong>Card payments</strong>, if your business takes them, are handled by your own Stripe account. Card details go to Stripe directly, never to Biscuit CRM. The limited Stripe key you connect is encrypted and kept only in a secure cookie on your device; the server uses it to create and check payments (the amount, the invoice, and your customer&apos;s name and account number, or their email address for a receipt) and keeps no copy. Stripe&apos;s script loads only when you open a payment form.</li>
         <li><strong>PayPal payments</strong>, if your business takes them, are handled by your own PayPal account, on PayPal&apos;s own page. The PayPal app you connect has its secret encrypted and kept only in a secure cookie on your device; the server uses it to create, check and cancel links (the amount and the invoice number, not your customer&apos;s name) and keeps no copy.</li>
@@ -80,7 +80,7 @@ export default function Privacy() {
       <ul>
         <li><strong>While you sign in:</strong> one cookie that checks the reply is genuine, for 10 minutes.</li>
         <li><strong>Google or Microsoft sign-in,</strong> and which extra permissions you turned on: up to 180 days from when they were last renewed.</li>
-        <li><strong>HMRC sign-in,</strong> and your own HMRC application if you add one: up to 18 months, as long as HMRC&apos;s own permission lasts.</li>
+        <li><strong>HMRC sign-in,</strong> and your own HMRC application if you add one: up to 18 months, if you connected to HMRC before this was switched off on 1 January 2027. Signing out removes it.</li>
         <li><strong>Your Stripe key or PayPal app,</strong> if you connect one: 180 days. Stripe may set its own cookies to prevent fraud when you open a payment form.</li>
         <li><strong>Biscuit CRM itself:</strong> a copy of its program files, so it opens with no connection. There&apos;s nothing about you in it, and you can turn it off under Backups.</li>
         <li><strong>Browser storage:</strong> your records and settings, and which version of the terms you agreed to and when, until you remove them. I don&apos;t get a copy unless you send me your receipt.</li>
@@ -125,7 +125,7 @@ export default function Privacy() {
       <h2>Lawful basis</h2>
       <ul>
         <li>Signing in and the features you use: necessary to provide the service you asked for (contract).</li>
-        <li>HMRC fraud prevention information: a legal obligation under the Making Tax Digital regulations.</li>
+        <li>HMRC fraud prevention information, where sending returns is switched on: a legal obligation under the Making Tax Digital regulations.</li>
         <li>Hosting logs and request limits: legitimate interests in keeping the service secure and working.</li>
         <li>Answering you when you get in touch: legitimate interests in replying and putting things right.</li>
         <li>Keeping an address for notices, or a receipt you send me: legitimate interests in telling your business what the data processing terms say I must, and in showing what was agreed.</li>

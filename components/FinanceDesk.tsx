@@ -62,6 +62,7 @@ import { randomRef } from '../packages/storage/src/refs';
 import { useRecords } from '../packages/storage/src/useRecords';
 import SupplierPayments, { PayByHandNote } from './SupplierPayments';
 import HmrcVatPanel from './HmrcVatPanel';
+import VatNextSteps from './VatNextSteps';
 import InvoicesDesk from './InvoicesDesk';
 import { OpenTills } from './TillDesk';
 import { useWanted } from './openRecord';
@@ -1873,7 +1874,7 @@ export default function FinanceDesk({
                     <Building2 className="w-4 h-4 text-purple-400" /> Your HMRC references
                   </h4>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Kept on this computer and in your backups. To connect to HMRC, use the section below.
+                    Kept on this computer and in your backups.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1954,6 +1955,8 @@ export default function FinanceDesk({
               currentUser={typeof currentUser === 'string' ? currentUser : String((currentUser as any)?.name || '')}
               canSubmit={canEditTax}
             />
+
+            <VatNextSteps key={quarter.id} figures={vatReturn} quarter={quarter} vrn={hmrcSettings.vrn || ''} scheme={vatBasis === 'invoice' ? 'When invoiced (standard accounting)' : 'When money was received or paid (cash accounting)'} today={dayHere()} />
 
             {/* Statutory Overview KPI Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
