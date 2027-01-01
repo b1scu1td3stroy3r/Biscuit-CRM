@@ -10,9 +10,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -f wrangler.toml ] || { echo "Copy wrangler.toml.example to wrangler.toml and deploy first."; exit 1; }
 . ../logs-off.sh
+. ../put-secret.sh
 out="$HOME/biscuit-relay-keys.txt"
 [ -e "$out" ] && { echo "$out already exists, so nothing was changed. Delete it first if you want new keys."; exit 1; }
-put() { printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" >/dev/null 2>&1 && echo "$1 set" || { echo "$1 could not be set. Are you signed in, and is the relay deployed?"; exit 1; }; }
+put() { put_secret "$1" "$2" || exit 1; echo "$1 set"; }
 pull=$(openssl rand -hex 24); store=$(openssl rand -base64 32); phone=$(openssl rand -hex 24)
 ( umask 077
   printf 'PULL_TOKEN\n%s\n\nSTORAGE_KEY\n%s\n' "$pull" "$store" > "$out"

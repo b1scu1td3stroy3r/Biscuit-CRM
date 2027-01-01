@@ -115,6 +115,16 @@ export function finishedLines(round: Round, done: ReadonlySet<string>): { orderI
   return [...by.values()].filter((r) => r.all).map(({ all: _a, ...r }) => r);
 }
 
+/** What's been got on this round for orders cancelled since. It's on the trolley, so somebody has to be told to put it back. */
+export const cancelledSince = (round: Round, saved: ReadonlySet<string>, orders: RoundOrder[]): string[] => {
+  const got = new Map<string, number>();
+  for (const s of round.stops) for (const l of s.lines) if (saved.has(`${l.orderId}|${l.lineId}`)) got.set(`${l.orderId}|${l.lineId}`, tidy((got.get(`${l.orderId}|${l.lineId}`) ?? 0) + l.qty));
+  return [...got].flatMap(([k, qty]) => {
+    const [orderId, lineId] = k.split('|'), o = orders.find((x) => x.id === orderId), line = o?.items.find((x) => x.id === lineId);
+    return o?.status === 'Cancelled' && line && (line.status === 'Picked' || line.status === 'Packaged') ? [`${o.orderNumber} has been cancelled. Put its ${qty} × ${line.name} back.`] : [];
+  });
+};
+
 /** Marks lines as picked, on the orders as they are now. Returns why any couldn't be. */
 export async function saveRound(lines: ReturnType<typeof finishedLines>): Promise<string[]> {
   const orders = db.table('dispatchOrders') as Table<RoundOrder, string>, trouble: string[] = [];
