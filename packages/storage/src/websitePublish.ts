@@ -15,6 +15,18 @@ export interface WebsiteLink { url: string; token: string }
 export function loadWebsiteLink(): WebsiteLink | null {
   try { const s = JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null'); return s?.url && s?.token ? { url: String(s.url), token: String(s.token) } : null; } catch { return null; }
 }
+/** What was being put live, kept until Biscuit hears that it worked. Without it, its own update would look like somebody else's. */
+function unheard(url: string): OnWeb | undefined {
+  try { const s = JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null'); return s?.url === url && s.sent?.print ? (s.sent as OnWeb) : undefined; } catch { return undefined; }
+}
+const note = (s: WebsiteLink, sent?: OnWeb) => globalThis.localStorage?.setItem(KEY, JSON.stringify({ url: s.url, token: s.token, ...(sent ? { sent } : {}) }));
+/** The last one it knows is on the web, or the one it never heard about if that's what's there. */
+async function lastOn(s: WebsiteLink, there: string, last?: Last): Promise<OnWeb | undefined> {
+  const mine = unheard(s.url);
+  if (!there || mine?.print !== there || last?.web?.print === there) return last?.web;
+  await db.website.put({ id: 'last', at: last?.at ?? '', by: last?.by ?? '', files: last?.files ?? {}, web: mine }); note(s);
+  return mine;
+}
 export const forgetWebsiteLink = () => globalThis.localStorage?.removeItem(KEY);
 
 export class WebsiteError extends Error { constructor(message: string, readonly status = 0) { super(message); } }
@@ -74,7 +86,8 @@ const stateOf = (site: string, web?: OnWeb): SiteState => (!site ? 'empty' : sit
 export async function lookAtWebsite(fetchImpl: typeof fetch = fetch): Promise<SiteState> {
   const s = loadWebsiteLink(), last = (await db.website.get('last')) as Last | undefined;
   if (!s) throw new Error('Connect your website first.');
-  return stateOf((await ask(s, 'site', {}, fetchImpl)).site, last?.web);
+  const { site } = await ask(s, 'site', {}, fetchImpl);
+  return stateOf(site, await lastOn(s, site, last));
 }
 
 type Me = { id?: number; department: string; name: string };
@@ -88,13 +101,15 @@ export async function updateWebsite(me: Me, seen: Record<string, string>, over =
   const s = loadWebsiteLink();
   if (!s) throw new Error('Connect your website first.');
   const r = await readyToGo(me, seen), packed = await pack(r.files), print = await wholeOf(packed);
-  const keep = () => db.website.put({ id: 'last', at: r.last?.at ?? '', by: r.last?.by ?? '', files: r.last?.files ?? {}, web: { at: new Date().toISOString(), by: me.name, files: r.prints, print } });
+  const mine = (): OnWeb => ({ at: new Date().toISOString(), by: me.name, files: r.prints, print });
+  const keep = async () => { await db.website.put({ id: 'last', at: r.last?.at ?? '', by: r.last?.by ?? '', files: r.last?.files ?? {}, web: mine() }); note(s); };
   say('Checking what’s changed…');
   // The last time may have worked without Biscuit hearing back.
   const there = (await ask(s, 'site', {}, fetchImpl)).site;
+  const web = await lastOn(s, there, r.last);
   if (there === print) { await keep(); return { sent: 0, live: true }; }
   let { pass, send } = await ask(s, 'start', post({ files: Object.fromEntries(packed.map((f) => [f.path, { hash: f.hash, size: f.size }])), // An empty one has nothing to lose. If a colleague fills it first, this is refused.
-    was: there === '' ? '' : r.last?.web?.print ?? '', over }), fetchImpl) as { pass: string | null; send: string[][] };
+    was: there === '' ? '' : web?.print ?? '', over }), fetchImpl) as { pass: string | null; send: string[][] };
   const total = send.flat().length, upload = pass!; let done = 0;
   if (send.length) pass = null;
   for (const some of send) {
@@ -108,6 +123,7 @@ export async function updateWebsite(me: Me, seen: Record<string, string>, over =
   }
   if (!pass) throw new Error('Cloudflare didn’t get every file, so nothing has changed. Try again.');
   say('Putting it live…');
+  note(s, mine());
   await ask(s, 'finish', post({ pass, print }), fetchImpl);
   await keep();
   // It takes a few seconds to reach everywhere.
