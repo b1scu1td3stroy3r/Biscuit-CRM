@@ -309,15 +309,24 @@ function Out({ d, me, onEdit, onDetails }: { d: All; me: Me; onEdit: (p: WebPage
 function GoLive({ me, prints, ready }: { me: Me; prints: Record<string, string>; ready: boolean }) {
   const [state, setState] = useState<SiteState | null>(null), [over, setOver] = useState(false), [doing, setDoing] = useState(''), [said, setSaid] = useState(''), [error, setError] = useState('');
   const url = loadWebsiteLink()?.url;
-  useEffect(() => { let on = true; lookAtWebsite().then((x) => on && setState(x)).catch((e) => on && setError(why(e))); return () => { on = false; }; }, []);
+  const busy = useRef(false);
+  useEffect(() => {
+    let on = true;
+    const look = (first: boolean) => { if (!busy.current) lookAtWebsite().then((x) => { if (!on || busy.current) return; setState(x); if (x === 'other') setSaid(''); }).catch((e) => { if (on && first) setError(why(e)); }); };
+    look(true);
+    // Somebody else may have updated it while this was left open.
+    const back = () => { if (document.visibilityState === 'visible') look(false); };
+    window.addEventListener('focus', back); document.addEventListener('visibilitychange', back);
+    return () => { on = false; window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); };
+  }, []);
   const run = async () => {
-    setError(''); setSaid(''); setDoing('Checking what’s changed…');
+    busy.current = true; setError(''); setSaid(''); setDoing('Checking what’s changed…');
     try {
       const r = await updateWebsite(me, prints, over, setDoing);
       setState('ours'); setOver(false);
       setSaid(r.live ? 'Your website is up to date.' : 'Cloudflare has your new website. The old one was still showing a minute later, so look again shortly.');
     } catch (e) { setError(why(e)); if (e instanceof WebsiteError && e.status === 409) setState('other'); }
-    setDoing('');
+    busy.current = false; setDoing('');
   };
   return (
     <div className="space-y-2">

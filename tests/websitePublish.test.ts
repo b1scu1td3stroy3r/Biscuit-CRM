@@ -208,6 +208,24 @@ describe('Update my website', () => {
     await savePage({ ...p, slug: 'more' }); await update(c);
     expect(c.page('/extra/index.html')).toContain('../more/');
   });
+  it('sends files again if there’s no answer, and gives up with a reason if there still isn’t', async () => {
+    const { prints } = await prepare(), said: string[] = [];
+    let quiet = 1, tries = 0;
+    const slow = ((url: any, init: any) => {
+      if (!String(url).endsWith('/_publish/files')) return c.site(url, init);
+      tries++; if (quiet-- <= 0) return c.site(url, init);
+      return new Promise((_, no) => init.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))));
+    }) as typeof fetch;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const wait = async <T,>(p: Promise<T>) => { let over = false; const q = p.finally(() => { over = true; }); q.catch(() => {}); while (!over) { await new Promise((r) => setImmediate(r)); await vi.advanceTimersByTimeAsync(5_000); } return q; };
+      expect((await wait(updateWebsite(MD, prints, false, (t) => said.push(t), slow, noWait))).live).toBe(true);
+      expect(said.filter((t) => t.includes('sending them again'))).toHaveLength(1); expect(tries).toBeGreaterThan(1);
+      c.held.clear(); c.env.SITE = ''; c.live = {}; quiet = 99; tries = 0;
+      await expect(wait(updateWebsite(MD, prints, false, () => {}, slow, noWait))).rejects.toThrow('didn’t answer in time');
+      expect([tries, c.env.SITE]).toEqual([2, '']);
+    } finally { vi.useRealTimers(); }
+  });
   it('stops if Cloudflare never says it has everything', async () => {
     const short = (async (u: any, i: any) => (String(u).endsWith('/files') ? Response.json({ pass: null }) : c.site(u, i))) as typeof fetch;
     await expect(updateWebsite(MD, (await prepare()).prints, false, undefined, short, noWait)).rejects.toThrow(/didn’t get every file/);

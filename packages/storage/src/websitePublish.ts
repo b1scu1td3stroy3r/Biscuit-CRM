@@ -18,12 +18,19 @@ export function loadWebsiteLink(): WebsiteLink | null {
 export const forgetWebsiteLink = () => globalThis.localStorage?.removeItem(KEY);
 
 export class WebsiteError extends Error { constructor(message: string, readonly status = 0) { super(message); } }
-async function ask(s: WebsiteLink, path: string, init: RequestInit, fetchImpl: typeof fetch): Promise<any> {
+/** How long to wait for an answer. Without a limit, one that never came would say Sending for ever. */
+const WAIT = 45_000;
+const LATE = -1;
+async function ask(s: WebsiteLink, path: string, init: RequestInit, fetchImpl: typeof fetch, limit = WAIT): Promise<any> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes on the web from here.');
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
-  let res: Response;
-  try { res = await fetchImpl(`${s.url}/_publish/${path}`, { ...init, redirect: 'error', credentials: 'omit', cache: 'no-store', headers: { ...init.headers, Authorization: `Bearer ${s.token}` } }); } catch { throw new WebsiteError('Biscuit CRM couldn’t reach your website. Check that you’re online, then try again.'); }
-  const told = await res.json().catch(() => null);
+  const stop = new AbortController(), clock = setTimeout(() => stop.abort(), limit), late = () => new WebsiteError('Your website didn’t answer in time. Try again: it carries on from where it got to.', LATE);
+  let res: Response, told: any;
+  try {
+    res = await fetchImpl(`${s.url}/_publish/${path}`, { ...init, redirect: 'error', credentials: 'omit', cache: 'no-store', signal: stop.signal, headers: { ...init.headers, Authorization: `Bearer ${s.token}` } });
+    told = await res.json().catch(() => null);
+  } catch { throw stop.signal.aborted ? late() : new WebsiteError('Biscuit CRM couldn’t reach your website. Check that you’re online, then try again.'); } finally { clearTimeout(clock); }
+  if (!told && stop.signal.aborted) throw late();
   if (res.ok && told) return told;
   if (res.status === 401) throw new WebsiteError('Your website refused the publishing token. If it was changed, connect again with the new one.', 401);
   throw new WebsiteError(typeof told?.error === 'string' ? told.error : `Your website returned ${res.status}.`, res.status);
@@ -92,9 +99,11 @@ export async function updateWebsite(me: Me, seen: Record<string, string>, over =
   if (send.length) pass = null;
   for (const some of send) {
     say(`Sending ${total === 1 ? 'one file' : `${total} files`}…${done ? ` ${done} done` : ''}`);
-    const form = new FormData();
-    for (const h of some) { const f = packed.find((x) => x.hash === h); if (!f) throw new Error('Cloudflare asked for a file that isn’t in the website. Try again.'); form.append(h, new File([f.body], h, { type: f.type })); }
-    pass = (await ask(s, 'files', { method: 'POST', headers: { 'X-Upload': upload }, body: form }, fetchImpl)).pass ?? pass;
+    const form = new FormData(); let size = 0;
+    for (const h of some) { const f = packed.find((x) => x.hash === h); if (!f) throw new Error('Cloudflare asked for a file that isn’t in the website. Try again.'); form.append(h, new File([f.body], h, { type: f.type })); size += f.body.length; }
+    // Longer for big pictures on a slow connection. Sending the same files twice does no harm.
+    const go = () => ask(s, 'files', { method: 'POST', headers: { 'X-Upload': upload }, body: form }, fetchImpl, WAIT + size / 25);
+    pass = (await go().catch((e) => { if (e?.status !== LATE) throw e; say('That’s taking a while, so it’s sending them again…'); return go(); })).pass ?? pass;
     done += some.length;
   }
   if (!pass) throw new Error('Cloudflare didn’t get every file, so nothing has changed. Try again.');
