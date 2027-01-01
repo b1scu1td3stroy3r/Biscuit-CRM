@@ -17,6 +17,8 @@ npx wrangler dev
 
 ## Deploy
 
+You need [Node.js](https://nodejs.org) 22 or later.
+
 1. Turn on two-factor sign-in for your Cloudflare account. Whoever controls it can change the code and read the courses, and nothing else here stops that.
 2. `cp wrangler.toml.example wrangler.toml`, then `npx wrangler deploy`.
 3. `bash set-keys.sh`. It makes the publishing token, and stops if Cloudflare's logs aren't turned off.

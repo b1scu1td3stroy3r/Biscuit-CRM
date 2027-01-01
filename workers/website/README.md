@@ -8,7 +8,7 @@ You don't need this. You can also download your website from Biscuit CRM and upl
 
 ## Set it up
 
-About 20 minutes, once. You need [Node.js](https://nodejs.org), and a copy of this repository.
+About 20 minutes, once. You need [Node.js](https://nodejs.org) 22 or later, and a copy of this repository.
 
 1. Turn on two-factor sign-in for your Cloudflare account. Whoever controls it controls your website.
 2. In this folder, run:

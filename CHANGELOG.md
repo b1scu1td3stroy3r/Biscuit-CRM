@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Orders cancelled while they're being picked** (1 January 2027)
+- A picking round now says to put back everything already on the trolley for an order that's been cancelled. It only mentioned the line being picked at the time.
+- Cancelling an order lists what's already been picked.
+
+**Setting up your own relay, portal, members' area or website** (1 January 2027)
+- Cloudflare's tool needs Node.js 22 or later. The guides say so, and each `set-keys.sh` checks before it makes anything.
+- If Cloudflare refuses a key, you're told its reason, not only asked if you're signed in.
+
 **VAT returns: send them with other software, then pay** (1 January 2027)
 - **Biscuit CRM no longer offers to send VAT returns to HMRC.** HMRC has to approve software first, and wants a registered business behind it. It never sent a real one. It still works out the nine boxes, and no figures have changed.
 - **Download for bridging software** makes a spreadsheet of them, in the same cells every quarter. ([guide](docs/hmrc-vat.md#sending-and-paying-it))

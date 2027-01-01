@@ -9,7 +9,7 @@ import { InventoryItem } from '../packages/storage/src/db';
 import { BACK_WHY, bookBack, canComeBack, checkBack, GoodsBack, notBack, REST, waitingForCredit } from '../packages/storage/src/goodsBack';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { Held, holdings, loose, movesOf, placeName, StockPlace } from '../packages/storage/src/warehouse';
-import { CountedSpot, finishedLines, planRound, Round, runningOut, saveCount, saveRound, setPickShelf, stockMark, topUps, whatToCount, whereToPut } from '../packages/storage/src/warehouseRounds';
+import { cancelledSince, CountedSpot, finishedLines, planRound, Round, runningOut, saveCount, saveRound, setPickShelf, stockMark, topUps, whatToCount, whereToPut } from '../packages/storage/src/warehouseRounds';
 import { moveTo } from '../packages/storage/src/warehouseStore';
 import { printHtml } from '../lib/printWindow';
 import type { Data } from './WarehouseDesk';
@@ -120,10 +120,10 @@ export function PickRound({ d }: { d: Data }) {
     </fieldset>}
     <button disabled={!picks.length} onClick={start} className={main}>Start a round{picks.length ? ` for ${picks.length}` : ''}</button>
   </div>;
-  const left = round.stops.filter((s) => !done.has(s.key)).length;
+  const left = round.stops.filter((s) => !done.has(s.key)).length, say = [...trouble, ...cancelledSince(round, saved, d.orders)];
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm">{!round.stops.length ? 'Nothing on these can be picked in a round.' : left ? `${left} of ${round.stops.length} stops to go` : 'That’s everything. Pack them under Operations and dispatch.'}</p><span className="flex gap-2">{round.stops.length > 0 && <button onClick={() => printRound(round, d.places)} className={quiet}><Printer className="h-4 w-4" /> Print</button>}<button onClick={() => { if (done.size && left && !window.confirm('Leave this round? Lines you’ve finished stay picked. Anything you’ve only part picked needs picking again.')) return; setRound(null); setChosen([]); }} className={quiet}>{left ? 'Leave it' : 'Finish'}</button></span></div>
-    {trouble.length > 0 && <ul role="alert" className="space-y-1 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{trouble.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+    {say.length > 0 && <ul role="alert" className="space-y-1 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{say.map((t, i) => <li key={i}>{t}</li>)}</ul>}
     <ol className="space-y-2">{round.stops.map((s) => { const got1 = done.has(s.key); return <li key={s.key} className={`${card} flex flex-wrap items-center gap-3 text-sm ${got1 ? 'opacity-60' : ''}`}>
       <span className="min-w-0 flex-1 basis-56"><b className="text-amber-300">{shelf(s.place, d.places)}</b><span className={`block text-base font-bold ${got1 ? 'line-through' : ''}`}>{s.qty} × {s.name}</span><span className="block text-xs text-slate-400">{[s.sku, s.batch && `batch ${s.batch}`, s.expires && `expires ${ukDate(s.expires)}`].filter(Boolean).join(' · ')}</span><span className="block text-xs text-slate-300">{s.lines.map((l) => `${l.qty} for ${l.orderNumber}`).join(', ')}</span></span>
       {got1 ? <span className="text-xs text-emerald-300">Got them</span> : <button disabled={busy} aria-label={`Got ${s.qty} ${s.name} from ${shelf(s.place, d.places)}`} onClick={() => got(s.key)} className={go}>Got them</button>}
