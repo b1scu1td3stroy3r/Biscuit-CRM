@@ -3,6 +3,7 @@
 // Vacancies: a page to apply on, applications side by side, interviews, and
 // hiring someone into the team.
 
+import { inUK } from '../packages/storage/src/country';
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ChevronLeft, Copy, Download, ExternalLink, Lock, Plus, Trash2 } from 'lucide-react';
@@ -69,7 +70,7 @@ export default function Recruitment({ by, canHire, canContract }: { by: string; 
   );
 }
 
-const Risk = ({ text }: { text: string }) => { const w = riskyWords(text); return w.length ? <p className="text-xs text-amber-300">This looks like it’s about {w.join(' and ')}. Asking before you’ve offered someone the job, or choosing by it, can break equality law. Check with Acas first.</p> : null; };
+const Risk = ({ text }: { text: string }) => { const w = riskyWords(text); return w.length ? <p className="text-xs text-amber-300">This looks like it’s about {w.join(' and ')}. Asking before you’ve offered someone the job, or choosing by it, can break equality law. {inUK() ? 'Check with Acas first.' : 'Check your own country’s rules first.'}</p> : null; };
 
 function Editor({ was, onClose }: { was: Vacancy; onClose: (id?: string) => void }) {
   const [v, setV] = useState(was), [error, setError] = useState(''), [preview, setPreview] = useState(false);
@@ -87,7 +88,7 @@ function Editor({ was, onClose }: { was: Vacancy; onClose: (id?: string) => void
         <label className={label}>Last day to apply (optional)<input type="date" className={input} value={v.closes ?? ''} onChange={(e) => set({ closes: e.target.value || undefined })} /></label>
         <label className={label}>Your privacy notice’s address (optional)<input type="url" placeholder="https://" className={input} value={v.privacyUrl} onChange={(e) => set({ privacyUrl: e.target.value })} /></label>
         <label className={label}>Months to keep applications after a decision<input type="number" min="1" max="24" className={input} value={v.keepMonths || ''} onChange={(e) => set({ keepMonths: Number(e.target.value) })} /></label>
-        <p className="text-xs text-slate-400 sm:col-span-2">Biscuit CRM starts at {KEEP_MONTHS} months: someone has six to make a tribunal claim, plus time with Acas. The law doesn’t set a figure, so choose one you can explain. Applicants see it on the page.</p>
+        <p className="text-xs text-slate-400 sm:col-span-2">Biscuit CRM starts at {KEEP_MONTHS} months{inUK() ? ': someone has six to make a tribunal claim, plus time with Acas. The law doesn’t set a figure, so choose one you can explain.' : '. Choose what your own country’s rules say, and that you can explain.'} Applicants see it on the page.</p>
       </div>
       <fieldset className={`${card} space-y-3`}><legend className="sr-only">Questions</legend><h3 className="text-sm font-bold">Extra questions</h3><p className="text-xs text-slate-400">Everyone gives their name, email and experience. Only ask what you need to choose.</p>
         {v.questions.map((q, i) => <div key={q.key} className="space-y-1"><div className="flex gap-2"><input aria-label={`Question ${i + 1}`} className={input} maxLength={120} placeholder="Do you have a driving licence?" value={q.label} onChange={(e) => set({ questions: v.questions.map((x) => (x.key === q.key ? { ...x, label: e.target.value } : x)) })} /><label className="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" checked={q.required} onChange={(e) => set({ questions: v.questions.map((x) => (x.key === q.key ? { ...x, required: e.target.checked } : x)) })} /> Must answer</label><button type="button" aria-label={`Remove question ${i + 1}`} onClick={() => set({ questions: v.questions.filter((x) => x.key !== q.key) })} className="p-2 text-slate-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button></div><Risk text={q.label} /></div>)}

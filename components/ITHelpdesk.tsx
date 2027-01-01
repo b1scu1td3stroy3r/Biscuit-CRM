@@ -1,7 +1,7 @@
 // Jira Service Management ITIL CMDB Fixed Asset Linking Enabled
 'use client';
 
-import { dayHere } from '../packages/storage/src/country';
+import { dayHere, inUK } from '../packages/storage/src/country';
 import type { WorkSource } from '../packages/storage/src/progression';
 import { saveShown } from '../packages/storage/src/saveShown';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -703,15 +703,15 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                 >
                   <option value="general">Standard Commercial B2B / General Enterprise</option>
-                  <option value="construction">Construction & Building Contracting (CIS Regulated)</option>
+                  <option value="construction">Construction & Building Contracting{inUK() && ' (CIS Regulated)'}</option>
                   <option value="insurance">Insurance Underwriting, Broking & Policy Schedules</option>
                   <option value="veterinary">Veterinary Surgery & Animal Care Practice</option>
                   <option value="museums_sports">Museums, Heritage Galleries & Sports Clubs</option>
-                  <option value="pharma_healthcare">Pharmaceutical, MHRA & Healthcare Supply</option>
-                  <option value="financial_services">Financial Services, FCA Audited & Credit</option>
-                  <option value="charity_nonprofit">Charity, Foundation & Non-Profit (Gift Aid)</option>
+                  <option value="pharma_healthcare">Pharmaceutical{inUK() && ', MHRA'} & Healthcare Supply</option>
+                  <option value="financial_services">Financial Services{inUK() && ', FCA Audited'} & Credit</option>
+                  <option value="charity_nonprofit">Charity, Foundation & Non-Profit{inUK() && ' (Gift Aid)'}</option>
                   <option value="design_agency">Creative, Digital & Design Agency</option>
-                  <option value="education_provider">Education, Training & Ofqual Provider</option>
+                  <option value="education_provider">Education & Training{inUK() && ' (Ofqual)'} Provider</option>
                 </select>
                 <p className="text-[11px] text-slate-500">
                   Select your primary sector to configure default workflow templates and account validation schemes.
@@ -737,14 +737,14 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Sector Compliance Modules & Rules</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Construction CIS */}
-                <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
+                {inUK() && <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
                   <div>
                     <span className="text-xs font-bold text-slate-200 block">Construction Industry Scheme (CIS)</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       Always available: tick “Subcontractor, under CIS” on a bill. Each month’s figures are in Finance, under CIS.
                     </p>
                   </div>
-                </div>
+                </div>}
 
                 {/* Veterinary Clinical Records */}
                 <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
@@ -795,7 +795,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                 </div>
 
                 {/* Pharma MHRA */}
-                <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
+                {inUK() && <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
                   <div>
                     <span className="text-xs font-bold text-slate-200 block">Pharma MHRA & Cold-Chain Audit</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
@@ -808,10 +808,10 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableMhraCompliance: e.target.checked })}
                     className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
-                </div>
+                </div>}
 
                 {/* Gift Aid: only shown to organisations that could be recognised by HMRC */}
-                {mayAskAboutGiftAid(industryConfig.industry) && (
+                {inUK() && mayAskAboutGiftAid(industryConfig.industry) && (
                   <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
                     <label className="flex items-start justify-between gap-4 cursor-pointer">
                       <span>
@@ -859,12 +859,12 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                 {/* Financial Services FCA */}
                 <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
                   <div>
-                    <span className="text-xs font-bold text-slate-200 block">FCA Suitability & Insolvency Checks</span>
+                    <span className="text-xs font-bold text-slate-200 block">{inUK() ? 'FCA Suitability & Insolvency Checks' : 'Credit and insolvency checks'}</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       Mandatory credit risk grading, AML verifications, and regulatory capital compliance logging.
                     </p>
                   </div>
-                  <input aria-label="FCA Suitability & Insolvency Checks"
+                  <input aria-label={inUK() ? 'FCA Suitability & Insolvency Checks' : 'Credit and insolvency checks'}
                     type="checkbox"
                     checked={industryConfig.enableFcaCompliance}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableFcaCompliance: e.target.checked })}

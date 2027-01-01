@@ -15,6 +15,15 @@
 
 Businesses pay for storage several times over: once for Google Workspace or Microsoft 365, then again inside their CRM, accounting and project tools. Biscuit CRM does those jobs in one app with no central database. The data stays in the browser and the company's own Google or Microsoft account, folder or server, and Biscuit CRM itself is free, permanently.
 
+## New in January 2027
+
+- **Your country's version:** outside the UK you only see [what applies to you](docs/countries.md), with your own dates, tax rates, territories, scam helplines and do-not-call list.
+- **During a call:** open the customer, start a quote or an invoice, and take a payment without losing the call or your notes. A refresh doesn't lose them either.
+- **After a scam call:** what to do first, who to tell, and [a report ready to send](docs/scam-protection.md).
+- **VAT returns:** Biscuit CRM works them out, then [you send them with other software](docs/hmrc-vat.md#sending-and-paying-it). It doesn't send them to HMRC.
+- **Invoices that may be paid already:** it spots [bank money recorded as a sale](docs/invoicing.md#things-that-arent-in-the-books) that matches an unpaid invoice.
+- **Want to help build it?** There's now a [contributing guide](CONTRIBUTING.md).
+
 ## New at the end of December 2026
 
 Over 100 more changes since 28 December. The main ones, by what they're for:
@@ -51,7 +60,7 @@ Most of it was tested with made-up data, and a lot of it only by one person. The
 ## What it does
 
 - **Opens with no connection:** your records and Biscuit CRM itself are kept on your computer, so it opens when the internet's down. See [offline.md](docs/offline.md).
-- **Sales and customers:** pipeline from lead to customer service, company details from Companies House with warnings before you give credit, sales templates, projects (Kanban and Gantt).
+- **Sales and customers:** pipeline from lead to customer service, company details from Companies House (UK) with warnings before you give credit, sales templates, projects (Kanban and Gantt).
   - **Lead scores:** hot when they've had the price, said they'll order and have no objections; warm or cold from calls, quotes, past purchases and source, with every point explained.
   - **Sales forecast:** what's agreed, likely and the most it could be over three months, at the rate your own quotes are accepted. No rate is made up when there aren't enough answers.
   - **Quotes:** discounts, VAT, margin, deposits and versions; approval when a quote breaks your rules; accepted quotes become a draft invoice or a sales order.
@@ -63,9 +72,9 @@ Most of it was tested with made-up data, and a lot of it only by one person. The
   - **Kit, access and security:** who has which laptop, who can get into what, renewals, backups and changes, with what a leaver still has and a 72-hour clock for a breach of personal details. See [it-register.md](docs/it-register.md).
   - **Customer portal (experimental):** a private page for each customer with their quotes, invoices and visits, where they can answer a quote, sign a contract, order stock at their own prices, talk to you or pay by card link. Suppliers can have one with their purchase orders. It runs on your own free Cloudflare account. See [customer-portal.md](docs/customer-portal.md).
   - **Help articles:** answers customers can search for themselves, on your own free relay, and suggestions on tickets. See [help-articles.md](docs/help-articles.md).
-- **Finance:** numbered PDF invoices sent from your own Gmail or Outlook, part payments, automatic reminders, credit holds, 20 currencies, a double-entry ledger, P&L and balance sheet, VAT on cash or invoice basis, credit notes and refunds, supplier bills and Bacs payment files. VAT is only added once your VAT number is saved.
+- **Finance:** numbered PDF invoices sent from your own Gmail or Outlook, part payments, automatic reminders, credit holds, 20 currencies, a double-entry ledger, P&L and balance sheet, VAT on cash or invoice basis, credit notes and refunds, supplier bills and, in the UK, Bacs payment files. VAT is only added once your VAT number is saved.
   - **Bank reconciliation:** import CSV or OFX statements from UK banks; payments that clearly match an invoice or supplier bill settle themselves, the rest are one-click suggestions. In Chrome or Edge, statements saved in a folder you choose are picked up for you. There's no live bank feed.
-  - **Expenses and mileage:** staff claim with a photo of the receipt, a manager approves, and the repayment matches the bank. Mileage at HMRC's approved rates.
+  - **Expenses and mileage:** staff claim with a photo of the receipt, a manager approves, and the repayment matches the bank. Mileage at HMRC's approved rates, in the UK.
   - **Receipts read for you:** fill in an expense or a supplier's bill from a photo, on your own computer.
   - **Time and budgets:** hours on customers' work turned into invoices, and monthly budgets against the ledger. See [time-budgets-receipts.md](docs/time-budgets-receipts.md).
   - **Project costs and "what if":** what a whole project has cost against its price, and what a price rise, a new person or a lost customer would do to the next 12 months. See [project-costs-and-what-if.md](docs/project-costs-and-what-if.md).
@@ -111,7 +120,7 @@ Most of it was tested with made-up data, and a lot of it only by one person. The
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
 - **Saved cards:** charge a business customer's card for each repeat invoice, through your own Stripe account, once they've agreed. See [card-payments.md](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices).
 - **Team forms:** checks, requests and reports filled in on a phone, each landing on a board, and agreed by several people in turn if you need it. See [team-forms.md](docs/team-forms.md).
-- **Find businesses:** search the map for local firms with their phone numbers, or the public register for limited companies, and add the ones worth contacting as prospects. Free, with no key for the map. See [finding-businesses.md](docs/finding-businesses.md).
+- **Find businesses:** search the map for local firms with their phone numbers, or the public register for limited companies, and add the ones worth contacting as prospects. Free, with no key for the map, and UK only. See [finding-businesses.md](docs/finding-businesses.md).
 - **Formulas and your own scoring:** fields that work themselves out from others, such as a commission or the days until a renewal, and your own points for scoring leads. See [your-own-fields.md](docs/your-own-fields.md#fields-that-work-themselves-out).
 - **Your own fields:** add what your business needs to customers, jobs, stock and suppliers, and use customers' in groups, automations, sales steps, website forms and imports. See [your-own-fields.md](docs/your-own-fields.md).
 - **Who can see what:** hide what things cost you and your margins, lock one of your own fields, or keep a private note on customers, for a group of people. It's encrypted before it's shared, so nobody else in the team can read it. You can also choose who can change prices, credit limits and your own fields. Experimental. See [field-permissions.md](docs/field-permissions.md).
@@ -120,11 +129,11 @@ Most of it was tested with made-up data, and a lot of it only by one person. The
 - **Sharing out leads:** by what they asked about, what they're worth, skill or area, in turn or by who has room, with a time to reply in and late ones passed on. See [lead-sharing.md](docs/lead-sharing.md).
 - **Commission:** what each person has earned from paid or sent invoices, with split sales, better rates and bonuses, for a director to agree and give to payroll. Never shared by team sync. See [commission.md](docs/commission.md).
 - **Customers who might leave:** who's gone quiet, complained, scored you low or given notice, and why it thinks so. See [commission.md](docs/commission.md#customers-who-might-leave).
-- **Sales territories:** give postcodes or places to people, and new leads go to whoever covers them. See [territories.md](docs/territories.md).
+- **Sales territories:** give postcodes, states or towns to people, and new leads go to whoever covers them. See [territories.md](docs/territories.md).
 - **Contracts:** write them from your own clauses, lock a version, sign on screen, in the customer portal (experimental) or on paper, and be told before one renews. A change made after signing shows. See [contracts.md](docs/contracts.md).
 - **Hiring:** a page to apply on, applications scored side by side, interviews, letters to start from, and a new starter's checklist when you hire. Applications are never shared by team sync, and are deleted when their time is up. See [recruitment.md](docs/recruitment.md).
 - **Documents:** small files kept in Biscuit CRM and links to the rest in your own storage, with older versions and a warning before something runs out. See [documents-and-handbook.md](docs/documents-and-handbook.md).
-- **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
+- **People:** leave requests and approvals with real balances and your country's public holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
   - **Goals:** the company's, each team's, and where people's own fit in. See [goals.md](docs/goals.md).
   - **How work flows:** write the steps and who does them, and Biscuit CRM draws it. See [how-work-flows.md](docs/how-work-flows.md).
@@ -147,9 +156,9 @@ Most of it was tested with made-up data, and a lot of it only by one person. The
 - **Scam protection:** all of it runs in the browser. See [scam-protection.md](docs/scam-protection.md).
   - **Payments:** a supplier's new or changed bank details are held until someone confirms them with the supplier. You can ask for two people, so nobody can do both.
   - **Scam check:** look over a saved email or a pasted message for fake senders, lookalike domains, misleading links and risky files.
-  - **Calls:** quick questions and advice when a call feels wrong, with optional listening that only works where speech stays on the computer.
+  - **Calls:** quick questions and advice when a call feels wrong, with optional listening that only works where speech stays on the computer, and a report to send afterwards.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
-  - **Ring back, campaigns and figures:** missed callers with a time to ring them by, lists to ring one after another with a script and UK sales-call checks, and what calls lead to. See [telephony.md](docs/telephony.md).
+  - **Ring back, campaigns and figures:** missed callers with a time to ring them by, lists to ring one after another with a script and a reminder to check the do-not-call list, and what calls lead to. See [telephony.md](docs/telephony.md).
   - **Phone system:** Biscuit CRM answers your own number: a welcome, a menu, people's phones in turn, voicemail and two-way texts. Uses your own Twilio account, which charges you. See [phone-system.md](docs/phone-system.md).
   - **Before you ring:** what to be careful about, what was promised, what's open and what to ask, on their record and beside the call.
   - **After the call:** suggested changes to the customer's record from what was said, saved one at a time when you agree.
@@ -294,7 +303,8 @@ What has actually been proven, and how. Updated for every release.
 - Ring back, calling campaigns and call figures: automated tests, plus the whole journey in Chrome on a production build with the sample business and made-up incoming calls (27 December 2026). Not yet with a real phone system, or two people sharing a campaign.
 - Phone system: automated tests that sign requests the way Twilio does, checked against Twilio's own published example, plus set-up, a menu, a voicemail, texts both ways and a call out, in Chrome on a production build with a stand-in for Twilio (29 December 2026). Not yet with a real Twilio account or a real call.
 - Call Intelligence: automated tests, including sharing and un-sharing between two devices, plus the whole journey in Chromium on a production build with the sample business (27 December 2026): a call written down and marked, prompts shown, a recording made with each person on their own side and read back, and a transcript brought in. On the live site the same day, Chrome on Linux wrote down a made-up call between two computer voices nearly word for word, each side under the right name. Not yet with real people and a microphone, in Edge, or with the browser's own AI.
-- Scam protection: automated tests, including hostile emails, plus a run in Chromium on a production build with the sample business (27 December 2026). Eight made-up scam emails all got strong warnings and eight ordinary ones didn’t, and a payment file was read back correctly by a separate Standard 18 check. 18 real emails from different senders got no strong warnings, and three got a mild one. Not yet tried on real scam emails, or with a payment file uploaded to a bank. **Listening on calls is experimental:** in Chrome 159 on Windows, a computer-voiced scam call set off four warnings and an ordinary one none. The sound was fed straight in, so a real call, a microphone and Edge are still to try. In Chrome on Linux it gave no words that afternoon; speech recognition itself worked there once its download had finished, but listening hasn't been tried again.
+- What a company outside the UK sees: an automated browser goes round every screen as an Australian company and finds nothing that's only British (1 January 2027, made-up data). No real business outside the UK has tried it yet.
+- Scam protection: the warnings during a call were tried between two real phones, with Chrome listening, on the live site (31 December 2026), and all five were heard. Automated tests, including hostile emails, plus a run in Chromium on a production build with the sample business (27 December 2026). Eight made-up scam emails all got strong warnings and eight ordinary ones didn’t, and a payment file was read back correctly by a separate Standard 18 check. 18 real emails from different senders got no strong warnings, and three got a mild one. Not yet tried on real scam emails, or with a payment file uploaded to a bank. **Listening on calls is experimental:** in Chrome 159 on Windows, a computer-voiced scam call set off four warnings and an ordinary one none. The sound was fed straight in, so a real call, a microphone and Edge are still to try. In Chrome on Linux it gave no words that afternoon; speech recognition itself worked there once its download had finished, but listening hasn't been tried again.
 - Encrypted backups: automated tests, including tampering and opening one without Biscuit CRM, plus the whole journey in Chromium on a production build (27 December 2026): turned on, backed up to a folder, browser wiped, and everything restored with only the recovery key. The same journey passed on an Apache WebDAV server, and on real Google Drive and OneDrive accounts (live site, made-up data): nothing readable in the stored file, the wrong passphrase refused, every record back in an emptied browser with only the recovery key, and no new customers copied to the Google Sheet. Not yet restored on a second computer.
 
 **Not yet** (the longer list is in [what's left to build](docs/whats-left.md)):

@@ -6,6 +6,7 @@
 // figures, no names from the records. Its answer is checked like anything typed.
 // Quick actions and emails use it for wording too (quickAi.ts).
 
+import { inUK, taxWord } from './country';
 import { SALES_TOPICS, SalesTopic } from './askSales';
 import { KIND_CODES, KIND_WORDS, Question, readPeriod, Records, TOPICS } from './ask';
 
@@ -39,8 +40,8 @@ export async function askBrowser(system: string, text: string, o: { schema?: obj
 
 const PERIODS = ['none', 'today', 'this week', 'last week', 'this month', 'last month', 'this quarter', 'last quarter', 'this year', 'last year', 'this tax year', 'last tax year'];
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['topic', 'period', 'kind'], properties: { topic: { type: 'string', enum: [...TOPICS.filter((t) => t !== 'customer' && t !== 'supplier'), 'none'] }, period: { type: 'string', enum: PERIODS }, kind: { type: 'string', enum: ['none', ...KIND_CODES] } } };
-const ABOUT = `You sort questions a small business owner asks about their money. Reply with JSON only. Never answer the question.
-topic: owed (money customers owe the business), late (customers' overdue invoices), bills (money the business owes), sales (income), costs (spending), profit (profit or loss), customers (who the best customers are), biggest_costs (what costs the most), bank (money in the bank now), cash (whether money will run out later), vat (VAT due), hmrc (everything owed to HMRC now: PAYE, CIS and VAT), none (anything else, including advice).
+const about = () => `You sort questions a small business owner asks about their money. Reply with JSON only. Never answer the question.
+topic: owed (money customers owe the business), late (customers' overdue invoices), bills (money the business owes), sales (income), costs (spending), profit (profit or loss), customers (who the best customers are), biggest_costs (what costs the most), bank (money in the bank now), cash (whether money will run out later), vat (${taxWord()} due), ${inUK() ? 'hmrc (everything owed to HMRC now: PAYE, CIS and VAT), ' : ''}none (anything else, including advice).
 period: the time asked about, or none.
 kind: only for costs, one of ${KIND_WORDS}, or none.`;
 
@@ -50,7 +51,7 @@ export async function understandWithAi(question: string, r: Pick<Records, 'today
   if (!m) return null;
   let s: Session | undefined;
   try {
-    s = await m.create({ ...LANGUAGE, initialPrompts: [{ role: 'system', content: ABOUT }], signal });
+    s = await m.create({ ...LANGUAGE, initialPrompts: [{ role: 'system', content: about() }], signal });
     const said = JSON.parse(await s.prompt(question.slice(0, 300), { responseConstraint: SCHEMA, signal }));
     if (!TOPICS.includes(said?.topic) || said.topic === 'customer' || said.topic === 'supplier') return null;
     const period = PERIODS.includes(said.period) && said.period !== 'none' ? said.period : '';

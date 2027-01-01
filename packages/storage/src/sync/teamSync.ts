@@ -62,7 +62,7 @@ import { followOutsideForms } from '../outsideFormStore';
 import { followKept, settleKept } from '../keptStore';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
 import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
-import { LEGACY_SPACELESS_UNTIL } from './signedFileStore';
+import { doubtedFiles, LEGACY_SPACELESS_UNTIL } from './signedFileStore';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
@@ -570,6 +570,8 @@ export interface TeamSyncStatus {
   lastReceived: { count: number; at: string } | null;
   /** This computer's own change files that had been deleted or altered in the shared folder, and were put back. */
   lastMended?: { count: number; at: string } | null;
+  /** Change files that couldn't be trusted, so nothing in them was used. `names`: whose computers they say they're from. */
+  leftOut?: { count: number; names: string[] } | null;
   /** Colleagues' computers whose oldest files in a shared folder only they can replace, and whether it's too late to read them. */
   oldFiles?: { by: string; expired: boolean }[];
   error: string | null;
@@ -591,7 +593,7 @@ export interface TeamSyncStatus {
 }
 
 let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, stopped: null, conflicts: [], ledger: null, vat: null, details: null };
-let failures = 0;
+let failures = 0, refusedFiles = 0;
 let detailsChoice: 'team' | 'mine' | undefined;
 const listeners = new Set<(s: TeamSyncStatus) => void>();
 const emit = (patch: Partial<TeamSyncStatus>) => {
@@ -601,6 +603,11 @@ const emit = (patch: Partial<TeamSyncStatus>) => {
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale());
 const changeCount = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
 
+/** Said on the Team sync screen when some files couldn't be trusted. */
+export function leftOutText({ count, names }: { count: number; names: string[] }): string {
+  const one = count === 1, who = names.length ? ` ${one ? 'It says it’s' : 'They say they’re'} from ${names.join(' and ')}’s computer.` : '';
+  return `${one ? 'A change file' : `${count} change files`} in the team folder can’t be trusted, so nothing in ${one ? 'it' : 'them'} was used.${who} ${one ? 'It may not have' : 'They may not have'} finished copying. If this is still here tomorrow, somebody may have changed ${one ? 'it' : 'them'}: check who can write to the folder.`;
+}
 /** What to do about colleagues' oldest files, in words. Empty if there are none. */
 export function oldFilesText(files: TeamSyncStatus['oldFiles']): string {
   if (!files?.length) return '';
@@ -1028,6 +1035,10 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const errors = Object.values(whole.errors).filter((e) => !(lost && money && e === money.report.errors[money.place.spaceId])), nameOf = (e: StorageError) => ({ provider: s.provider, spaceName: sides.find((x) => Object.values(x.report.errors).includes(e))?.place.spaceName ?? s.spaceName });
       const slowDown = errors.find((e) => e.kind === 'quota');
       if (slowDown) pause = { key: stateKey(s), until: Date.now() + Math.min(slowDown.retryAfterMs ?? 0, LONGEST_WAIT_MS) };
+      // This computer's own are put back (mend), and said so. Ones the engine refused are only seen once, so they're remembered until the page closes.
+      const doubted = s.provider === 'folder' || s.provider === 'webdav' ? sides.flatMap((x) => doubtedFiles(x.place.spaceId)).filter((d) => d.deviceId !== engine.deviceId) : [];
+      refusedFiles += whole.rejectedBatches.length;
+      const leftOut = { count: doubted.length + refusedFiles, names: [...new Set(doubted.flatMap((d) => d.by ?? []))] };
       const at = new Date().toISOString();
       const pushed = Object.values(whole.pushed).reduce((a, b) => a + b, 0);
       const received = applied.added + applied.updated + applied.removed;
@@ -1039,6 +1050,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
         ...(mended ? { lastMended: { count: mended, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
+        leftOut: leftOut.count ? leftOut : null,
         oldFiles: [...new Map((whole.old ?? []).map((o) => [o.deviceId, { by: o.by, expired: o.expired }])).values()],
         error: errors.length ? [...new Set(errors.map((e) => syncErrorText(e, nameOf(e))))].join(' ') : null,
         stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || Object.values(whole.pulled).some((n) => n > 0)))).map((e) => ({ text: syncErrorText(e, nameOf(e)), sure: e.kind === 'not_found' }))),

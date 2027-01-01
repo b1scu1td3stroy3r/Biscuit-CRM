@@ -1,6 +1,6 @@
 // packages/storage/src/scamReport.ts
 //
-// A scam call written up, ready for the person to report (UK). Biscuit CRM
+// A scam call written up, ready for the person to report. Who to is in countryHelp.ts. Biscuit CRM
 // doesn't send it: Report Fraud takes reports from people, on its website or by
 // phone, and has no published way for software to file one.
 // Checked 31 December 2026: reportfraud.police.uk/should-i-report-to-report-fraud
@@ -27,9 +27,6 @@ export interface ScamCall {
   lost: Lost[];
   business?: string;
 }
-
-export const REPORT_FRAUD = 'https://www.reportfraud.police.uk/reporting-a-fraud/';
-export const ICO_BREACH = 'https://ico.org.uk/for-organisations/report-a-breach/';
 
 const digits = (n?: string) => (n || '').replace(/[^\d+]/g, '');
 /** What to text to 7726. Not for a number on a customer's record: that could get a real customer blocked. */

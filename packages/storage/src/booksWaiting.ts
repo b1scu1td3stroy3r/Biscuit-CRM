@@ -175,7 +175,8 @@ const inWords = ({ entries, bill: _b, needs: _n, ...w }: Found, like?: ReturnTyp
   return { ...w, lines: written(entries ?? []), vat: vatIn(entries ?? []), ...said };
 };
 
-const leftOut = async (): Promise<string[]> => { const v = (await db.settings.get(LEFT_OUT))?.value; return Array.isArray(v) ? v : []; };
+/** What somebody's said to leave alone. */
+export const leftOut = async (): Promise<string[]> => { const v = (await db.settings.get(LEFT_OUT))?.value; return Array.isArray(v) ? v : []; };
 
 /** What isn't in the books. Null if this computer can't tell. `left`: what somebody has said to leave out. */
 export async function booksWaiting(now = Date.now()): Promise<{ waiting: Waiting[]; left: Waiting[]; basis: 'invoice' | 'cash' } | null> {

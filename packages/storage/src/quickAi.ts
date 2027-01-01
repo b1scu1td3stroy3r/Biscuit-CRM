@@ -7,7 +7,7 @@
 import { askBrowser } from './askAi';
 import { blank, FACT_KINDS, FACTS, factLabel, MAX_TEXT, namesIn, nameKey, parse, QuickError, show, Values } from './quickActions';
 
-const HOUSE = 'You help a small UK business write to its customers. Use plain, friendly British English. Be brief. Never invent prices, dates, promises, names or facts.';
+const HOUSE = 'You help a small business write to its customers. Use plain, friendly British English. Be brief. Never invent prices, dates, promises, names or facts.';
 const NO_ANSWER = 'Your browser’s AI didn’t answer. Try again, or write it yourself.';
 const tidy = (s: string) => s.replace(/^```[a-z]*\n?|\n?```$/g, '').replace(/\r/g, '').trim().slice(0, MAX_TEXT);
 

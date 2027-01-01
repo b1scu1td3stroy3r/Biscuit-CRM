@@ -1,6 +1,6 @@
 'use client';
 
-import { dayHere } from '../packages/storage/src/country';
+import { dayHere, inUK } from '../packages/storage/src/country';
 import { webLink } from '../lib/webLink';
 import { canDecide } from '../packages/storage/src/leave';
 import { loadStructure } from '../packages/storage/src/approvals';
@@ -582,7 +582,7 @@ export default function EmployeeHub({
             <ClipboardCheck className="w-4 h-4" /> Hiring, starters & compliance
           </button>
         )}
-        {isMhraEnabled && (
+        {isMhraEnabled && inUK() && (
           <button aria-pressed={activeTab === 'compliance'}
             onClick={() => setActiveTab('compliance')}
             className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
@@ -1091,7 +1091,7 @@ export default function EmployeeHub({
       )}
 
       {/* Tab: Pharma / MHRA Compliance Matrix (Opt-in only) */}
-      {activeTab === 'compliance' && isMhraEnabled && (
+      {activeTab === 'compliance' && isMhraEnabled && inUK() && (
         <div className="space-y-6">
           <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/40">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-800">

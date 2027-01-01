@@ -39,7 +39,7 @@ export const STRUCTURED_DATA = {
   image: `${SITE_URL}/opengraph-image.png`,
   screenshot: `${SITE_URL}/front/customers.webp`,
   isAccessibleForFree: true,
-  featureList: ['Quotes and invoices', 'Accounts and VAT', 'CIS statements', 'Bank statement matching', 'Stock and purchasing', 'Jobs and hire', 'A till', 'Email marketing', 'Customer service tickets', 'Website forms, booking and live chat', 'Rota, leave and training', 'Projects and boards', 'Import from Xero and QuickBooks'],
+  featureList: ['Quotes and invoices', 'Accounts and VAT', 'CIS statements', 'Bank statement matching', 'Stock and purchasing', 'Jobs and hire', 'A till', 'Email marketing', 'Customer service tickets', 'Website forms, booking and live chat', 'Rota, leave and training', 'Projects and boards', 'Card and PayPal links on invoices', 'Call notes and scam call checks', 'Import from Xero and QuickBooks'],
   license: 'https://opensource.org/license/mit',
   sameAs: [REPO, SOURCEFORGE_URL],
   author: { '@type': 'Person', name: MAINTAINER, url: `${SITE_URL}/about`, sameAs: ['https://github.com/b1scu1td3stroy3r'] },

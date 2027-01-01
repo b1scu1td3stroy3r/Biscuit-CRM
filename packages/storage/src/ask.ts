@@ -164,7 +164,7 @@ export function answer(q: Question, r: Records): Answer {
     case 'owed': {
       const by = new Map<string, number>(); for (const i of open) add(by, i.customerName, balance(i));
       const rows = top(by), late = open.filter((i) => daysOverdue(i, r.today) > 0).reduce((t, i) => t + balance(i), 0) / 100;
-      return rows.length ? { text: `You’re owed ${gbp(sum(rows))}. ${rows.length === 1 ? `All of it by ${rows[0][0]}.` : `${rows[0][0]} owes the most: ${gbp(rows[0][1])}.`} ${late ? `${gbp(late)} is overdue.` : 'None of it is overdue.'}`, rows, note: 'Unpaid invoices today, with any VAT.', open: 'invoices' } : { text: 'Nobody owes you anything on an issued invoice.', rows: [], open: 'invoices' };
+      return rows.length ? { text: `You’re owed ${gbp(sum(rows))}. ${rows.length === 1 ? `All of it by ${rows[0][0]}.` : `${rows[0][0]} owes the most: ${gbp(rows[0][1])}.`} ${late ? `${gbp(late)} is overdue.` : 'None of it is overdue.'}`, rows, note: `Unpaid invoices today, with any ${taxWord()}.`, open: 'invoices' } : { text: 'Nobody owes you anything on an issued invoice.', rows: [], open: 'invoices' };
     }
     case 'late': {
       const late = open.map((i) => ({ i, d: daysOverdue(i, r.today) })).filter((x) => x.d > 0).sort((a, b) => b.d - a.d);
@@ -204,7 +204,7 @@ export function answer(q: Question, r: Records): Answer {
       const owed = mine.filter(isOpen).reduce((t, i) => t + balance(i), 0) / 100, late = mine.filter((i) => isOpen(i) && daysOverdue(i, r.today) > 0).reduce((t, i) => t + balance(i), 0) / 100;
       const invoiced = mine.filter((i) => inPeriod(i.issueDate)).reduce((t, i) => t + pence(invoiceTotals(i).gross * i.fxRate), 0) / 100;
       const paid = mine.flatMap((i) => i.payments).filter((x) => x.method !== CREDIT_METHOD && inPeriod(x.date)).reduce((t, x) => t + pence(x.amountGBP), 0) / 100;
-      return { text: `${name} ${owed ? `owes you ${gbp(owed)}${late ? `, and ${gbp(late)} of it is overdue` : ', none of it overdue'}` : 'doesn’t owe you anything'}.`, rows: [[`Invoiced ${p.label}`, invoiced], [`Paid ${p.label}`, paid], ['Owed today', owed]], note: 'With any VAT.', open: 'invoices' };
+      return { text: `${name} ${owed ? `owes you ${gbp(owed)}${late ? `, and ${gbp(late)} of it is overdue` : ', none of it overdue'}` : 'doesn’t owe you anything'}.`, rows: [[`Invoiced ${p.label}`, invoiced], [`Paid ${p.label}`, paid], ['Owed today', owed]], note: `With any ${taxWord()}.`, open: 'invoices' };
     }
     case 'supplier': {
       const name = q.names![0], mine = r.bills.filter((b) => isBill(b) && b.counterparty === name);

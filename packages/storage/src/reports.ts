@@ -7,7 +7,7 @@ import { locale } from './country';
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { addDays } from './invoicing';
-import { accountCode } from './vat';
+import { accountCode, sayAccount } from './vat';
 
 export interface Column { label: string; from: string; to: string }
 export interface ReportRow { kind: 'heading' | 'account' | 'total'; label: string; code?: string; values: number[] }
@@ -58,7 +58,7 @@ function section(label: string, data: Map<string, { account: string; values: num
   const mine = [...data].filter(([code, r]) => test.test(code) && r.values.some((v) => v !== 0)).sort(([a], [b]) => a.localeCompare(b));
   const total = Array.from({ length: n }, (_, i) => mine.reduce((t, [, r]) => t + sign * r.values[i], 0));
   if (!mine.length) return { rows: [], total };
-  return { total, rows: [{ kind: 'heading', label, values: [] }, ...mine.map(([code, r]): ReportRow => ({ kind: 'account', label: r.account.replace(/^\s*\d+\s*/, ''), code, values: pounds(r.values.map((v) => sign * v)) })), { kind: 'total', label: `Total ${label.toLowerCase()}`, values: pounds(total) }] };
+  return { total, rows: [{ kind: 'heading', label, values: [] }, ...mine.map(([code, r]): ReportRow => ({ kind: 'account', label: sayAccount(r.account).replace(/^\s*\d+\s*/, ''), code, values: pounds(r.values.map((v) => sign * v)) })), { kind: 'total', label: `Total ${label.toLowerCase()}`, values: pounds(total) }] };
 }
 const less = (a: number[], b: number[]) => a.map((x, i) => x - b[i]);
 

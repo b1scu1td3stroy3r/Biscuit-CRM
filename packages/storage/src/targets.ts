@@ -6,6 +6,7 @@
 // raised without one, or an invoice sent for something with neither. Editing a
 // customer never counts as a sale. Targets start again each day, week or month.
 
+import { taxWord } from './country';
 import type { CallLog, Contact, CustomerTicket, EmployeeProfile, ITTicket, KPIHorizon, KPIMetric, TeamKPI } from './db';
 import { workingDays } from './leave';
 import { Invoice, invoiceTotals } from './invoicing';
@@ -22,7 +23,7 @@ export interface Sale { on: string; value: number; contactId?: number; who: stri
 /** What Biscuit can count by itself. Anything else says so instead of showing nought. */
 export const METRICS: Partial<Record<KPIMetric, { label: string; unit: string; money?: boolean }>> = {
   deals_closed: { label: 'Sales won', unit: 'sales' },
-  revenue_booked: { label: 'Value of sales won, before VAT', unit: '', money: true },
+  revenue_booked: { get label() { return `Value of sales won, before ${taxWord()}`; }, unit: '', money: true },
   calls_logged: { label: 'Calls logged, in and out', unit: 'calls' },
   outbound_dials: { label: 'Calls made', unit: 'calls' },
   decision_makers_spoken: { label: 'Calls that reached a decision maker', unit: 'calls' },

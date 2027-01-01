@@ -15,7 +15,7 @@ import { autoPlan, cantCharge, cardName, chargeCard, endRepeat, linkThatKeepsCar
 import { Invoice, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
 import ConsumerSub, { SendForMe } from './ConsumerSub';
 import { VAT_CODES, chargesTax, codesFor } from '../packages/storage/src/vat';
-import { home, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -121,7 +121,7 @@ function CardRow({ r, invoices, stripe, busy, act, onPaid }: { r: RecurringInvoi
 
 function Form({ was, contacts, settings, onClose }: { was: RecurringInvoice | null; contacts: Contact[]; settings: InvoiceSettings; onClose: () => void }) {
   const starting = (id: string) => startingVat(settings.company, contacts.find((c) => String(c.id) === id)), line = (id = ''): InvoiceLine => ({ description: '', quantity: 1, unitPrice: 0, vatCode: starting(id) });
-  const [f, setF] = useState({ contactId: was?.contactId != null ? String(was.contactId) : '', lines: was?.lines ?? [line()], every: String(was?.every ?? 1), unit: was?.unit ?? ('month' as Unit), start: was?.start ?? today(), end: was?.end ?? '', terms: String(was?.termsDays ?? settings.termsDays), buyer: was?.buyer ?? ('' as '' | 'business' | 'consumer'), rules: was?.rules ?? (was?.made ? ('none' as const) : ('page' as 'page' | 'none')) });
+  const [f, setF] = useState({ contactId: was?.contactId != null ? String(was.contactId) : '', lines: was?.lines ?? [line()], every: String(was?.every ?? 1), unit: was?.unit ?? ('month' as Unit), start: was?.start ?? today(), end: was?.end ?? '', terms: String(was?.termsDays ?? settings.termsDays), buyer: was?.buyer ?? ('' as '' | 'business' | 'consumer'), rules: was?.rules ?? (was?.made || !ukTax() ? ('none' as const) : ('page' as 'page' | 'none')) });
   const page = f.buyer === 'consumer' && f.rules === 'page';
   const [error, setError] = useState('');
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
@@ -146,7 +146,8 @@ function Form({ was, contacts, settings, onClose }: { was: RecurringInvoice | nu
         <label className={label}>Stop after (optional)<input type="date" className={input} value={f.end} onChange={(e) => set({ end: e.target.value })} /></label></>}
         <label className={label}>Who’s buying<select className={input} value={f.buyer} onChange={(e) => set({ buyer: e.target.value as typeof f.buyer })}><option value="">Not said</option><option value="business">A business, charity or other organisation</option><option value="consumer">A person, for themselves</option></select></label>
       </div>
-      {f.buyer === 'consumer' && <div role="note" className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs text-amber-100">
+      {f.buyer === 'consumer' && !ukTax() && <p role="note" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs text-amber-100">Many countries have rules about subscriptions sold to people, such as what you tell them first and how they stop. Biscuit CRM only knows the UK’s, so check your own.</p>}
+      {f.buyer === 'consumer' && ukTax() && <div role="note" className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs text-amber-100">
         <p>From 1 January 2027, subscriptions sold to people have UK rules: what you tell them first, reminders, time to change their mind, and an easy way to end it.</p>
         <label className="flex items-start gap-2"><input type="radio" name="rules" className="mt-0.5" checked={f.rules === 'page'} onChange={() => set({ rules: 'page' })} /><span><b>They’ll subscribe on a page of their own.</b> For a service at one price, with no trial and no minimum time. Biscuit CRM writes the page and the emails, and billing starts the day they subscribe.</span></label>
         <label className="flex items-start gap-2"><input type="radio" name="rules" className="mt-0.5" checked={f.rules === 'none'} onChange={() => set({ rules: 'none' })} /><span><b>The rules don’t cover this one.</b> They agreed before 2027, say, or it’s childcare, rent or something else the rules leave out. It’s up to you to check that they do.</span></label>

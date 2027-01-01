@@ -235,7 +235,7 @@ export function creditNoteEmail(n: CreditNote, company: Pick<CompanyDetails, 'na
     subject: `Credit note ${n.creditNoteNumber}${us ? ` from ${us}` : ''}`,
     text: [
       `Hello ${n.customerName},`, '',
-      `Credit note ${n.creditNoteNumber} is attached. It’s for ${total} including any VAT${n.invoiceNumber ? `, against invoice ${n.invoiceNumber}` : ''}.`,
+      `Credit note ${n.creditNoteNumber} is attached. It’s for ${total} including any ${taxWord()}${n.invoiceNumber ? `, against invoice ${n.invoiceNumber}` : ''}.`,
       ...(off > 0 ? [`${formatMoney(off, home())} has come off what you owe.`] : []),
       ...(n.refundDue ? [`${formatMoney(n.refundDue, home())} is to be refunded to you.`] : []),
       '', 'Kind regards,', ...(us ? [us] : []),

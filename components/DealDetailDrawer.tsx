@@ -2,7 +2,7 @@
 
 import { ukTax } from '../packages/storage/src/homeCurrency';
 import { chargesTax, codesFor, taxLabel, usualCode } from '../packages/storage/src/vat';
-import { locale } from '../packages/storage/src/country';
+import { locale, inUK } from '../packages/storage/src/country';
 import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
@@ -409,7 +409,7 @@ export default function DealDetailDrawer({
                       <ContactPaste key={`${contact.id}-paste`} contact={contact} onSaved={onContactUpdated} />
                       <MessageThem key={`${contact.id}-chat`} contact={contact} me={currentUser || 'Someone'} />
                       <CustomerEmails key={`${contact.id}-mail`} contact={contact} by={currentUser || 'Someone'} />
-                      <CompanyCard key={`${contact.id}-company`} contact={contact} by={currentUser || 'Someone'} onSaved={onContactUpdated} />
+                      {inUK() && <CompanyCard key={`${contact.id}-company`} contact={contact} by={currentUser || 'Someone'} onSaved={onContactUpdated} />}
 
                       <div>
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">

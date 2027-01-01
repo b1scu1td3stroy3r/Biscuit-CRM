@@ -4,6 +4,7 @@
 // and business miles in their own vehicle. Pure rules; saving, approval and
 // repayment are in expenseStore.ts.
 
+import { taxWord } from './country';
 import type { JournalEntry } from './db';
 import { bought, buyCode, ACCOUNTS, rateFor, splitNet, VatCode } from './vat';
 import { ownTax } from './taxRates';
@@ -133,7 +134,7 @@ export function lineProblem(l: ExpenseLine, today: string): string | null {
   if (l.kind === 'mileage') return Number(l.miles) > 0 && Number(l.miles) <= 2000 ? null : `${what} needs the number of miles, up to 2,000 for one journey.`;
   if (!(pence(l.gross) > 0)) return `${what} needs an amount.`;
   // VAT is at most a sixth of a VAT-inclusive price. A penny or two either way is the shop's rounding.
-  if (pence(l.vat ?? 0) < 0 || pence(l.vat ?? 0) > pence(l.gross) / 6 + 2) return `The VAT on ${what} is more than 20% VAT would be. Check the receipt.`;
+  if (pence(l.vat ?? 0) < 0 || pence(l.vat ?? 0) > (ukTax() ? pence(l.gross) / 6 + 2 : pence(l.gross) / 2)) return ukTax() ? `The VAT on ${what} is more than 20% VAT would be. Check the receipt.` : `The ${taxWord()} on ${what} is more than half of it. Check the receipt.`;
   return null;
 }
 

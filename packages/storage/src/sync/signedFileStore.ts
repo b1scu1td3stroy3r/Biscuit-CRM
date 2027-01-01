@@ -79,6 +79,12 @@ export const LEGACY_SPACELESS_UNTIL = Date.parse('2027-03-27T00:00:00Z');
 
 export interface SpaceDevice { deviceId: string; fp: string; actor?: string; createdAt: string }
 
+/** A change file that doesn't match the computer it says it's from: changed by somebody, forged, or not finished copying. */
+export interface Doubted { deviceId: string; by?: string }
+const doubtedIn = new Map<string, Doubted[]>();
+/** The ones found the last time a space was listed, for the Team sync screen. */
+export const doubtedFiles = (spaceId: string): Doubted[] => doubtedIn.get(spaceId) ?? [];
+
 export class SignedFileStore implements ChangeLogStore, SpaceFiles {
   private readonly keys = new Map<string, Map<string, KeyFile>>(); // space → device → key
   private readonly verified: CheckedFiles; // space/name@version, by whose key → result
@@ -165,7 +171,7 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
       const items = await this.fs.list(this.dir(spaceId));
       if (!items) return fail('not_found', 'That space no longer exists.');
       const keys = await this.loadKeys(spaceId);
-      const files: { deviceId: string; seq: number; space: 'here' | 'unsaid'; author: string; by?: string }[] = [];
+      const files: { deviceId: string; seq: number; space: 'here' | 'unsaid'; author: string; by?: string }[] = [], doubted: Doubted[] = [];
       await eachAtOnce(items, async (i) => {
         const m = !i.folder ? BATCH.exec(i.name) : null;
         if (!m || Number(m[2]) < 1) return;
@@ -180,8 +186,10 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
           if (c.ok && this.fresh.size < MOST_FRESH) this.fresh.set(`${spaceId}/${i.name}`, { fp: key.fp, c });
           if (!c.ok) console.warn(`Biscuit: ${spaceId}/${i.name} ${c.why}, so it was ignored.`);
         }
-        if (result !== 'no') files.push({ deviceId: m[1], seq: Number(m[2]), space: result, author: author(key), by: key.actor });
+        if (result === 'no') doubted.push({ deviceId: m[1], by: key.actor });
+        else files.push({ deviceId: m[1], seq: Number(m[2]), space: result, author: author(key), by: key.actor });
       });
+      doubtedIn.set(spaceId, doubted);
       const from = new Map<string, number>();
       for (const x of files) if (x.space === 'here') from.set(x.deviceId, Math.min(x.seq, from.get(x.deviceId) ?? Infinity));
       this.saysFrom.set(spaceId, from);

@@ -10,7 +10,7 @@
 import { cleanBooking } from './booking';
 import { type Automation, type Condition, MAX_STEPS, type Step, STOPS, TRIGGERS } from './automation';
 import { type BusinessStructure, normaliseStructure } from './businessStructure';
-import { clockHere } from './country';
+import { clockHere, inUK } from './country';
 import type { CustomerGroup, Rule } from './customerGroups';
 import { ruleProblem } from './customerGroups';
 import { cleanFunnel, type PublicFunnel } from './funnels';
@@ -293,7 +293,7 @@ export function rebrand(s: SetupFile, b: Brand): { parts: SetupParts; swapped: n
 
 /** The details at the foot of the website. Only what this business has already said about itself. */
 export const detailsFor = (d: Pick<Details, 'name' | 'address' | 'email' | 'phone' | 'vat' | 'companyNumber'>, b: Brand): Details =>
-  ({ ...d, name: d.name || b.name, legal: b.legal, owner: '', place: b.legal === 'company' ? 'England and Wales' : '', office: b.legal === 'company' ? d.address : '', charity: '', addressOk: false });
+  ({ ...d, name: d.name || b.name, legal: b.legal, owner: '', place: b.legal === 'company' && inUK() ? 'England and Wales' : '', office: b.legal === 'company' ? d.address : '', charity: '', addressOk: false });
 
 // ------------------------------------------------------------ things to look at
 

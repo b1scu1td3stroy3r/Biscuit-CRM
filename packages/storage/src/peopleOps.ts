@@ -15,6 +15,7 @@
 // - Leavers get a final payslip with any untaken holiday paid, and a P45.
 // Biscuit records that these were done; it doesn't give legal advice.
 
+import { inUK } from './country';
 import type { LeaveRequest } from './db';
 import { addDays, daysBetween, ukDate } from './invoicing';
 import { leaveBalance, LeaveEmployee, LeaveSettings } from './leave';
@@ -55,9 +56,9 @@ export interface PeopleChecklist {
 
 export const ONBOARDING_TEMPLATE: TemplateStep[] = [
   { key: 'rtw', label: 'Right to work checked and copy kept', owner: 'HR', offsetDays: -1, required: true, help: 'Before they start. Note the date and method; set a follow-up in Compliance if their permission is time-limited.' },
-  { key: 'contract', label: 'Written statement of terms (contract) sent and signed', owner: 'HR', offsetDays: 0, required: true, help: 'Due on or before day one.' },
-  { key: 'payroll', label: 'Payroll set up (starter checklist or P45, bank details, tax code)', owner: 'Finance', offsetDays: 0, required: true },
-  { key: 'pension', label: 'Pension auto-enrolment assessed', owner: 'Finance', offsetDays: 0, required: true },
+  { key: 'contract', label: 'Written statement of terms (contract) sent and signed', owner: 'HR', offsetDays: 0, required: true, get help() { return inUK() ? 'Due on or before day one.' : 'Check when your own law says it’s due.'; } },
+  { key: 'payroll', get label() { return inUK() ? 'Payroll set up (starter checklist or P45, bank details, tax code)' : 'Payroll set up (bank details and tax forms)'; }, owner: 'Finance', offsetDays: 0, required: true },
+  { key: 'pension', get label() { return inUK() ? 'Pension auto-enrolment assessed' : 'Pension or retirement plan set up, if you have to'; }, owner: 'Finance', offsetDays: 0, required: true },
   { key: 'accounts', label: 'Work account created (Google Workspace or Microsoft 365) and shared Biscuit CRM space opened to them', owner: 'IT', offsetDays: -2, required: true },
   { key: 'equipment', label: 'Laptop, phone and other equipment issued', owner: 'IT', offsetDays: -1, required: false },
   { key: 'manager', label: 'Manager and department set in the org chart', owner: 'HR', offsetDays: 0, required: true },
@@ -73,9 +74,9 @@ export const OFFBOARDING_TEMPLATE: TemplateStep[] = [
   { key: 'holiday', label: 'Untaken holiday worked out for final pay', owner: 'HR', offsetDays: -5, required: true },
   { key: 'equipment', label: 'Equipment returned', owner: 'IT', offsetDays: 0, required: true },
   { key: 'access', label: 'Work account suspended and removed from the shared Biscuit CRM space', owner: 'IT', offsetDays: 0, required: true, help: 'Biscuit CRM cannot do this for you: suspend the account in Google Admin or Microsoft 365 admin, and remove them from the shared folder or SharePoint site.' },
-  { key: 'finalpay', label: 'Final pay run (including holiday owed) and P45 issued', owner: 'Finance', offsetDays: 7, required: true },
+  { key: 'finalpay', get label() { return inUK() ? 'Final pay run (including holiday owed) and P45 issued' : 'Final pay run (including holiday owed) and leaving paperwork'; }, owner: 'Finance', offsetDays: 7, required: true },
   { key: 'exit', label: 'Exit conversation', owner: 'Manager', offsetDays: -2, required: false },
-  { key: 'records', label: 'Records kept for retention period, personal files tidied', owner: 'HR', offsetDays: 30, required: false, help: 'Right-to-work copies: keep for two years after employment ends.' },
+  { key: 'records', label: 'Records kept for retention period, personal files tidied', owner: 'HR', offsetDays: 30, required: false, get help() { return inUK() ? 'Right-to-work copies: keep for two years after employment ends.' : 'How long to keep them is up to your own country’s rules.'; } },
 ];
 
 export function buildChecklist(
@@ -127,7 +128,7 @@ export type ComplianceKind = 'right_to_work' | 'training' | 'dbs' | 'driving_lic
 export const COMPLIANCE_KINDS: { kind: ComplianceKind; label: string; warnDays: number }[] = [
   { kind: 'right_to_work', label: 'Right to work follow-up', warnDays: 60 },
   { kind: 'training', label: 'Training', warnDays: 30 },
-  { kind: 'dbs', label: 'DBS check', warnDays: 30 },
+  { kind: 'dbs', get label() { return inUK() ? 'DBS check' : 'Criminal record check'; }, warnDays: 30 },
   { kind: 'driving_licence', label: 'Driving licence check', warnDays: 30 },
   { kind: 'certificate', label: 'Certificate or qualification', warnDays: 30 },
   { kind: 'other', label: 'Other', warnDays: 30 },

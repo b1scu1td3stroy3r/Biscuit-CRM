@@ -4,7 +4,7 @@
 // to be right before it goes out. Pages are made in websitePages.ts and saved
 // in websiteStore.ts. No database here.
 
-import { locale } from './country';
+import { locale, here, inUK, taxWord } from './country';
 import { GAP } from './courses';
 import { webLink } from '../../../lib/webLink';
 
@@ -136,7 +136,8 @@ export function detailProblems(d: Details): string[] {
   need(d.name, d.legal === 'company' ? 'the company’s registered name' : 'your business name');
   if (NAMED[d.legal]) need(d.owner, NAMED[d.legal]);
   if (d.legal === 'company') {
-    if (!/^([a-z]{2}\d{6}|\d{8})$/i.test(d.companyNumber.trim())) out.push('Add your company number. It’s 8 characters, on your certificate and at Companies House.');
+    if (!inUK()) need(d.companyNumber, `your ${here().companyNumber.replace(/^Company number$/, 'company number')}`);
+    else if (!/^([a-z]{2}\d{6}|\d{8})$/i.test(d.companyNumber.trim())) out.push('Add your company number. It’s 8 characters, on your certificate and at Companies House.');
     need(d.place, 'where the company is registered');
     need(d.office, 'your registered office address');
   }
@@ -203,7 +204,7 @@ export function blockProblems(b: Block, pages: WebPage[], vat: boolean, w: World
     case 'news': case 'jobs': case 'events': return [];
     case 'hours': return b.items.some((i) => i.day.trim() && i.hours.trim()) ? (b.items.some((i) => !i.day.trim() !== !i.hours.trim()) ? [`${name} has a day with no hours. Put “Closed” if you are.`] : []) : [empty];
     case 'questions': return b.items.some((i) => i.q.trim()) ? (b.items.some((i) => !i.q.trim() !== !i.a.trim()) ? [`${name} has a question or an answer missing.`] : []) : [empty];
-    case 'services': return b.items.some((i) => i.name.trim()) ? [...(b.items.some((i) => !i.name.trim() && (i.text.trim() || i.price.trim())) ? [`${name} has one with no name.`] : []), ...(vat && !b.vat && b.items.some((i) => /\d/.test(i.price)) ? [`Say whether the prices in ${name} include VAT.`] : [])] : [empty];
+    case 'services': return b.items.some((i) => i.name.trim()) ? [...(b.items.some((i) => !i.name.trim() && (i.text.trim() || i.price.trim())) ? [`${name} has one with no name.`] : []), ...(vat && !b.vat && b.items.some((i) => /\d/.test(i.price)) ? [`Say whether the prices in ${name} include ${taxWord()}.`] : [])] : [empty];
     case 'quotes': { const said = b.items.filter((i) => i.text.trim()); return said.length ? (said.some((i) => !i.agreed) ? [`Tick that each person in ${name} agreed to it.`] : []) : [empty]; }
   }
 }

@@ -3,6 +3,8 @@
 // "Something feels off": quick questions during a call, what to say, and
 // optional listening that stays on this computer (packages/storage/src/callGuard.ts).
 
+import ReportTo from './ReportTo';
+import { helpHere } from '../packages/storage/src/countryHelp';
 import React, { useEffect, useRef, useState } from 'react';
 import { Ear, PhoneOff, ShieldAlert, Square, X } from 'lucide-react';
 import { callAdvice, CALL_QUESTIONS, downloadSpeech, Listener, Listening, listeningSupport, listenForScams } from '../packages/storage/src/callGuard';
@@ -26,6 +28,7 @@ interface Props {
 }
 
 export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber, number, callerName, onHungUp, onClose }: Props) {
+  const help = helpHere();
   const [typed, setTyped] = useState('');
   const [found, setFound] = useState<{ who: string; held?: string } | null>(null);
   useEffect(() => {
@@ -159,7 +162,7 @@ export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber,
               </ul>
               <p className="text-xs text-slate-300">
                 {numberHeld ? <>The number on their record is <strong className="font-mono text-white">{numberHeld}</strong>. </> : 'Find the number yourself, on an old bill or their website typed in by hand. '}
-                Don’t use one the caller gives you. For your bank, ring 159 or the number on your card.
+                Don’t use one the caller gives you. For your bank, ring {help.bank}.
               </p>
             </div>
           )}
@@ -167,10 +170,10 @@ export default function CallScamHelper({ who: knownWho, numberHeld: knownNumber,
         <details className="rounded-xl border border-slate-800 p-3">
           <summary className="cursor-pointer text-sm font-semibold text-slate-200">Already told them something, or paid?</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-300">
-            <li><strong>Paid or gave bank details:</strong> ring your bank straight away, on 159 or the number on your card.</li>
+            <li><strong>Paid or gave bank details:</strong> ring your bank straight away, on {help.bank}.</li>
             <li><strong>Gave a password or code:</strong> change that password now, and sign out everywhere.</li>
             <li><strong>Let them onto your computer:</strong> turn off its internet, then get IT to look before you use it again.</li>
-            <li><strong>Report it:</strong> Report Fraud on 0300 123 2040 (England, Wales and Northern Ireland), or Police Scotland on 101.</li>
+            {help.report.map((r) => <li key={r.text}><ReportTo to={r} /></li>)}
           </ul>
         </details>
 

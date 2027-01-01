@@ -5,12 +5,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { Copy, Download } from 'lucide-react';
-import { ICO_BREACH, LOST, Lost, REPORT_FRAUD, textFor7726, writeReport } from '../packages/storage/src/scamReport';
+import ReportTo from './ReportTo';
+import { helpHere } from '../packages/storage/src/countryHelp';
+import { inUK } from '../packages/storage/src/country';
+import { LOST, Lost, textFor7726, writeReport } from '../packages/storage/src/scamReport';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
 const LINK = 'font-semibold text-sky-300 underline', FIELD = 'mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm font-normal text-slate-100';
 
 export default function ScamReport({ at, number, matches, signs }: { at: Date; number?: string; matches?: string; signs: string[] }) {
+  const help = helpHere();
   const [lost, setLost] = useState<Lost[]>([]);
   const [claimed, setClaimed] = useState('');
   const [more, setMore] = useState('');
@@ -18,7 +22,7 @@ export default function ScamReport({ at, number, matches, signs }: { at: Date; n
   const [done, setDone] = useState('');
   useEffect(() => { loadInvoiceSettings().then((s) => setBusiness(s.company.name || '')).catch(() => {}); }, []);
 
-  const report = writeReport({ at, number, matches, signs, claimed, more, lost, business }), text = textFor7726({ number, matches }), got = (l: Lost) => lost.includes(l);
+  const report = writeReport({ at, number, matches, signs, claimed, more, lost, business }), text = inUK() ? textFor7726({ number, matches }) : null, got = (l: Lost) => lost.includes(l);
   const copy = (what: string, said: string) => navigator.clipboard.writeText(what).then(() => setDone(said), () => setDone('It couldn’t be copied. Select the words and copy them yourself.'));
   const download = () => {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([report], { type: 'text/plain;charset=utf-8' }));
@@ -34,16 +38,16 @@ export default function ScamReport({ at, number, matches, signs }: { at: Date; n
       </fieldset>
 
       <section className="rounded-xl border border-slate-700 bg-slate-950 p-3" aria-labelledby="scam-next">
-        <h3 id="scam-next" className="text-sm font-semibold text-white">What to do now (UK)</h3>
+        <h3 id="scam-next" className="text-sm font-semibold text-white">What to do now</h3>
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-slate-200">
-          {(got('money') || got('code')) && <li><strong>Ring your bank first,</strong> on 159 or the number on your card.</li>}
+          {(got('money') || got('code')) && <li><strong>Ring your bank first,</strong> on {help.bank}.</li>}
           {got('code') && <li>Change that password, and sign out everywhere it’s used.</li>}
           {got('computer') && <li>Turn off that computer’s internet, and get IT to look before anyone uses it.</li>}
-          {(got('people') || got('computer')) && <li>If they may have seen people’s details, check whether you have to <a href={ICO_BREACH} target="_blank" rel="noopener noreferrer" className={LINK}>tell the ICO</a>. The limit is 72 hours from finding out.</li>}
+          {(got('people') || got('computer')) && <li>If they may have seen people’s details, check whether you have to tell <ReportTo to={{ ...help.privacy, then: '.' }} className={LINK} />{!help.privacy.url && '.'} {help.privacy.then}</li>}
           {text && <li>From a mobile, text <strong className="font-mono text-white">{text}</strong> to <strong>7726</strong>, free, so the network can look into the number. <button type="button" onClick={() => copy(text, 'The text is copied.')} className={LINK}>Copy the text</button></li>}
-          {matches && <li>Ring <strong>{matches}</strong> on the number you hold, and tell them it may be being faked. Don’t report their number to 7726 before you’ve spoken to them.</li>}
-          <li>{lost.length ? <strong>Report it to the police.</strong> : 'You can tell the police about an attempt too.'} In England, Wales and Northern Ireland, use <a href={REPORT_FRAUD} target="_blank" rel="noopener noreferrer" className={LINK}>Report Fraud</a> or ring 0300 123 2040. In Scotland, ring Police Scotland on 101.</li>
-          <li>If anyone’s in danger, ring 999.</li>
+          {matches && <li>Ring <strong>{matches}</strong> on the number you hold, and tell them it may be being faked. Don’t report their number before you’ve spoken to them.</li>}
+          <li>{lost.length ? <strong>Report it to the police.</strong> : 'You can report an attempt too.'} {help.report.map((r, i) => <React.Fragment key={r.text}>{i > 0 && ' '}<ReportTo to={r} className={LINK} /></React.Fragment>)}</li>
+          {help.danger && <li>If anyone’s in danger, ring {help.danger}.</li>}
         </ol>
       </section>
 

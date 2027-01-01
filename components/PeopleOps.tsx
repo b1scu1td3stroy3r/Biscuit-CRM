@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, CheckCircle2, Circle, ClipboardList, ShieldCheck, Trash2, UserMinus, UserPlus } from 'lucide-react';
-import { dayHere } from '../packages/storage/src/country';
+import { dayHere, inUK } from '../packages/storage/src/country';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
   COMPLIANCE_KINDS, ComplianceKind, ComplianceRecord, PeopleChecklist, complianceState, currentRecords, itemState, leaverHoliday, leaverPrivateDays, progress, reminders,
@@ -255,7 +255,7 @@ export default function PeopleOps({ me, canHire, canContract, seesPay = false }:
           </form>
 
           {current.length === 0 ? (
-            <div className="p-10 text-center border-2 border-dashed border-slate-800 rounded-2xl text-xs text-slate-400">No compliance records yet. Add training, DBS checks, licences and follow-ups to get reminders before they lapse.</div>
+            <div className="p-10 text-center border-2 border-dashed border-slate-800 rounded-2xl text-xs text-slate-400">No compliance records yet. Add training, {inUK() ? 'DBS' : 'criminal record'} checks, licences and follow-ups to get reminders before they lapse.</div>
           ) : (
             <div className="rounded-xl border border-slate-800 overflow-hidden">
               <table className="w-full text-xs">
