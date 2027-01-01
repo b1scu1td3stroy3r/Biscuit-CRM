@@ -7,6 +7,7 @@
 // stay on the computer the vacancy was made on, are never shared by team sync,
 // and are deleted when their time is up.
 
+import { inUK, country, here } from './country';
 import { newRecordId } from './contract/ids';
 import { ukDate } from './invoicing';
 import { occurrence } from './recurring';
@@ -151,7 +152,7 @@ export function letter(kind: Letter, a: Applicant, v: Vacancy, by: string): { su
   const body: Record<Letter, string> = {
     interview: `Thank you for applying for the job of ${v.title}. We’d like to meet you.\n\n${i ? `When: ${ukDate(i.date)} at ${i.time}\nWhere: ${i.where || '…'}${i.who ? `\nYou’ll meet: ${i.who}` : ''}` : 'When: …\nWhere: …'}\n\nPlease reply to let us know if you can come. If you need anything changed so you can take part, such as the time, the place or how we do it, just say.`,
     no: `Thank you for applying for the job of ${v.title}, and for the time you put into it. We’ve decided not to take your application further this time.\n\nIf you’d like to know why, reply and we’ll tell you.`,
-    offer: `We’d like to offer you the job of ${v.title}.\n\nWe’ll send the full terms for you to read before you decide. The offer depends on us seeing proof that you can work in the UK before you start.\n\nPlease reply to let us know what you think.`,
+    offer: `We’d like to offer you the job of ${v.title}.\n\nWe’ll send the full terms for you to read before you decide. The offer depends on us seeing proof that you can work in ${inUK() ? 'the UK' : country() === 'XX' ? 'this country' : here().name} before you start.\n\nPlease reply to let us know what you think.`,
     keep: `Thank you for applying for the job of ${v.title}. We don’t have the right job for you now, but we’d like to keep your details for 12 months in case one comes up.\n\nIs that all right? If you don’t reply, or you say no, we’ll delete them as planned. You can change your mind at any time.`,
   };
   return { subject: `${v.title} at ${v.business}`, text: `Hello ${first},\n\n${body[kind]}\n${end}` };

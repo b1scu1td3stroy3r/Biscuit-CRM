@@ -2,10 +2,12 @@
 
 // Calls → Campaigns: a list of people to ring one after another, with what to say.
 
+import ReportTo from './ReportTo';
+import { helpHere } from '../packages/storage/src/countryHelp';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Pause, Pencil, Play, Plus, ShieldCheck, SkipForward, Trash2 } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { locale, inUK } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { Agent, CallCampaign, campaignProblems, CampaignPerson, deleteCampaign, isScreened, leaveOut, newCampaign, Next, nextToRing, PersonResult, progressOf, RESULT_LABEL, saveCampaign, SCREEN_DAYS, setCampaignState, setScreened, whoToRing } from '../packages/storage/src/callCampaigns';
 import { callFigures, through } from '../packages/storage/src/callFigures';
@@ -27,7 +29,7 @@ const uk = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
 /** Why nobody's being rung now, in words. */
 export function sayWhy(n: Next, c: Pick<CallCampaign, 'from' | 'to'>): string {
   if (n.kind === 'ring') return '';
-  return { finished: 'There’s nobody left for you to ring.', paused: 'It’s paused.', screen: 'The numbers need checking against the TPS and CTPS first.', closed: `It’s outside the hours for this campaign (${c.from} to ${c.to}${'weekends' in c && !(c as CallCampaign).weekends ? ', working days' : ''}).`, later: `Everyone’s been tried. The next one is due ${n.from ? uk(n.from) : 'soon'}.` }[n.why];
+  return { finished: 'There’s nobody left for you to ring.', paused: 'It’s paused.', screen: `The numbers need checking first, against ${inUK() ? 'the TPS and CTPS' : 'the do-not-call list'}.`, closed: `It’s outside the hours for this campaign (${c.from} to ${c.to}${'weekends' in c && !(c as CallCampaign).weekends ? ', working days' : ''}).`, later: `Everyone’s been tried. The next one is due ${n.from ? uk(n.from) : 'soon'}.` }[n.why];
 }
 
 interface Props { contacts: Contact[]; me: EmployeeProfile | null; currentUser: string; holidays: Set<string>; busy: boolean; onRing: (c: Contact, campaign: CallCampaign, person: CampaignPerson) => void; onOpenContact: (c: Contact) => void }
@@ -78,7 +80,7 @@ export default function CallCampaigns(p: Props) {
             <p className="text-[11px] text-slate-400">{(Object.keys(RESULT_LABEL) as PersonResult[]).filter((k) => g.by[k]).map((k) => `${RESULT_LABEL[k]}: ${g.by[k]}`).join(' · ')}</p>
             {!done && c.selling && !screened && (
               <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-100">
-                <p className="flex gap-1.5"><AlertTriangle className="h-4 w-4 shrink-0" /> <span>Before a sales call, UK law says to check the number against the <a className="underline" href="https://www.tpsonline.org.uk" target="_blank" rel="noopener noreferrer">TPS and Corporate TPS</a>. Open the list below and take off anyone who’s on them, unless they’ve told you they’re happy for you to ring. Biscuit CRM can’t check for you: the registers charge for lists.{c.screened ? ` It was last done on ${uk(c.screened.at)}, over ${SCREEN_DAYS} days ago.` : ''}</span></p>
+                <p className="flex gap-1.5"><AlertTriangle className="h-4 w-4 shrink-0" /> <span>{helpHere().calls.rule} <ReportTo to={{ text: helpHere().calls.list, url: helpHere().calls.url }} />. Open the list below and take off anyone who’s on them, unless they’ve told you they’re happy for you to ring. Biscuit CRM can’t check for you{inUK() && ': the registers charge for lists'}.{!inUK() && ' The rules, and who they leave out, are your country’s, so check those too.'}{c.screened ? ` It was last done on ${uk(c.screened.at)}, over ${SCREEN_DAYS} days ago.` : ''}</span></p>
                 <button onClick={() => run(() => setScreened(c.id, currentUser))} className={quiet}><ShieldCheck className="h-3.5 w-3.5" /> I’ve checked every number on this list</button>
               </div>
             )}
@@ -131,7 +133,7 @@ function Editor({ start, fresh, already, campaigns, contacts, staff, me, onDone 
       <h4 className="text-sm font-bold text-slate-100">{fresh ? 'New campaign' : `Change ${start.name}`}</h4>
       <label className={label}><span>Name</span><input value={c.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} placeholder="January follow-ups" className={input} /></label>
       <fieldset className="space-y-2"><legend className="mb-1 text-xs text-slate-300">What are the calls for?</legend>
-        <label className="flex items-start gap-2 text-xs text-slate-200"><input type="radio" name="selling" checked={c.selling} onChange={() => set({ selling: true })} className="mt-0.5" /> <span>Selling or promoting something. Numbers have to be checked against the TPS and CTPS first.</span></label>
+        <label className="flex items-start gap-2 text-xs text-slate-200"><input type="radio" name="selling" checked={c.selling} onChange={() => set({ selling: true })} className="mt-0.5" /> <span>Selling or promoting something. Numbers have to be checked against {inUK() ? 'the TPS and CTPS' : 'the do-not-call list'} first.</span></label>
         <label className="flex items-start gap-2 text-xs text-slate-200"><input type="radio" name="selling" checked={!c.selling} onChange={() => set({ selling: false })} className="mt-0.5" /> <span>Something they’ve asked for or bought, such as a delivery or a service that’s due. If you’d mention an offer too, it’s selling.</span></label>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">

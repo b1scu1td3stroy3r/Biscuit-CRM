@@ -3,6 +3,7 @@
 // Ticket targets on screen: setting them (Business set-up), how the last month
 // has gone, and the notice that a ticket is running late.
 
+import { inUK } from '../packages/storage/src/country';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlarmClock, X } from 'lucide-react';
@@ -111,7 +112,7 @@ export function TargetsForm({ value, onChange }: { value?: TicketTargets; onChan
           {!t.always && <div className="ml-6 flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 0].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" checked={t.days.includes(d)} onChange={(e) => set({ days: e.target.checked ? [...t.days, d].sort() : t.days.filter((x) => x !== d) })} />{DAYS[d]}</label>)}</span>
             <span className="flex items-center gap-2">from <input type="time" aria-label="Opens" className={box} value={t.opens} onChange={(e) => set({ opens: e.target.value })} /> to <input type="time" aria-label="Closes" className={box} value={t.closes} onChange={(e) => set({ closes: e.target.value })} /></span>
-            <span className="text-slate-500">Bank holidays don’t count.</span>
+            <span className="text-slate-500">{inUK() ? 'Bank' : 'Public'} holidays don’t count.</span>
           </div>}
           <label className="flex items-center gap-2"><input type="radio" name="ticket-hours" checked={t.always} onChange={() => set({ always: true })} /> Count day and night, every day</label>
           <label className="flex flex-wrap items-center gap-2">Tell directors once a ticket is <input type="number" min="0.25" step="0.25" className={`${box} w-20`} value={t.directorsAfter || ''} onChange={(e) => set({ directorsAfter: Number(e.target.value) })} /> hours late</label>

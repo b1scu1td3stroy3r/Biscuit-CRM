@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, MessagesSquare, Plus, Settings, Trash2, Wallet, X } from 'lucide-react';
-import { dayHere, here, country, TaxWord, taxWord } from '../packages/storage/src/country';
+import { dayHere, here, country, TaxWord, taxWord, inUK } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
 import RecordTalk from './RecordTalk';
@@ -349,7 +349,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       return;
     }
     if (invoiceTotals(inv).paid > 0) return say('error', 'This invoice has payments: raise a credit note instead.');
-    if (!confirm(`Void ${inv.number}? The number stays used (HMRC needs an unbroken sequence) and the ledger entries are reversed.`)) return;
+    if (!confirm(`Void ${inv.number}? The number stays used${inUK() ? ' (HMRC needs an unbroken sequence)' : ', so there’s no gap to explain'} and the ledger entries are reversed.`)) return;
     try {
       const done = await voidInvoice(inv.id, t);
       await mirror(done);

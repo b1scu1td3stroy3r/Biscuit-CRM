@@ -1,7 +1,8 @@
 'use client';
 
+import MoneyIcon from './MoneyIcon';
 import TaxRates from './TaxRates';
-import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
+import { dayHere, locale, TaxWord, taxWord, inUK, here } from '../packages/storage/src/country';
 import CompanyDetails from './CompanyDetails';
 import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import { changeHold } from '../packages/storage/src/companyCheck';
@@ -14,7 +15,6 @@ import StripeConnection, { useStripeAccount } from './StripeConnection';
 import PayPalConnection, { usePayPal } from './PayPalConnection';
 import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode, buyCode, chargesTax, usualBuy, usualCode, VatQuarter, vatQuarters } from '../packages/storage/src/vat';
 import { ChevronLeft,
-  PoundSterling,
   FileSpreadsheet,
   CheckCircle2,
   Clock,
@@ -691,7 +691,7 @@ export default function FinanceDesk({
     const paidOut = isForeign(payingTransaction) ? Number(paidGBP) : payingTransaction.grossAmount;
     const refCode = payMethod === 'Corporate Card' 
       ? (cardDetails.authCode ? `CARD-${cardDetails.authCode}` : randomRef('CARD')) 
-      : (bankDetails.remittanceRef || `BACS-${payingTransaction.reference}`);
+      : (bankDetails.remittanceRef || `${inUK() ? 'BACS' : 'PAY'}-${payingTransaction.reference}`);
 
     try {
       const paidAt = new Date().toISOString();
@@ -993,7 +993,7 @@ export default function FinanceDesk({
     { label: 'Bank and planning', tabs: [
       { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
       { id: 'cash_flow', label: 'Cash Flow', icon: TrendingUp },
-      { id: 'budgets', label: 'Budgets', icon: PoundSterling },
+      { id: 'budgets', label: 'Budgets', icon: MoneyIcon },
       { id: 'project_costs', label: 'Project costs', icon: Building2 },
       { id: 'what_if', label: 'What if', icon: TrendingUp },
     ] },
@@ -1140,7 +1140,7 @@ export default function FinanceDesk({
       <div className="p-5 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-            <PoundSterling className="w-5 h-5" />
+            <MoneyIcon className="w-5 h-5" />
           </div>
           <div>
             <h3 className="font-bold text-slate-100 text-base flex flex-wrap items-center gap-2">
@@ -1421,7 +1421,7 @@ export default function FinanceDesk({
               <thead className="bg-slate-950 text-slate-400 whitespace-nowrap border-b border-slate-800">
                 <tr>
                   <th className="py-3 px-3">Customer</th>
-                  <th className="py-3 px-3">Companies House</th>
+                  {inUK() && <th className="py-3 px-3">Companies House</th>}
                   <th className="py-3 px-3">Terms</th>
                   <th className="py-3 px-3">Limit and balance</th>
                   <th className="py-3 px-3">Hold</th>
@@ -1441,10 +1441,10 @@ export default function FinanceDesk({
                       <th scope="row" className="py-3 px-3 align-middle">
                         <div className="font-bold text-white">{contact.company || contact.name}</div>
                         <div className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
-                          <span className="text-purple-300">{contact.accountNumber}</span>{contact.crn && ` · CRN ${contact.crn}`}
+                          <span className="text-purple-300">{contact.accountNumber}</span>{contact.crn && ` · ${inUK() ? 'CRN' : here().companyNumber} ${contact.crn}`}
                         </div>
                       </th>
-                      <td data-label="Companies House" className="py-3 px-3 align-middle">
+                      {inUK() && <td data-label="Companies House" className="py-3 px-3 align-middle">
                         {contact.companyHouseStatus ? (
                           <button onClick={() => setChSelectedContact(contact)} className="block space-y-0.5 text-left">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${inTrouble(contact.companyHouseStatus) || contact.companyFacts?.strikeOff ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'}`}>{contact.companyFacts?.strikeOff && !inTrouble(contact.companyHouseStatus) ? 'About to be struck off' : sayStatus(contact.companyHouseStatus).split(':')[0]}</span>
@@ -1460,7 +1460,7 @@ export default function FinanceDesk({
                             <Building2 className="w-3 h-3" /> Check company
                           </button>
                         )}
-                      </td>
+                      </td>}
                       <td data-label="Terms" className="py-3 px-3 align-middle">
                         <select aria-label="Credit terms" disabled={!!kept.terms && !kept.terms.may} title={kept.terms && !kept.terms.may ? `Only ${sayNames(kept.terms.who)} can change this` : undefined}
                           value={contact.creditTerms || 'Net 30'}
@@ -1614,7 +1614,7 @@ export default function FinanceDesk({
                   <ArrowUpRight className="w-4 h-4 text-rose-400" /> Bills to pay
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Manage received vendor invoices, execute BACS or Corporate Card disbursements, and reconcile PO commitments.
+                  Manage received vendor invoices, execute {inUK() ? 'BACS' : 'bank'} or Corporate Card disbursements, and reconcile PO commitments.
                 </p>
               </div>
               <button
@@ -1697,7 +1697,7 @@ export default function FinanceDesk({
                               setPayMethod('Bank Transfer');
                               setPaidGBP('');
                               setBankDetails({
-                                remittanceRef: `BACS-${tx.reference.split(' [PO:')[0].substring(0, 12)}`
+                                remittanceRef: `${inUK() ? 'BACS' : 'PAY'}-${tx.reference.split(' [PO:')[0].substring(0, 12)}`
                               });
                             }}
                             className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow-sm transition"
@@ -1964,7 +1964,7 @@ export default function FinanceDesk({
               <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
                 <div className="flex items-center justify-between text-slate-400 text-xs">
                   <span>VAT for the quarter (box 5)</span>
-                  <PoundSterling className="w-4 h-4 text-emerald-400" />
+                  <MoneyIcon className="w-4 h-4 text-emerald-400" />
                 </div>
                 <div className={`text-2xl font-black font-mono ${box5_netVatPayable >= 0 ? 'text-emerald-400' : 'text-sky-400'}`}>
                   {homeMoney(box5_netVatPayable)}
@@ -2375,8 +2375,8 @@ export default function FinanceDesk({
               >
                 <Building2 className="w-4 h-4 text-purple-400" />
                 <div>
-                  <div className="text-xs font-bold">Bank Transfer / BACS</div>
-                  <div className="text-[10px] text-slate-400">Faster Payments remitted</div>
+                  <div className="text-xs font-bold">Bank Transfer{inUK() && ' / BACS'}</div>
+                  <div className="text-[10px] text-slate-400">{inUK() ? 'Faster Payments remitted' : 'Sent from your bank'}</div>
                 </div>
               </button>
 
@@ -2424,7 +2424,7 @@ export default function FinanceDesk({
                     <label className="block text-xs font-semibold text-slate-300 mb-1">Payment reference</label>
                     <input aria-label="Payment reference"
                       type="text"
-                      placeholder="e.g. BACS-PO-2026-003"
+                      placeholder={inUK() ? 'e.g. BACS-PO-2026-003' : 'e.g. PO-2026-003'}
                       value={bankDetails.remittanceRef}
                       onChange={(e) => setBankDetails({ ...bankDetails, remittanceRef: e.target.value })}
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400"
@@ -2757,7 +2757,8 @@ export default function FinanceDesk({
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
                 >
                   <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="BACS / Direct Debit">BACS Direct Debit</option>
+                  {/* What's kept is the same everywhere, so reports add up. */}
+                  <option value="BACS / Direct Debit">{inUK() ? 'BACS Direct Debit' : 'Direct debit'}</option>
                 </select>
               </div>
 

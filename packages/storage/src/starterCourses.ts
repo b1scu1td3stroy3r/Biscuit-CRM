@@ -6,6 +6,7 @@
 // Facts come from the pages listed with each course, last looked up on the date
 // shown. Change the date only after checking every one of them again.
 
+import { inUK } from './country';
 import type { Origin } from './courses';
 import type { QuizQuestion } from './training';
 
@@ -678,3 +679,7 @@ const biscuit: StarterCourse = {
 };
 
 export const STARTER_COURSES: StarterCourse[] = [firstWeek, safety, respect, scams, gdpr, biscuit];
+
+/** These teach UK law and UK phone numbers. */
+const UK_COURSES = ['safety', 'respect', 'scams', 'gdpr'];
+export const startersHere = (): StarterCourse[] => (inUK() ? STARTER_COURSES : STARTER_COURSES.filter((c) => !UK_COURSES.includes(c.id)));

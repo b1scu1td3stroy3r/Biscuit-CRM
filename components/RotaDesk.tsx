@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ChevronLeft, ChevronRight, Copy, Plus, Printer, Send, Trash2, X } from 'lucide-react';
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, inUK } from '../packages/storage/src/country';
 import { printHtml } from '../lib/printWindow';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
@@ -93,7 +93,7 @@ export default function RotaDesk({ me }: { me: EmployeeProfile }) {
       {note && <p role={note.ok ? 'status' : 'alert'} className={`rounded-lg border p-2.5 text-xs ${note.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/30 bg-rose-500/10 text-rose-200'}`}>{note.text}</p>}
       <div className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-xs">
-          <thead className="bg-slate-900 text-slate-400"><tr><th scope="col" className="min-w-32 px-3 py-2 text-left">Person</th>{week.map((x) => <th key={x} scope="col" className={`border-l border-slate-800 px-2 py-2 text-left ${x === t ? 'text-amber-300' : ''}`}>{show(x, { weekday: 'short', day: 'numeric', month: 'short' })}{holidays.has(x) && <span className="block font-normal text-amber-200">Bank holiday</span>}</th>)}</tr></thead>
+          <thead className="bg-slate-900 text-slate-400"><tr><th scope="col" className="min-w-32 px-3 py-2 text-left">Person</th>{week.map((x) => <th key={x} scope="col" className={`border-l border-slate-800 px-2 py-2 text-left ${x === t ? 'text-amber-300' : ''}`}>{show(x, { weekday: 'short', day: 'numeric', month: 'short' })}{holidays.has(x) && <span className="block font-normal text-amber-200">{inUK() ? 'Bank holiday' : 'Public holiday'}</span>}</th>)}</tr></thead>
           <tbody>
             {rows.map((p) => { const total = inWeek.filter((s) => s.employeeId === p.id && !shiftProblem(s)).reduce((n, s) => n + shiftHours(s), 0); return <tr key={p.id} className="border-t border-slate-800"><th scope="row" className="px-3 py-2 text-left align-top"><span className="block text-sm font-semibold text-slate-100">{p.name}</span><span className={total > 48 ? 'font-normal text-amber-200' : 'font-normal text-slate-400'}>{total ? showHours(total) : 'Nothing'}</span></th>{week.map((x) => cell(x, p))}</tr>; })}
             {(writes || inWeek.some((s) => s.employeeId == null)) && <tr className="border-t border-slate-800"><th scope="row" className="px-3 py-2 text-left align-top text-sm font-semibold text-slate-300">Nobody yet</th>{week.map((x) => cell(x))}</tr>}

@@ -11,7 +11,7 @@ import { BUDGET_KEY, budgetRows, Budgets, NO_BUDGETS, yearStart } from '../packa
 import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { MILEAGE_ACCOUNT } from '../packages/storage/src/expenses';
 import { ukDate } from '../packages/storage/src/invoicing';
-import { accountCode, ACCOUNTS } from '../packages/storage/src/vat';
+import { accountCode, ACCOUNTS, sayAccount } from '../packages/storage/src/vat';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
@@ -50,7 +50,7 @@ function BudgetsPanel() {
         <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out {taxWord()} you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
       </div>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
-        <label className="min-w-0 max-w-full space-y-1 text-xs text-slate-300"><span className="block">What for</span><select className={`${input} max-w-full`} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value, amount: String(data.b.monthly[e.target.value]?.amount ?? '') })}><option value="">Choose…</option>{[...names].sort().map(([c, a]) => <option key={c} value={c}>{a.replace(/^\s*\d+\s*/, '')}</option>)}</select></label>
+        <label className="min-w-0 max-w-full space-y-1 text-xs text-slate-300"><span className="block">What for</span><select className={`${input} max-w-full`} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value, amount: String(data.b.monthly[e.target.value]?.amount ?? '') })}><option value="">Choose…</option>{[...names].sort().map(([c, a]) => <option key={c} value={c}>{sayAccount(a).replace(/^\s*\d+\s*/, '')}</option>)}</select></label>
         <label className="space-y-1 text-xs text-slate-300"><span className="block">A month ({homeUnit()})</span><input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
         <button className={`${btn} bg-purple-600 text-white`}>Set budget</button>
         <label className="space-y-1 text-xs text-slate-300"><span className="block">Your year starts in</span><select className={input} value={data.b.startMonth} onChange={(e) => save({ ...data.b, startMonth: Number(e.target.value) })}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
@@ -65,11 +65,11 @@ function BudgetsPanel() {
                 const gap = Math.abs(Math.round((r.year.actual - r.year.planned) * 100) / 100);
                 return (
                   <tr key={r.code}>
-                    <th scope="row" className="p-3"><span className="font-semibold">{r.account}</span></th>
+                    <th scope="row" className="p-3"><span className="font-semibold">{sayAccount(r.account)}</span></th>
                     <td className="p-3 text-right">{gbp(r.month.actual)}</td><td className="p-3 text-right text-slate-400">{r.unplanned ? 'None' : gbp(r.month.planned)}</td>
                     <td className="p-3 text-right">{gbp(r.year.actual)}</td><td className="p-3 text-right text-slate-400">{r.unplanned ? 'None' : gbp(r.year.planned)}</td>
                     <td className={`p-3 text-right font-semibold ${r.unplanned ? 'text-slate-500' : r.behind ? 'text-rose-300' : 'text-emerald-300'}`}>{r.unplanned ? 'No budget' : gap === 0 ? 'On plan' : `${gbp(gap)} ${r.year.actual > r.year.planned ? 'over' : 'under'}`}</td>
-                    <td className="p-3 text-right">{!r.unplanned && <button onClick={() => remove(r.code)} aria-label={`Remove the budget for ${r.account}`} className="text-slate-300 underline">Remove</button>}</td>
+                    <td className="p-3 text-right">{!r.unplanned && <button onClick={() => remove(r.code)} aria-label={`Remove the budget for ${sayAccount(r.account)}`} className="text-slate-300 underline">Remove</button>}</td>
                   </tr>
                 );
               })}

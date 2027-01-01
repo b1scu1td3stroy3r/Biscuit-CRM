@@ -3,10 +3,11 @@
 // Marketing → Automations: build one step by step, switch it on, and see who
 // is part-way through and which emails are waiting to be checked.
 
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, Check, Clock, Filter, Flag, GitBranch, ListChecks, PencilLine, Mail, MoveRight, Play, Users, Plus, Power, RotateCcw, Trash2, X, Zap } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { locale, inUK } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   Automation, AutomationRun, automationProblems, allSteps, canStartByHand, canWaitFor, Condition, MAX_DEPTH, describeStep, newAutomation, newStep, STARTERS, Step, STOPS, SURGE, TriggerKind, TRIGGERS, whoStarts,
@@ -350,7 +351,7 @@ function Editor({ initial, sources, groups, fields: every, onClose }: { initial:
         <fieldset className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3"><legend className="px-1 text-xs font-bold text-white">Stop early for someone if</legend>{STOPS.map(s => <label key={s.kind} className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!a.stopWhen?.includes(s.kind)} onChange={e => set({ stopWhen: STOPS.map(x => x.kind).filter(k => (k === s.kind ? e.target.checked : a.stopWhen?.includes(k))) })} /><span>{s.label}<span className="block text-[10px] text-slate-500">{s.hint}</span></span></label>)}</fieldset>
 
         <label className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={a.review} onChange={e => set({ review: e.target.checked })} /><span>Let me check each email before it goes<span className="block text-[10px] text-slate-500">Untick it once you trust it, and emails go by themselves.</span></span></label>
-        {marketing && <label className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={a.includeBusinessUnknown} onChange={e => set({ includeBusinessUnknown: e.target.checked })} /><span>Include business addresses with no consent recorded<span className="block text-[10px] text-slate-500">UK rules allow marketing to company addresses unless they object. Personal addresses always need consent.</span></span></label>}
+        {marketing && <label className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={a.includeBusinessUnknown} onChange={e => set({ includeBusinessUnknown: e.target.checked })} /><span>Include business addresses with no consent recorded<span className="block text-[10px] text-slate-500">{inUK() ? 'UK rules allow marketing to company addresses unless they object. Personal addresses always need consent.' : 'Some countries need consent before any marketing email, even to a business. Check yours before you tick this.'}</span></span></label>}
         {problems.length > 0 && <p className="text-[11px] text-amber-300">Before switching on: {problems.join(' ')}</p>}
         <p className="text-[10px] text-slate-500">If more than {SURGE} things set it off at once, Biscuit CRM asks you first.</p>
         <div className="flex justify-end gap-2">
@@ -398,7 +399,7 @@ function ConditionPick({ c, sources, groups, onChange }: { c: Condition; sources
       {(c.kind === 'stage_is' || c.kind === 'stage_is_not') && <StagePick value={c.stage} onChange={stage => onChange({ ...c, stage })} />}
       {c.kind === 'source_is' && <select aria-label="Lead source" className={input} value={c.source} onChange={e => onChange({ ...c, source: e.target.value })}>{sources.map(s => <option key={s}>{s}</option>)}</select>}
       {(c.kind === 'in_group' || c.kind === 'not_in_group') && <GroupPick groups={groups} value={c.groupId} onChange={groupId => onChange({ ...c, groupId })} />}
-      {c.kind === 'value_at_least' && <input aria-label="Amount in pounds" className={input} type="number" min={0} value={c.amount} onChange={e => onChange({ ...c, amount: Math.max(0, Number(e.target.value) || 0) })} />}
+      {c.kind === 'value_at_least' && <input aria-label={`Amount (${homeUnit()})`} className={input} type="number" min={0} value={c.amount} onChange={e => onChange({ ...c, amount: Math.max(0, Number(e.target.value) || 0) })} />}
     </div>
   );
 }

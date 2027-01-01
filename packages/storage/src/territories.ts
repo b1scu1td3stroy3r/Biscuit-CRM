@@ -4,12 +4,13 @@
 // Pure rules. Areas are matched on what's written in the address, so nothing is
 // looked up online. Saved with the business set-up (businessStructure.ts).
 
+import { inUK } from './country';
 import type { Contact, EmployeeProfile, LeaveRequest } from './db';
 
 export interface Territory {
   id: string;
   name: string;
-  /** Postcodes, or towns, counties and countries: "WA", "M1", "M1-M9", "SW1A 1", "Cardiff". */
+  /** Postcodes, or towns, counties and countries: "WA", "M1", "M1-M9", "SW1A 1", "Cardiff". Outside the UK: "WA", "Perth", "6000-6199", "M5V". */
   areas: string[];
   /** Names as on the roster. Numbers differ between computers. */
   people: string[];
@@ -39,11 +40,28 @@ export const splitAreas = (typed: string) => words(typed.split(/[,;\n]/), 60, MA
 interface Postcode { letters: string; number: number; suffix: string; inward: string }
 type Area =
   | { kind: 'postcode'; letters: string; from?: number; to?: number; suffix: string; inward: string }
-  | { kind: 'place'; name: string };
+  | { kind: 'place'; name: string }
+  | { kind: 'numbers'; from: number; to: number };
 
 const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/\s+/g, ' ').trim();
 
+/** Outside the UK an area is a place, a state or a code, and never half a UK postcode: "WA" is Western Australia there. */
+function readAbroad(raw: string): Area {
+  const range = /^(\d{4,5}) ?(?:-|–|to) ?(\d{4,5})$/i.exec(raw.trim());
+  return range && Number(range[1]) <= Number(range[2]) ? { kind: 'numbers', from: Number(range[1]), to: Number(range[2]) } : { kind: 'place', name: flat(raw) };
+}
+const STREET = /^.+?\s(street|st|road|rd|avenue|ave|av|drive|dr|lane|ln|way|boulevard|blvd|court|ct|crescent|cres|place|pl|terrace|tce|parade|pde|highway|hwy|close|square|sq)\b/;
+/** An address without its street, so "Perth" doesn't match "12 Perth Street". The first part is only a town if there's nothing else. */
+const beyondStreet = (parts: string[]) => parts.map((p, i) => (i === 0 && parts.length > 1 ? '' : p.replace(STREET, '').trim())).filter(Boolean);
+function fitAbroad(area: Area, parts: string[], beyond: string[]): number {
+  if (area.kind === 'numbers') return beyond.some((p) => (p.match(/\b\d{4,5}\b/g) ?? []).some((n) => Number(n) >= area.from && Number(n) <= area.to)) ? 3 : 0;
+  if (area.kind !== 'place' || !area.name) return 0;
+  // A code is smaller than a town, and a town is smaller than a state.
+  return parts.includes(area.name) || beyond.some((p) => ` ${p} `.includes(` ${area.name} `)) ? (/\d/.test(area.name) ? 4 : area.name.length <= 3 ? 1 : 2) : 0;
+}
+
 function readArea(raw: string): Area {
+  if (!inUK()) return readAbroad(raw);
   const s = raw.toUpperCase().replace(/\s+/g, ' ').trim();
   const range = /^([A-Z]{1,2})(\d{1,2}) ?(?:-|–|TO) ?([A-Z]{1,2})?(\d{1,2})$/.exec(s);
   if (range && (!range[3] || range[3] === range[1]) && Number(range[2]) <= Number(range[4])) return { kind: 'postcode', letters: range[1], from: Number(range[2]), to: Number(range[4]), suffix: '', inward: '' };
@@ -72,7 +90,7 @@ function fit(area: Area, code: Postcode | null, parts: string[]): number {
     // Whole parts of the address, so "Bath" doesn't match "12 Bath Road".
     return parts.some((p, i) => p === area.name || (i === parts.length - 1 && p.endsWith(` ${area.name}`))) ? 2 : 0;
   }
-  if (!code || code.letters !== area.letters) return 0;
+  if (area.kind === 'numbers' || !code || code.letters !== area.letters) return 0;
   if (area.from === undefined) return 1;
   if (code.number < area.from || code.number > area.to!) return 0;
   if (area.suffix && area.suffix !== code.suffix) return 0;
@@ -86,10 +104,11 @@ export function territoryFinder(territories: Territory[]) {
   const rest = territories.find((t) => t.rest);
   return (address: string): Territory | null => {
     if (!address.trim()) return rest ?? null;
-    const code = postcodeIn(address);
-    const parts = address.replace(FULL, ' ').split(/[,\n]/).map(flat).filter(Boolean);
+    const uk = inUK(), code = uk ? postcodeIn(address) : null;
+    const parts = (uk ? address.replace(FULL, ' ') : address).split(/[,\n]/).map(flat).filter(Boolean);
+    const beyond = uk ? [] : beyondStreet(parts);
     let best: Territory | undefined, score = 0;
-    for (const { t, areas } of read) for (const a of areas) { const f = fit(a, code, parts); if (f > score) { score = f; best = t; } }
+    for (const { t, areas } of read) for (const a of areas) { const f = uk ? fit(a, code, parts) : fitAbroad(a, parts, beyond); if (f > score) { score = f; best = t; } }
     return best ?? rest ?? null;
   };
 }
@@ -182,7 +201,7 @@ export function leadPicker(o: Team & { territories: Territory[] }) {
 
 /** What a website form says about where someone is. Only questions that ask, or a full postcode in a short answer. */
 export function areaFromAnswers(answers: { key: string; label: string; value: string }[]): string {
-  const asks = (a: { key: string; label: string }) => a.key === 'postcode' || /\b(post ?code|address|town|city|county|area|location|where are you)\b/i.test(a.label);
+  const asks = (a: { key: string; label: string }) => a.key === 'postcode' || /\b(post ?code|postal code|zip|state|province|suburb|address|town|city|county|area|location|where are you)\b/i.test(a.label);
   const said = answers.find((a) => !['name', 'email', 'phone', 'company', 'message'].includes(a.key) && asks(a) && a.value.trim())
     ?? answers.find((a) => !['email', 'message'].includes(a.key) && a.value.length <= 200 && [...a.value.matchAll(FULL)].length > 0);
   return said ? said.value.replace(/[ \t]+/g, ' ').trim().slice(0, 200) : '';

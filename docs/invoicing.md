@@ -56,3 +56,5 @@ It covers sales, payments, voids, credit notes, refunds, approved expense claims
 - **A team that doesn't [share its accounts](sync-and-access.md#sharing-the-accounts).** There, each computer only has its own entries, so Biscuit CRM can't tell what's missing.
 
 It's in `booksWaiting.ts`. The tests run 120 made-up businesses on both VAT schemes, check nothing's wrongly reported, then empty the books and put them back to the penny. It hasn't been used by a real business. An accountant has looked at the wording, but not at the changes made since.
+
+**An invoice that may be paid already.** If money from a bank statement was recorded as a sale, and it's exactly what one unpaid invoice comes to, Biscuit CRM asks whether it's the same money. Say yes, and it takes that sale back out and marks the invoice as paid on the day the money arrived, so it counts once. It only asks when the bank's description names the customer or the invoice, or nothing else fits the amount.

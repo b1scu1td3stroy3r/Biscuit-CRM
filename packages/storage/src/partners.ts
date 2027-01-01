@@ -12,6 +12,7 @@
 // a refund or a late payment puts itself right. It moves no money and puts
 // nothing in the books: they send you an invoice, and that goes in as a bill.
 
+import { taxWord } from './country';
 import { newRecordId } from './contract/ids';
 import type { CreditNote } from './creditNotes';
 import { isDirector, monthEnd, nextMonth } from './commission';
@@ -168,5 +169,5 @@ export async function markPaid(id: string, on: string): Promise<void> {
 /** For them. It says how much and for how many, never who: they're your customers' details. */
 export function statementText(s: PartnerPay, business: string, gbp: (n: number) => string, month: string): string {
   const people = new Set(s.lines.map((l) => l.contactId ?? l.customer)).size;
-  return [`${business}: what we owe ${s.partnerName} for ${month}`, '', `Paid by customers you sent, before VAT: ${gbp(s.sales)} (${people} ${people === 1 ? 'customer' : 'customers'})`, `Your share: ${s.rate}%`, ...(s.carriedIn ? [`Carried from last time: ${gbp(s.carriedIn)}`] : []), `To pay: ${gbp(s.due)}`, ...(s.carriedOut ? [`Carried to next time, after refunds: ${gbp(s.carriedOut)}`] : []), '', 'Please send us an invoice for this amount, plus VAT if you’re registered.'].join('\n');
+  return [`${business}: what we owe ${s.partnerName} for ${month}`, '', `Paid by customers you sent, before ${taxWord()}: ${gbp(s.sales)} (${people} ${people === 1 ? 'customer' : 'customers'})`, `Your share: ${s.rate}%`, ...(s.carriedIn ? [`Carried from last time: ${gbp(s.carriedIn)}`] : []), `To pay: ${gbp(s.due)}`, ...(s.carriedOut ? [`Carried to next time, after refunds: ${gbp(s.carriedOut)}`] : []), '', 'Please send us an invoice for this amount, plus VAT if you’re registered.'].join('\n');
 }

@@ -16,6 +16,8 @@ Areas can be:
 | `SW1A 1` | That part of a district |
 | `Cardiff`, `Kent`, `France` | Addresses with that place on its own line or between commas |
 
+**Outside the UK,** use states, towns and postcodes as they're written in your customers' addresses: `WA`, `Perth` or `6000-6199` in Australia, `ON`, `Toronto` or `M5V` in Canada. A street named after a town doesn't count.
+
 If two match, the smaller area wins. One territory can also take everyone the others don't cover, including people with no address.
 
 Matching uses only what's written in the address. Nothing is looked up online.

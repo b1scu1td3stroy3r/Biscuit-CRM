@@ -1,8 +1,9 @@
 'use client';
+import MoneyIcon from '../components/MoneyIcon';
 import { MessagesSquare, MoreHorizontal, ChevronDown, Send, ShieldAlert,
   TrendingUp
 } from 'lucide-react';
-import { dayHere, taxWord } from '../packages/storage/src/country';
+import { dayHere, taxWord, inUK, here } from '../packages/storage/src/country';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
@@ -78,7 +79,7 @@ import { Package,
   BadgeCheck, RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
   Cloud, CloudOff, Hash, Users, Download, FileSpreadsheet, AlertTriangle, AlertCircle, Timer,
-  Target, RotateCcw, Laptop, Briefcase, HeartHandshake, LifeBuoy, Megaphone, Wrench, PoundSterling, Crown,
+  Target, RotateCcw, Laptop, Briefcase, HeartHandshake, LifeBuoy, Megaphone, Wrench, Crown,
   Lock, Phone, PhoneCall, Upload, Flame, Sparkles, LogOut, Trophy, ShoppingBasket } from 'lucide-react';
 import {
   db,
@@ -144,7 +145,7 @@ import TeamSyncConflictBanner, { SettingsAskedBanner, ShareAccountsBanner, TeamS
 import { CompanyFactsList } from '../components/CompanyDetails';
 import { saveCompany } from '../packages/storage/src/companyCheck';
 import { CompanyFacts, CompanyFound, companyNumber, findCompanies, inTrouble, lookUpCompany, sayStatus } from '../packages/storage/src/companyFacts';
-import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
+import MarketingDesk, { leadSources } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
 import LongList from './LongList';
@@ -229,7 +230,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
   },
   Finance: { 
     label: 'Finance & Invoicing', 
-    icon: PoundSterling, 
+    icon: MoneyIcon, 
     color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20', 
     defaultTab: 'finance',
     allowedTabs: ['finance', 'table', 'hub']
@@ -387,6 +388,8 @@ function Dashboard() {
     saveIdentity(next);
   }, []);
   const startedDeptRef = useRef(false);
+  /** Went back to their call while the page was still loading, so the screen they start on mustn't replace it. */
+  const wentToCall = useRef(false);
   // Staff start in their own department; nobody gets MD by default.
   const [department, setDepartment] = useState<DepartmentRole>('Sales');
   const [token, setToken] = useState<string | null>(null);
@@ -551,7 +554,7 @@ function Dashboard() {
     if (!startedDeptRef.current && startDept && DEPARTMENT_CONFIG[startDept]) {
       startedDeptRef.current = true;
       setDepartment(startDept);
-      setViewMode(DEPARTMENT_CONFIG[startDept].defaultTab);
+      if (!wentToCall.current) setViewMode(DEPARTMENT_CONFIG[startDept].defaultTab);
     }
 
     // Your name comes from your sign-in unless you've changed it yourself.
@@ -611,7 +614,7 @@ function Dashboard() {
       if (next.role) {
         setDepartment(next.role);
         localStorage.setItem('biscuit_crm_user_department', next.role);
-        setViewMode(DEPARTMENT_CONFIG[next.role].defaultTab);
+        if (!wentToCall.current) setViewMode(DEPARTMENT_CONFIG[next.role].defaultTab);
       }
       // A new or cleared browser: offer the backup before anything is written over it.
       findCloudBackup(googleDriveTarget(accessToken, ws.driveFolderId)).catch(() => {});
@@ -819,7 +822,7 @@ function Dashboard() {
             const keep = next.role === 'MD' ? (localStorage.getItem('biscuit_crm_user_department') as DepartmentRole) : null;
             const dept = keep && DEPARTMENT_CONFIG[keep] ? keep : next.role;
             setDepartment(dept);
-            setViewMode(DEPARTMENT_CONFIG[dept].defaultTab);
+            if (!wentToCall.current) setViewMode(DEPARTMENT_CONFIG[dept].defaultTab);
           }
         } catch (err) {
           console.warn('Microsoft identity:', err);
@@ -1825,7 +1828,7 @@ function Dashboard() {
             onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }} aria-current={viewMode === 'finance' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'finance' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <PoundSterling className={`w-3.5 h-3.5 ${viewMode === 'finance' ? '' : 'text-emerald-400'}`} /> Finance
+            <MoneyIcon className={`w-3.5 h-3.5 ${viewMode === 'finance' ? '' : 'text-emerald-400'}`} /> Finance
           </button>
         )}
 
@@ -2033,7 +2036,7 @@ function Dashboard() {
         />
         </div>
       )}
-      {onCall && viewMode !== 'telephony' && <OnCallBar call={onCall} onBack={() => goTo('telephony')} />}
+      {onCall && viewMode !== 'telephony' && <OnCallBar call={onCall} onBack={() => { wentToCall.current = true; goTo('telephony'); }} />}
 
       {/* Screen: Call Intelligence. For anyone who makes calls. */}
       {viewMode === 'intelligence' && (isMD || allowedTabs.includes('telephony')) && (
@@ -2502,7 +2505,8 @@ function Dashboard() {
               <button onClick={() => setIsModalOpen(false)} aria-label="Close" className="text-slate-400 hover:text-slate-200">✕</button>
             </div>
 
-            <div className="mb-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80">
+            {/* Companies House only knows UK companies. */}
+            {inUK() && <div className="mb-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80">
               <label className="text-xs font-semibold text-slate-300 block mb-1">
                 Is it a UK limited company? Look it up to fill in its details
               </label>
@@ -2537,7 +2541,7 @@ function Dashboard() {
               )}
               {companyNote && <p role="status" className="mt-2 text-xs text-slate-300">{companyNote}</p>}
               {pickedCompany && <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950 p-3"><CompanyFactsList facts={pickedCompany} /></div>}
-            </div>
+            </div>}
 
             <form onSubmit={handleCreateContact} onChange={() => setCustomerIssue(null)} className="space-y-3.5">
               <div className="grid sm:grid-cols-2 gap-3">
@@ -2612,7 +2616,7 @@ function Dashboard() {
                     >
                       <option value="">Not set</option>
                       {campaignCodes.length > 0 && <optgroup label="Campaigns">{campaignCodes.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</optgroup>}
-                      <optgroup label="Other">{LEAD_SOURCES.map(s => <option key={s} value={s}>{s}</option>)}</optgroup>
+                      <optgroup label="Other">{leadSources().map(s => <option key={s} value={s}>{s}</option>)}</optgroup>
                     </select>
                   </label>
                   <label className="block text-xs font-semibold text-slate-400">Likely value ({homeUnit()})
@@ -2624,7 +2628,7 @@ function Dashboard() {
                       className={customerField}
                     />
                   </label>
-                  <label className="block text-xs font-semibold text-slate-400">Company number
+                  <label className="block text-xs font-semibold text-slate-400">{here().companyNumber}
                     <input
                       type="text"
                       value={newContact.crn}

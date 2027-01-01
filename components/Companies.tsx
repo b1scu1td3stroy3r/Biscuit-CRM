@@ -7,12 +7,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Building2, Check, Loader2, Plus, X } from 'lucide-react';
 import { CountryFields, WhereWeAre } from './CountryPicker';
-import { country, countryInfo, here, locale, Where } from '../packages/storage/src/country';
+import { country, countryInfo, here, locale, Where, taxWord } from '../packages/storage/src/country';
 import { findBackedUpCompanies, goToCompany, myCompanies, type FoundCompany } from '../packages/storage/src/companySwitch';
 import { accountOf, loadIdentity } from '../packages/storage/src/identity';
 import { addCompany, companiesOf, workspaceSettings, type Company } from '../packages/storage/src/workspace';
 import { cardCurrency } from '../packages/storage/src/cardCurrencies';
-import { currencyName, home, NO_TAX, UK_SHAPED } from '../packages/storage/src/homeCurrency';
+import { currencyName, home, NO_TAX, UK_SHAPED, ukTax } from '../packages/storage/src/homeCurrency';
 import { hasAmounts } from '../packages/storage/src/homeCurrencyStore';
 import { patchCompany } from '../packages/storage/src/invoiceSettings';
 
@@ -89,7 +89,7 @@ export default function Companies({ open, onClose, onSetups }: { open: boolean; 
           <h2 id="companies-h" className="flex items-center gap-2 text-lg font-bold"><Building2 className="h-5 w-5 text-amber-400" /> Your companies</h2>
           <button ref={close} onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
         </div>
-        <p className="text-sm text-slate-300">Each company is completely separate: its own customers, books, VAT number, invoice numbers, stock, team and backups. Nothing is copied from one to another.</p>
+        <p className="text-sm text-slate-300">Each company is completely separate: its own customers, books, {taxWord()} number, invoice numbers, stock, team and backups. Nothing is copied from one to another.</p>
         <ul className="space-y-2" aria-label="Companies in this browser">
           {list.map((c, i) => {
             const at = lastBackup(c.id);
@@ -109,7 +109,7 @@ export default function Companies({ open, onClose, onSetups }: { open: boolean; 
         {list.length > 1 && <p className="text-xs text-slate-400">To see their figures side by side: Money or Finance, then For your accountant, then Part of a group.</p>}
         {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
         <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300">
-          <strong className="text-slate-100">Only the company that’s open is working.</strong> The others don’t sync, back up, send reminders or collect enquiries until you open them. HMRC and Stripe disconnect each time you switch, so one company’s tax and payments can’t go through the other. Connect them again when you need them.
+          <strong className="text-slate-100">Only the company that’s open is working.</strong> The others don’t sync, back up, send reminders or collect enquiries until you open them. {ukTax() ? 'HMRC and Stripe disconnect' : 'Stripe disconnects'} each time you switch, so one company’s {ukTax() && 'tax and '}payments can’t go through the other. Connect them again when you need them.
         </div>
         {fixed === false && !unnamed && (changing ? (
           <WhereWeAre />
