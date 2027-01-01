@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Customer portal** (1 January 2027)
+- It's been run and attacked on a real Cloudflare account, with ordering and signing. Nothing got through, and nothing needed fixing. It stays experimental until somebody outside the project has tried. ([what was checked](README.md#capability-register))
+
 **Update my website** (1 January 2027)
 - It has now been run on a real Cloudflare account.
 - If Cloudflare doesn't answer, it sends the files once more, then stops and says so. It used to wait for ever.
