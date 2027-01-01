@@ -7,7 +7,7 @@
 // changes a customer who's already here. It's kept as an enquiry linked to them,
 // and a person decides.
 
-import { clockHere } from './country';
+import { clockHere, locale } from './country';
 import { OwnField, readOwn } from './ownFields';
 import { ownFields } from './ownFieldStore';
 import type { Said } from './customerInbox';
@@ -23,7 +23,9 @@ import { askedAbout } from './leadSharing';
 import { loadSharer, sharedTo } from './leadSharingStore';
 import { Answer, ChatLine, checkAnswers, cleanForm, FORM_ID, FormField, line, long, STANDARD_FIELDS, WebForm } from './webForms';
 import { isApplication } from './recruitment';
+import { partnerFrom } from './partners';
 import { cleanFrom, tagOf, Visits } from './visits';
+import { home } from './homeCurrency';
 import { isSample, workspaceIsCurrent } from './workspace';
 
 export interface MeetingBooked {
@@ -111,7 +113,7 @@ export async function knowsCurrencies(s: RelaySettings, fetchImpl: typeof fetch)
 
 /** Saves the form and puts it live. */
 export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, now = new Date().toISOString()): Promise<WebForm> {
-  const { form, problems } = cleanForm(f.booking ? { ...f, booking: { ...f.booking, zone: undefined, country: undefined, ...clockHere() } } : f);
+  const { form, problems } = cleanForm(f.booking ? { ...f, booking: { ...f.booking, zone: undefined, country: undefined, ...clockHere() } } : f.result?.kind === 'calc' ? { ...f, result: { ...f.result, currency: home(), locale: locale() } } : f);
   if (!f.name.trim()) problems.unshift('Give the form a name, for you.');
   if (problems.length) throw new Error(problems.join(' '));
   const s = loadRelaySettings();
@@ -122,12 +124,14 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
   // Asked first: an older relay would offer UK times.
   if (form.booking?.zone) await knowsZones(s, fetchImpl);
   const told = await askRelay(s, `/forms/${f.id}`, { method: 'PUT', body: JSON.stringify(form) }, fetchImpl);
+  // An older relay would take the answers, and never say what the result was.
+  if (form.result && !told?.result) { await askRelay(s, `/forms/${f.id}`, { method: 'DELETE' }, fetchImpl).catch(() => {}); throw new Error('Your relay is an older version without quizzes and calculators. Deploy it again, then publish.'); }
   if (form.booking && !told?.booking) throw new Error('Your relay is an older version without bookings. Deploy it again, then publish. The form itself has gone live.');
   // A relay from before live chat takes the form and says nothing about the chat.
   if (form.chat && !told?.chat) throw new Error('Your relay is an older version without live chat. Deploy it again, then publish. The form itself has gone live.');
   if (form.answers && !told?.answers) throw new Error('Your relay is an older version without automatic replies. Deploy it again, then publish. The form and chat have gone live without them.');
   if (form.test && !told?.test) throw new Error('Your relay is an older version without A/B tests, so everyone gets version A. Deploy it again, then publish. The form itself has gone live.');
-  const saved: WebForm = { ...f, chat: undefined, answers: undefined, booking: undefined, test: undefined, ...form, url: `${relayBase(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
+  const saved: WebForm = { ...f, chat: undefined, answers: undefined, booking: undefined, test: undefined, result: undefined, ...form, url: `${relayBase(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
   await db.webForms.put(saved);
   return saved;
 }
@@ -207,7 +211,7 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
   // Read first: the transaction below doesn't cover the roster.
   const share = await loadSharer().catch(() => null), own = await ownFields('customer').catch(() => []);
 
-  return db.transaction('rw', [db.webForms, db.enquiries, db.contacts, db.marketingSuppressions, db.outbox, db.campaigns], async () => {
+  return db.transaction('rw', [db.webForms, db.enquiries, db.contacts, db.marketingSuppressions, db.outbox, db.campaigns, db.partners], async () => {
     const had = await db.enquiries.get(event.id);
     if (had) return had;
     const form = await db.webForms.get(raw.form);
@@ -226,11 +230,13 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
     const from = cleanFrom(raw.from), version = VERSION.test(String(raw.version)) ? String(raw.version) : '';
     // A campaign's own link says more than what the form is usually for.
     const campaign = from.startsWith('link:') ? await db.campaigns.filter((c) => !!c.code && tagOf(c.code) === from.slice(5)).first() : undefined;
+    // A partner's link makes a new lead theirs. Never somebody who's already here: anyone can open a link.
+    const partner = from.startsWith('link:') ? partnerFrom(from, await db.partners.toArray()) : undefined;
     if (!known) {
       const stopped = !!who.email && !!(await db.marketingSuppressions.get(who.email.toLowerCase()));
       const now = new Date().toISOString();
       const fresh = {
-        ...who, accountNumber: randomRef('ACC'), stage: 'Lead', leadSource: campaign?.code || form?.source || 'Website', leadCampaignId: campaign ? campaign.id : form?.campaignId, createdAt: at, updatedAt: now, synced: false,
+        ...who, accountNumber: randomRef('ACC'), stage: 'Lead', leadSource: partner ? 'Partner' : campaign?.code || form?.source || 'Website', ...(partner ? { partnerId: partner.id, partnerOn: at.slice(0, 10) } : {}), leadCampaignId: campaign ? campaign.id : form?.campaignId, createdAt: at, updatedAt: now, synced: false,
         // Someone who unsubscribed stays unsubscribed: anyone could have typed their address.
         ...(stopped ? { marketingConsent: 'opted_out' } : marketing ? { marketingConsent: 'opted_in', consentSource: `Website form: “${marketing}”`, consentAt: at } : { marketingConsent: 'unknown' }),
       } as Contact;

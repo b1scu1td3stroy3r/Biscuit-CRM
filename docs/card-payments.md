@@ -4,7 +4,7 @@ Each business takes card payments through **its own Stripe account**. Biscuit CR
 
 ## Connecting
 
-Finance → **Connect Stripe** (MD, or a finance manager), in each browser that takes payments.
+Invoices → **Ways to pay**, or Finance → **Connect Stripe** (MD, or a finance manager), in each browser that takes payments.
 
 1. In Stripe, open **Developers → API keys** and create a secret key with **Payment Intents: Write** (and the two below for payment links). It starts with `rk_live_`.
 2. Paste it with the publishable key (`pk_live_`) into Biscuit CRM. Biscuit CRM asks Stripe whether the key works, without creating a payment.

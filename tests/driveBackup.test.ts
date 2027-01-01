@@ -284,7 +284,8 @@ describe('a new or cleared browser', () => {
     await Promise.all(db.tables.map((t) => t.clear()));
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-  let clock = Date.parse('2027-01-01T09:00:00Z');
+  // Backups are stamped with the real time, so this has to start from it. A fixed date fails once it has passed.
+  let clock = Date.now();
   /** Automatic backups run at most every ten minutes, so move time on. */
   const auto = (t: ReturnType<typeof googleDriveTarget>) => { clock += 3_600_000; vi.spyOn(Date, 'now').mockReturnValue(clock); return maybeAutoBackupTo(t); };
   const customer = (n: number) => ({ accountNumber: `ACC-${n}`, name: `C${n}`, company: 'Acme', email: '', stage: 'Won', updatedAt: '' }) as any;

@@ -31,6 +31,10 @@ describe('what each thing comes to', () => {
     expect(at(job('J')).missing).toMatch(/hour/);
     expect(at(job('J', { costRate: 20, materials: [{ id: 'm', description: 'Oak', quantity: 3, unitPrice: 9 }] })).missing).toBe('no cost for Oak');
   });
+  it('puts half a penny up', () => {
+    expect(itemsOf({ ...none, time: [time('T', 90)] }, 23.45)[0].amount).toBe(35.18); // 35.175
+    expect(itemsOf({ ...none, time: [time('T', 90)] }, 23.44)[0].amount).toBe(35.16);
+  });
   it('leaves out pay, refunds, repaid expenses, cancelled jobs, void invoices and claims nobody’s approved', () => {
     const bills = [bill('ok', 10), bill('post', 5, { category: 'Shipping Courier' }), bill('pay', 9, { category: 'Payroll' }), bill('ref', 9, { category: 'Customer Refund' }), bill('exp', 9, { category: 'Expense Claim' }), bill('in', 9, { type: 'incoming' })];
     const claim = (id: string, status: string): any => ({ id, status, employeeName: 'Ann', lines: [{ id: 'l', date: '2026-11-01', description: 'Train', gross: 12, vat: 2 }] });

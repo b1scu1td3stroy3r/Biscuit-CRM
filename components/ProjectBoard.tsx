@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { dayHere } from '../packages/storage/src/country';
+import { ukDate } from '../packages/storage/src/invoicing';
 import { db, BoardTask, EmployeeProfile } from '../packages/storage/src/db';
 import { findSelf } from '../packages/storage/src/selfProfile';
 import { recordWork } from '../packages/storage/src/progressionStore';
@@ -28,7 +30,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDept, setNewTaskDept] = useState('Operations');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
-  const [newTaskStartDate, setNewTaskStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [newTaskStartDate, setNewTaskStartDate] = useState(dayHere());
   const [newTaskDueDate, setNewTaskDueDate] = useState(new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0]);
   const [newTaskPriority, setNewTaskPriority] = useState<'Low' | 'Medium' | 'High' | 'Critical'>('Medium');
   const [newTaskHours, setNewTaskHours] = useState('');
@@ -41,7 +43,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
         if (loaded && loaded.length > 0) {
           setTasks(loaded.map((t: any) => ({
             ...t,
-            startDate: t.startDate || t.createdAt?.split('T')[0] || new Date().toISOString().split('T')[0],
+            startDate: t.startDate || t.createdAt?.split('T')[0] || dayHere(),
             dependencies: t.dependencies || [],
             durationDays: t.durationDays || 5
           })));
@@ -303,7 +305,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3 text-slate-500" />
-                          {task.dueDate}
+                          {ukDate(task.dueDate)}
                         </span>
                       </div>
 

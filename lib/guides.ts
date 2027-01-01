@@ -20,9 +20,9 @@ export const GUIDES = {
     path: '/making-tax-digital-vat',
     link: 'Making Tax Digital for VAT',
     title: 'Making Tax Digital for VAT: Free Software | Biscuit CRM',
-    description: 'What Making Tax Digital for VAT asks of you, how Biscuit CRM works out and sends a VAT return, and what to know before relying on it.',
+    description: 'What Making Tax Digital for VAT asks of you, and how Biscuit CRM works out your VAT return for free. You send it with other software, then pay on GOV.UK.',
     checked: '2026-12-26',
-    updated: '2026-12-29',
+    updated: '2027-01-01',
   },
   incomeTax: {
     path: '/making-tax-digital-income-tax',

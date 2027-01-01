@@ -4,9 +4,11 @@
 // progress you can update and actions you can tick off.
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { ukDate } from '../packages/storage/src/invoicing';
 import { CheckCircle2, Circle, Target } from 'lucide-react';
 import { EmployeeProfile } from '../packages/storage/src/db';
 import { Goal, MyAction, myActions, myGoals, toggleMyAction, updateMyGoal } from '../packages/storage/src/management';
+import { HelpsWith, useOrgGoals } from './OrgGoals';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 export default function MyGoals({ me }: { me: EmployeeProfile }) {
@@ -14,6 +16,7 @@ export default function MyGoals({ me }: { me: EmployeeProfile }) {
   const [actions, setActions] = useState<MyAction[]>([]);
   const [draft, setDraft] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
+  const bigger = useOrgGoals();
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +57,7 @@ export default function MyGoals({ me }: { me: EmployeeProfile }) {
             <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-valuenow={g.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Progress on ${g.title}`}>
               <div className="h-full bg-amber-500" style={{ width: `${g.progress}%` }} />
             </div>
+            {g.status === 'active' && <HelpsWith me={me} goal={g} goals={bigger} onSaved={load} />}
             {g.status === 'active' && (
               <div className="flex items-center gap-2">
                 <label className="text-[11px] text-slate-400" htmlFor={`goal-${g.id}`}>Progress</label>
@@ -83,7 +87,7 @@ export default function MyGoals({ me }: { me: EmployeeProfile }) {
               </button>
               <div>
                 <p className={`text-xs ${a.done ? 'line-through text-slate-500' : 'text-slate-200'}`}>{a.text}</p>
-                <p className="text-[10px] text-slate-500">{mine ? 'Yours' : `${a.managerName}’s`} · from your 1:1 on {a.date}</p>
+                <p className="text-[10px] text-slate-500">{mine ? 'Yours' : `${a.managerName}’s`} · from your 1:1 on {ukDate(a.date)}</p>
               </div>
             </div>
           );

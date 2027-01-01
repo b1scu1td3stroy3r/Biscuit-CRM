@@ -11,12 +11,17 @@ import { home, takesCards } from '../packages/storage/src/homeCurrency';
 export type StripeStatus = { connected: false } | { connected: true; mode: 'live' | 'test'; publishableKey: string; keyEnding: string; moto: boolean };
 
 const CHANGED = 'biscuit-stripe-changed';
+/** Whether it's connected here, once the server's been asked, so most people are only asked about once. */
+const HERE = 'biscuit_stripe_here';
+const note = (on: boolean) => { try { localStorage.setItem(HERE, on ? '1' : '0'); } catch { /* it's asked about next time */ } };
+const knownOff = () => { try { return localStorage.getItem(HERE) === '0'; } catch { return false; } };
 
 /** null while loading. */
 export function useStripeAccount(): [StripeStatus | null, () => void] {
   const [status, setStatus] = useState<StripeStatus | null>(null);
   const refresh = useCallback(() => {
-    fetch('/api/stripe/connection').then((r) => r.json()).then((s) => setStatus(s?.connected && takesCards() ? s : { connected: false }), () => setStatus({ connected: false }));
+    if (knownOff()) { setStatus({ connected: false }); return; }
+    fetch('/api/stripe/connection').then(async (r) => { if (!r.ok) throw new Error(); return r.json(); }).then((s) => { note(!!s?.connected); setStatus(s?.connected && takesCards() ? s : { connected: false }); }, () => setStatus({ connected: false }));
   }, []);
   useEffect(() => {
     refresh();
@@ -43,6 +48,7 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
       if (!res.ok) throw new Error(data.error || 'That didn’t work. Try again.');
       setPublishableKey('');
       setSecretKey('');
+      note(!!data.connected);
       window.dispatchEvent(new Event(CHANGED));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That didn’t work. Try again.');

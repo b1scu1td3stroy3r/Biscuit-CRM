@@ -101,7 +101,17 @@ async function ask(query: string, fetchImpl: typeof fetch): Promise<any> {
   if (!res.ok) throw new Error(data?.error || 'Companies House couldn’t be reached. Try again shortly.');
   return data;
 }
+/** A company number typed with a gap or without its noughts, such as sc 97664, the way the register writes it. Null if it isn't one. */
+export function typedNumber(q: string): string | null {
+  const [, letters = '', digits] = /^(SC|NI|OC|SO|NC|LP|SL|NL|FC|SF|NF|IP|SP|RS|CE|CS)?(\d+)$/.exec(q.toUpperCase().replace(/[\s-]/g, '')) ?? [];
+  if (!digits || digits.length > 8 - letters.length || digits.length < (letters ? 4 : 6)) return null;
+  return letters + digits.padStart(8 - letters.length, '0');
+}
 export async function findCompanies(name: string, fetchImpl: typeof fetch = fetch): Promise<CompanyFound[]> {
+  const number = typedNumber(name), byNumber = number ? (await search(number, fetchImpl)).filter((c) => c.number === number) : [];
+  return byNumber.length ? byNumber : search(name, fetchImpl);
+}
+async function search(name: string, fetchImpl: typeof fetch): Promise<CompanyFound[]> {
   const items = (await ask(`q=${encodeURIComponent(name.trim().slice(0, 160))}`, fetchImpl))?.items;
   return (Array.isArray(items) ? items : []).map((i: any) => ({ number: companyNumber(i?.company_number) || '', name: text(i?.title), status: text(i?.company_status, 60), address: text(i?.address_snippet, 300) })).filter((i) => i.number && i.name);
 }

@@ -2,6 +2,87 @@
 
 ## Unreleased
 
+**VAT returns: send them with other software, then pay** (1 January 2027)
+- **Biscuit CRM no longer offers to send VAT returns to HMRC.** HMRC has to approve software first, and wants a registered business behind it. It never sent a real one. It still works out the nine boxes, and no figures have changed.
+- **Download for bridging software** makes a spreadsheet of them, in the same cells every quarter. ([guide](docs/hmrc-vat.md#sending-and-paying-it))
+- It shows what to pay, when it's usually due and the reference to use, with a link to pay on GOV.UK.
+- If you run your own copy with your own HMRC application, set `HMRC_FILING=on` to keep sending returns from it.
+
+**After a scam call** (31 December 2026)
+- Once you've hung up, it helps you report it: what to do first, who to tell, and a report to copy or download. You send it yourself: Report Fraud has no published way for software to do it.
+- If the number belongs to one of your customers, it says to ring them instead of reporting their number, which may have been faked.
+- The call is logged as a scam call, not as having spoken to the customer, so it doesn't count in your figures.
+- The two ways to listen now look the same and say what they're for: on a phone, on speaker, or on this computer, like Teams.
+
+**Doing things during a call** (31 December 2026)
+- **Take a payment** shows only what the customer on the phone owes, so the wrong one isn't charged. **Show everyone** brings back the rest.
+- Refreshing the page no longer loses the call you're on, or its notes.
+- The call screen has buttons to open the customer's record, start a quote or an invoice, and take a payment. The call, its timer and your notes are kept while you do. They used to be lost if you left the screen.
+- Starting a call brings its panel into view.
+
+**Calls that feel wrong** (31 December 2026)
+- It says who's on the phone, or asks for the number and looks it up in your customers.
+- On a call, "don't tell anyone" no longer hides a request for a code.
+- Being asked to pay with gift cards is a warning.
+- "Hang up on your phone now" says where to do it, with a button for once you have. That logs the call as one that felt wrong, and no longer sets a task to send the caller a quote.
+- It doesn't say it's listening until the microphone has been allowed.
+
+**PayPal, quicker team sync, and Biscuit CRM on your phone** (31 December 2026)
+- Customers can pay an invoice with PayPal, into your own PayPal business account. Biscuit CRM records the payment, and PayPal's fee when the money reaches your bank. Experimental: it has worked in PayPal's sandbox, but not with real money yet. ([guide](docs/paypal.md))
+- Invoices → **Ways to pay** connects Stripe and PayPal. In the simple view, there was nowhere to do it.
+- Team sync sends most edits within about ten seconds, instead of up to a minute. It also syncs as soon as your connection's back, or you come back to the window. A button at the top says when you last shared.
+- You can put Biscuit CRM on your phone's home screen, or install it on a computer, from the browser. ([guide](docs/install.md))
+- On a phone, Invoices only shows the overdue boxes that have something in them, and suggested questions are one row you can swipe.
+- One damaged invoice no longer stops all of them being shown.
+- The front page and About page link to the README.
+- If a card or PayPal link can't be switched off, Biscuit CRM tells you, and still records payments for your other invoices. It used to stop there.
+- Biscuit CRM asks its server for less: it looks for a new version every two hours while it's open, not every half hour, and only asks about Stripe if you've connected it.
+
+**Fixes from a scan** (31 December 2026)
+- Checking for ticket or course payments carries on if Stripe can't answer for one page. It used to stop there, so payments on the others weren't recorded.
+- Companies House finds a company from its number however you type it, such as sc 97664.
+- Dates on orders, quotes, bank lines and 1:1s are written out, not shown as 2026-12-31.
+- Code nothing used has been taken out.
+
+**VAT for earlier years** (31 December 2026)
+- The VAT screen lets you choose any calendar quarter, back to your oldest entry. It only had this year's, so from 1 January you couldn't see or download October to December. No figures have changed.
+- History from HMRC says “None in these dates” when there are no bills or payments. It showed an error, and hid your returns too.
+
+**Opens with no connection** (30 December 2026)
+- Biscuit CRM keeps a copy of itself on your computer, so it opens when the internet or the site is down. Emails, team sync and online backups wait until you're back. ([guide](docs/offline.md))
+- It needs opening once with a connection first. You can turn it off under Backups.
+
+**Company goals, how work flows, and booking rooms and kit** (30 December 2026)
+- Employee Hub → **My goals**: goals for the company and each team, with people's own under the ones they help with. ([guide](docs/goals.md))
+- Employee Hub → **How work flows**: write the steps and who does them, and Biscuit CRM draws it, with how long it takes. ([guide](docs/how-work-flows.md))
+- Employee Hub → **Rooms and kit**: see what's free and book it, once or every week. ([guide](docs/rooms-and-kit.md))
+**Two people working on the same thing** (30 December 2026)
+- An order that's been sent stays sent, even if somebody else was still picking it when they last shared. It could go back to Picked, be sent again, and take the stock twice.
+- Project costs are only shared if your team shares its accounts. They went to everyone in the team, with what an hour of work costs you. Once each computer has reloaded, what it sent is taken back.
+- If two people check the same return and you choose between their answers, the stock count now follows.
+- Set-ups to reuse points out customers' company names in your writing, not only people's names.
+- Half a penny in project costs is rounded up.
+- **Everyone needs to reload Biscuit CRM** for the first two.
+
+**Quizzes, calculators, partners, points and levels** (30 December 2026)
+- Marketing → Website forms: **New quiz** gives people a result, and **New calculator** gives them an estimate. Both bring in leads. **Deploy your relay again** to use them. ([guide](docs/marketing.md#quizzes-and-calculators))
+- Marketing → **Partners**: people you pay a share of what the customers they send go on to pay. Each has a link of their own, and a director agrees each month. ([guide](docs/marketing.md#partners))
+- **Loyalty:** points to spend instead of a code, and levels such as Silver and Gold. ([guide](docs/loyalty.md#points))
+- Website forms can ask for a number.
+
+**Choose who can change prices and credit limits** (30 December 2026, experimental)
+- Under Management, Who can see what, you can let only one of your groups change selling prices, shop prices, credit limits, credit terms or any of your own fields. Everyone else still sees them. ([guide](docs/field-permissions.md#choosing-who-can-change-something))
+- If anyone else changes one, it's put back on every computer, they're told, and the rest of what they changed is kept.
+- A price someone else puts on something new stays, marked "Not agreed yet", until one of the group agrees it.
+- It protects your team's records. It can't stop someone changing their own copy, or typing a different price on a quote.
+- Team sync does less work when nothing's changed. With 5,000 stock items, that took about 40% less time in a test.
+
+**Private forms anyone can send** (30 December 2026, experimental)
+- A form in a private app can be opened to people outside its group, for something like "Report a concern". They can send it, but can't read anything. ([guide](docs/private-apps.md#forms-from-people-outside))
+- It's locked before it leaves their computer, and not even that computer can open it again.
+- Before they write anything, it says who'll read it, that it isn't anonymous, and what somebody looking in the shared folder could tell.
+- If someone deletes it on the way, it's sent again.
+
 **A private copy of an app you have** (30 December 2026, experimental)
 - An app's page has **Private copy**. It makes a new app with the same boards, items, comments, photos and forms, which only a group you choose can read. ([guide](docs/private-apps.md#a-private-copy-of-an-app-you-have))
 - It can't take back what colleagues have already had, and says so first.
@@ -88,7 +169,12 @@
 - **Deploy your relay again** for their pages to know about late emails. ([guide](docs/subscriptions-for-people.md))
 
 **Team sync: retire the oldest change files** (29 December 2026)
-- The very first change files, written before shared spaces had names (December 2026), are accepted for a short migration window and then no longer, so each space only ever trusts files written for it. A device that old simply syncs once to rewrite them.
+- This is only for teams sharing through a folder or their own server. Change files from before 27 December 2026 don't say which space they were written for, and stop being read on 27 March 2027.
+- Each computer now replaces its own oldest files by itself the next time it syncs. **Open Biscuit CRM once before then on every computer that shared through a folder or server before 27 December.**
+- Team sync says if a colleague's computer still has some. If that computer is never opened again, one that joins after the date misses what was in those files but still gets everything written since. Colleagues who have them already keep them.
+- An old file copied in from another space over a computer's own is noticed, and what it really said is put back.
+- A computer put back from an older copy, such as a Windows restore, gets back what it had shared since. It didn't before, and that work can't now be cleared away for everyone else.
+- Files that have been replaced are deleted, not kept in the `rejected` folder.
 
 **Courses for customers: the locks** (30 December 2026, not usable yet)
 - The first part of a members' area, where customers will be able to open courses they've bought or been given. It lets people in and decides what they can open. Nothing in Biscuit CRM uses it yet. ([design](docs/customer-courses.md))

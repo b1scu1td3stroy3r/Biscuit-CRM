@@ -7,9 +7,12 @@ import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import { changeHold } from '../packages/storage/src/companyCheck';
 import { InMoneyNote, useInMoney } from './InMoney';
 import React, { useState, useEffect, useMemo } from 'react';
+import { sayNames } from '../packages/storage/src/keptStore';
+import { KeptHint, useKept } from './KeptDetails';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
-import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode, buyCode, chargesTax, usualBuy, usualCode } from '../packages/storage/src/vat';
+import PayPalConnection, { usePayPal } from './PayPalConnection';
+import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode, buyCode, chargesTax, usualBuy, usualCode, VatQuarter, vatQuarters } from '../packages/storage/src/vat';
 import { ChevronLeft,
   PoundSterling,
   FileSpreadsheet,
@@ -46,6 +49,7 @@ import { ChevronLeft,
   FileText,
   ReceiptText,
   X,
+  Wallet,
 } from 'lucide-react';
 import { VAT_SCHEME_EVENT } from '../packages/storage/src/sync/ledgerSync';
 import { giftAidDue, giftAidOn, giftProblem } from '../packages/storage/src/giftAid';
@@ -58,6 +62,7 @@ import { randomRef } from '../packages/storage/src/refs';
 import { useRecords } from '../packages/storage/src/useRecords';
 import SupplierPayments, { PayByHandNote } from './SupplierPayments';
 import HmrcVatPanel from './HmrcVatPanel';
+import VatNextSteps from './VatNextSteps';
 import InvoicesDesk from './InvoicesDesk';
 import { OpenTills } from './TillDesk';
 import { useWanted } from './openRecord';
@@ -117,12 +122,15 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'project_costs' | 'what_if' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates' | 'payroll';
+  startOn?: 'dashboard' | 'payments' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'project_costs' | 'what_if' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates' | 'payroll';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
   newInvoice?: { for?: number } | null;
   onNewInvoiceOpened?: () => void;
+  /** Take payments: only this customer's, so the wrong one isn't charged during a call. */
+  payFor?: { id: number; name: string } | null;
+  onEveryone?: () => void;
 }
 
 export interface FinancialTransaction {
@@ -161,7 +169,9 @@ export default function FinanceDesk({
   startOn,
   onBack,
   newInvoice,
-  onNewInvoiceOpened
+  onNewInvoiceOpened,
+  payFor,
+  onEveryone
 }: FinanceDeskProps) {
 
 
@@ -339,7 +349,8 @@ export default function FinanceDesk({
   const [searchTerm, setSearchTerm] = useState('');
 
   // HMRC & Tax Compliance State
-  const [taxQuarter, setTaxQuarter] = useState<'Q1' | 'Q2' | 'Q3' | 'Q4'>(() => `Q${Math.floor(new Date().getMonth() / 3) + 1}` as 'Q1' | 'Q2' | 'Q3' | 'Q4');
+  /** Which VAT quarter was picked, such as 2026-Q4. Empty until one is, for the one we're in. */
+  const [taxQuarter, setTaxQuarter] = useState('');
   const [hmrcSettings, setHmrcSettings] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -416,6 +427,8 @@ export default function FinanceDesk({
   // The business's own Stripe account, connected in this browser.
   const [stripeAccount] = useStripeAccount();
   const [stripeOpen, setStripeOpen] = useState(false);
+  const paypal = usePayPal();
+  const [paypalOpen, setPaypalOpen] = useState(false);
   const [generatingId, setGeneratingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
@@ -579,6 +592,7 @@ export default function FinanceDesk({
   }, [salesInvoices, contacts, transactions, timeframe, shippingDeductions, liveLedger]);
 
   // Credit Control: Update Terms, Limits, and Holds
+  const kept = useKept();
   const handleUpdateCreditStatus = async (
     contact: Contact,
     updates: {
@@ -889,12 +903,12 @@ export default function FinanceDesk({
   };
 
   // Export HMRC MTD 9-Box VAT Return
-  const handleExportMtdReturn = (boxValues: any) => {
+  const handleExportMtdReturn = (boxValues: any, quarter: VatQuarter) => {
     const csvRows = [
       ['VAT return figures from Biscuit CRM. Not sent to HMRC'],
       ['VAT Registration Number (VRN)', hmrcSettings.vrn],
       ['Accounting Scheme', hmrcSettings.accountingScheme],
-      ['Quarter', `${taxQuarter} ${new Date().getFullYear()}`],
+      ['Quarter', quarter.label],
       ['Generated By', currentUser],
       ['Timestamp', new Date().toISOString()],
       ['', ''],
@@ -910,7 +924,7 @@ export default function FinanceDesk({
       ['Box 9', 'Goods bought from the EU into Northern Ireland (not worked out)', boxValues.box9.toFixed(2)]
     ];
 
-    downloadCsv(csvRows, `VAT_figures_${taxQuarter}_${new Date().toISOString().substring(0, 10)}.csv`);
+    downloadCsv(csvRows, `VAT_figures_${quarter.id}_${new Date().toISOString().substring(0, 10)}.csv`);
   };
 
   // Generate Audit & Financial Report Export
@@ -999,6 +1013,7 @@ export default function FinanceDesk({
   const openGroup = financeGroups.find((g) => g.tabs.some((t) => t.id === activeTab)) ?? financeGroups[0];
 
   const due = useMemo(() => amountsDue(contacts, salesInvoices, dayHere(), dealVat), [contacts, salesInvoices, dealVat]);
+  const owing = payFor ? due.filter((d) => d.contact?.id === payFor.id) : due;
 
   const displayTransactions = transactions.filter(t => {
     if (!isWithinTimeframe(t.timestamp, timeframe)) return false;
@@ -1133,6 +1148,11 @@ export default function FinanceDesk({
               {stripeAccount && (
                 <button type="button" onClick={() => setStripeOpen(true)} className={`text-[10px] font-mono px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1 border ${!stripeAccount.connected ? 'text-slate-300 bg-slate-800 border-slate-700 hover:text-white' : stripeAccount.mode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
                   <CreditCard className="w-3 h-3" /> {!stripeAccount.connected ? 'Connect Stripe' : stripeAccount.mode === 'live' ? 'Stripe live' : 'Stripe test mode'}
+                </button>
+              )}
+              {paypal && (
+                <button type="button" onClick={() => setPaypalOpen(true)} className={`text-[10px] font-mono px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1 border ${!paypal.connected ? 'text-slate-300 bg-slate-800 border-slate-700 hover:text-white' : paypal.mode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
+                  <Wallet className="w-3 h-3" /> {!paypal.connected ? 'Connect PayPal' : paypal.mode === 'live' ? 'PayPal live' : 'PayPal sandbox'}
                 </button>
               )}
             </h3>
@@ -1376,7 +1396,7 @@ export default function FinanceDesk({
 
       {/* VIEW 2: CREDIT CONTROL & COMPANIES HOUSE STATUS */}
       {activeTab === 'invoices' && (
-        <InvoicesDesk contacts={contacts} onContactUpdated={onContactUpdated} canEdit startNew={newInvoice} onStarted={onNewInvoiceOpened} />
+        <InvoicesDesk contacts={contacts} onContactUpdated={onContactUpdated} canEdit canConnect={canEditTax} startNew={newInvoice} onStarted={onNewInvoiceOpened} />
       )}
 
       {activeTab === 'credit_control' && (
@@ -1394,6 +1414,8 @@ export default function FinanceDesk({
             </div>
           </div>
 
+          {kept.credit && <p className="text-xs text-slate-300">Credit limits: <KeptHint k={kept.credit} /></p>}
+          {kept.terms && <p className="text-xs text-slate-300">Credit terms: <KeptHint k={kept.terms} /></p>}
           <div className="overflow-x-auto rounded-xl border border-slate-800">
             <table className="stack-on-phone w-full text-left text-xs text-slate-300">
               <thead className="bg-slate-950 text-slate-400 whitespace-nowrap border-b border-slate-800">
@@ -1440,7 +1462,7 @@ export default function FinanceDesk({
                         )}
                       </td>
                       <td data-label="Terms" className="py-3 px-3 align-middle">
-                        <select aria-label="Credit terms"
+                        <select aria-label="Credit terms" disabled={!!kept.terms && !kept.terms.may} title={kept.terms && !kept.terms.may ? `Only ${sayNames(kept.terms.who)} can change this` : undefined}
                           value={contact.creditTerms || 'Net 30'}
                           onChange={(e) => handleUpdateCreditStatus(contact, { creditTerms: e.target.value as any })}
                           className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 font-mono focus:outline-hidden focus:border-purple-400"
@@ -1454,9 +1476,9 @@ export default function FinanceDesk({
                       <td data-label="Limit and balance" className="py-3 px-3 align-middle">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] text-slate-400">Limit:</span>
-                          <input aria-label={`Credit limit for ${contact.company || contact.name}`}
+                          <input aria-label={`Credit limit for ${contact.company || contact.name}`} disabled={!!kept.credit && !kept.credit.may} title={kept.credit && !kept.credit.may ? `Only ${sayNames(kept.credit.who)} can change this` : undefined}
                             type="number"
-                            defaultValue={contact.creditLimit || ''}
+                            key={contact.creditLimit || 0} defaultValue={contact.creditLimit || ''}
                             placeholder="None"
                             min={0}
                             onBlur={(e) => handleUpdateCreditStatus(contact, { creditLimit: parseFloat(e.target.value) || 0 })}
@@ -1508,8 +1530,14 @@ export default function FinanceDesk({
 
       {/* VIEW 3: RECEIVE PAYMENTS (INCOMINGS) */}
       {activeTab === 'payments' && <UnrecordedCards found={unrecorded} canEdit={canEditTax} onDone={(id) => { setUnrecorded((l) => l.filter((u) => u.id !== id)); onContactUpdated(); }} />}
+      {activeTab === 'payments' && payFor && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm text-emerald-100">
+          <p className="min-w-0 flex-1">Only what <b>{payFor.name}</b> owes, because you’re on a call with them.</p>
+          <button type="button" onClick={onEveryone} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-800">Show everyone</button>
+        </div>
+      )}
       {activeTab === 'payments' && (
-        due.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">Nobody owes you anything right now.</p> : (
+        owing.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">{payFor ? `${payFor.name} doesn’t owe you anything right now.` : 'Nobody owes you anything right now.'}</p> : (
           <div className="overflow-x-auto rounded-xl border border-slate-800">
             {/* On a phone each row becomes a card, so the buttons are never off the side. */}
             <table className="w-full max-md:block text-left text-sm text-slate-300">
@@ -1523,7 +1551,7 @@ export default function FinanceDesk({
                 </tr>
               </thead>
               <tbody className="max-md:block divide-y divide-slate-800/60 bg-slate-900/60">
-                {due.map(row => {
+                {owing.map(row => {
                   const unissued = row.status === 'draft' || row.status === 'not_invoiced';
                   const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition';
                   return (
@@ -1831,9 +1859,8 @@ export default function FinanceDesk({
       {activeTab === 'tax_hmrc' && inMoney && <InMoneyNote who={inMoney}>VAT returns and Corporation Tax are worked out from the books.</InMoneyNote>}
       {activeTab === 'tax_hmrc' && !inMoney && (() => {
         // 9-box return from the ledger for the chosen quarter (cash basis: reconciled bank lines).
-        const vatYear = new Date().getFullYear();
-        const quarterDates = { Q1: ['01-01', '03-31'], Q2: ['04-01', '06-30'], Q3: ['07-01', '09-30'], Q4: ['10-01', '12-31'] }[taxQuarter];
-        const vatReturn = computeVatReturn(liveLedger, { from: `${vatYear}-${quarterDates[0]}`, to: `${vatYear}-${quarterDates[1]}` });
+        const quarters = vatQuarters(liveLedger, dayHere()), quarter = quarters.find((q) => q.id === taxQuarter) ?? quarters[0];
+        const vatReturn = computeVatReturn(liveLedger, quarter);
         const box5_netVatPayable = vatReturn.payable ? vatReturn.box5 : -vatReturn.box5;
         const boxValues = vatReturn;
 
@@ -1847,22 +1874,19 @@ export default function FinanceDesk({
                     <Building2 className="w-4 h-4 text-purple-400" /> Your HMRC references
                   </h4>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Kept on this computer and in your backups. To connect to HMRC, use the section below.
+                    Kept on this computer and in your backups.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <select aria-label="VAT quarter"
-                    value={taxQuarter}
-                    onChange={(e) => setTaxQuarter(e.target.value as any)}
+                    value={quarter.id}
+                    onChange={(e) => setTaxQuarter(e.target.value)}
                     className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-bold focus:outline-hidden focus:border-purple-400"
                   >
-                    <option value="Q1">VAT Quarter 1 (Jan - Mar)</option>
-                    <option value="Q2">VAT Quarter 2 (Apr - Jun)</option>
-                    <option value="Q3">VAT Quarter 3 (Jul - Sep)</option>
-                    <option value="Q4">VAT Quarter 4 (Oct - Dec)</option>
+                    {quarters.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
                   </select>
                   <button
-                    onClick={() => handleExportMtdReturn(boxValues)}
+                    onClick={() => handleExportMtdReturn(boxValues, quarter)}
                     className="whitespace-nowrap px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
                   >
                     <Download className="w-3.5 h-3.5" /> Download these figures (CSV)
@@ -1914,14 +1938,14 @@ export default function FinanceDesk({
 
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 space-y-1">
               <p>
-                VAT for {taxQuarter} {vatYear} on {vatBasis === 'invoice' ? 'invoice basis: sales count when invoices are issued, purchases when supplier invoices arrive, and credit notes reduce them' : 'cash basis: from reconciled bank lines, when money actually moves'}. Check the figures with your accountant before filing.
+                VAT for {quarter.label} on {vatBasis === 'invoice' ? 'invoice basis: sales count when invoices are issued, purchases when supplier invoices arrive, and credit notes reduce them' : 'cash basis: from reconciled bank lines, when money actually moves'}. Check the figures with your accountant before filing.
               </p>
               <p>Change this with the VAT Scheme setting above.
               </p>
               {vatReturn.warnings.map((w) => (
                 <p key={w} className="text-amber-400">{w}</p>
               ))}
-              <OpenTills to={`${vatYear}-${quarterDates[1]}`} />
+              <OpenTills to={quarter.to} />
             </div>
 
             <HmrcVatPanel
@@ -1931,6 +1955,8 @@ export default function FinanceDesk({
               currentUser={typeof currentUser === 'string' ? currentUser : String((currentUser as any)?.name || '')}
               canSubmit={canEditTax}
             />
+
+            <VatNextSteps key={quarter.id} figures={vatReturn} quarter={quarter} vrn={hmrcSettings.vrn || ''} scheme={vatBasis === 'invoice' ? 'When invoiced (standard accounting)' : 'When money was received or paid (cash accounting)'} today={dayHere()} />
 
             {/* Statutory Overview KPI Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2763,6 +2789,18 @@ export default function FinanceDesk({
               <button onClick={() => setStripeOpen(false)} aria-label="Close" className="text-slate-400 hover:text-white p-1"><X className="w-5 h-5" /></button>
             </div>
             <StripeConnection status={stripeAccount} canManage={canEditTax} />
+          </div>
+        </div>
+      )}
+
+      {paypalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="PayPal payments">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4 my-auto">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-sky-400" /> PayPal payments</h3>
+              <button onClick={() => setPaypalOpen(false)} aria-label="Close" className="text-slate-400 hover:text-white p-1"><X className="w-5 h-5" /></button>
+            </div>
+            <PayPalConnection status={paypal} canManage={canEditTax} />
           </div>
         </div>
       )}

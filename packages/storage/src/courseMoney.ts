@@ -89,10 +89,13 @@ export async function readyPay(c: OwnCourse, course: CustomerCourse, base: strin
 /** Switches off the ones whose time has come. How many are still on. */
 export async function closePay(id: string, call: Ask = askCourses): Promise<number> {
   const now = new Date().toISOString();
+  // One that won't switch off stays on the list for next time, and mustn't leave the others on.
+  let trouble: unknown;
   for (const x of (await db.customerCourses.get(id))?.closing ?? []) if (x.after <= now) {
-    orThrow(await call({ close: x.id }));
+    try { orThrow(await call({ close: x.id })); } catch (e) { trouble ??= e; continue; }
     await db.transaction('rw', db.customerCourses, async () => { const c = await db.customerCourses.get(id); if (c) await db.customerCourses.update(id, { closing: c.closing?.filter((y) => y.id !== x.id), updatedAt: stamp() }); });
   }
+  if (trouble) throw trouble;
   return (await db.customerCourses.get(id))?.closing?.length ?? 0;
 }
 
@@ -185,9 +188,11 @@ export async function collectSales(s: MembersSettings, fetchImpl: typeof fetch =
 export async function checkSales(fetchImpl: typeof fetch = fetch, call: Ask = askCourses): Promise<number> {
   const s = settings();
   await collectSales(s, fetchImpl);
-  let n = 0;
+  let n = 0, trouble: unknown;
+  // One page Stripe can't answer for doesn't hide what the others took. It's said at the end.
+  const attempt = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { trouble ??= e; } };
   for (const c of await db.customerCourses.toArray()) {
-    for (const link of [...(c.pay ? [c.pay.id] : []), ...(c.closing ?? []).map((x) => x.id)]) {
+    for (const link of [...(c.pay ? [c.pay.id] : []), ...(c.closing ?? []).map((x) => x.id)]) await attempt(async () => {
       let after: string | undefined;
       for (let page = 0; page < 20; page++) {
         const r = orThrow(await call({ check: link, ...(after ? { after } : {}) })) as { payments: { ref: string }[]; after?: string };
@@ -198,10 +203,11 @@ export async function checkSales(fetchImpl: typeof fetch = fetch, call: Ask = as
         }
         if (!(after = r.after)) break;
       }
-    }
-    await closePay(c.id, call);
+    });
+    await attempt(() => closePay(c.id, call));
   }
   if (n) await collectSales(s, fetchImpl);
+  if (trouble) throw trouble;
   return n;
 }
 

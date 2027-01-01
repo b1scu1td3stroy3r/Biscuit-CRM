@@ -25,6 +25,7 @@ import { CustomerRivals } from './Competitors';
 import CallBrief from './CallBrief';
 import type { Sees } from '../packages/storage/src/callBrief';
 import { ReferredBy } from './Referrals';
+import { PartnerOf } from './Partners';
 import { CustomerLoyalty } from './LoyaltyPanel';
 import { CustomerSurveys } from './Surveys';
 import ContactPaste from './ContactPaste';
@@ -305,6 +306,7 @@ export default function DealDetailDrawer({
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
                       <CustomerRivals contact={contact} onChanged={onContactUpdated} />
                       <ReferredBy contact={contact} onChanged={onContactUpdated} />
+                      <PartnerOf contact={contact} onChanged={onContactUpdated} />
                       <CustomerLoyalty contact={contact} by={currentUser} />
                       <OwnFieldsCard on="customer" id={contact.id!} values={contact.customFields} onSaved={onContactUpdated} />
                       <LockedDetails on="customer" id={contact.id!} />
@@ -369,6 +371,7 @@ export default function DealDetailDrawer({
                                   <option>Gatekeeper Block</option>
                                   <option>Busy / No Answer</option>
                                   <option>Wrong Number</option>
+                                  <option>Scam Call</option>
                                 </select>
                                 <input aria-label="How long the call was, in seconds"
                                   type="number"

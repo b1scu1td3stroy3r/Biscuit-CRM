@@ -52,7 +52,7 @@ Write down what a customer returns when it arrives. It isn't in stock until some
 
 ## How the numbers work
 
-There's still one count for each item. Every movement also says which shelves and batches it touched, and what's where is added up from those. So two people working apart both count. If they both took the last of something, the shelf goes below zero and asks to be counted.
+There's still one count for each item. Every movement also says which shelves and batches it touched, and what's where is added up from those. So two people working apart both count. If they both took the last of something, the shelf goes below zero and asks to be counted. **An order's goods only ever leave once:** if somebody sends it while you're still picking it, it stays sent, and if you both send it, the stock goes down once.
 
 Deliveries go in, and orders go out, all together or not at all.
 

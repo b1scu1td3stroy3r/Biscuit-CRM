@@ -5,7 +5,7 @@ import { CREDIT_METHOD, creditVatCode, Invoice, newDraft } from '../packages/sto
 import { creditInvoices, issueInvoice, leaveCashAccounting, payInvoice, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { localDocs } from '../packages/storage/src/localDocs';
-import { computeVatReturn, postingsForBankLine, postingsForPurchaseInvoice, postingsForSalesInvoice, PURCHASE_VAT_CODES, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, postingsForBankLine, postingsForPurchaseInvoice, postingsForSalesInvoice, PURCHASE_VAT_CODES, VatCode, vatQuarters } from '../packages/storage/src/vat';
 
 const store = new Map<string, string>();
 const scheme = (s: 'Cash Accounting' | 'Standard Accrual') => store.set('biscuit_crm_hmrc_settings', JSON.stringify({ accountingScheme: s }));
@@ -101,5 +101,31 @@ describe('supplier bills and credit notes', () => {
     const std = await issueInvoice(draft([[100, 'standard']]), { today: '2026-10-02' });
     expect(creditVatCode({ id: 1 }, [zero, std])).toBeUndefined();
     expect(creditVatCode({ id: 9 }, [zero, std])).toBeUndefined();
+  });
+});
+
+describe('the quarters to choose from', () => {
+  const at = (...days: string[]) => days.map((entryDate) => ({ entryDate }));
+  const ids = (days: string[], today: string) => vatQuarters(at(...days), today).map((q) => q.id);
+
+  it('still has last year’s once it’s January', () => {
+    const [now, last] = vatQuarters([], '2027-01-01');
+    expect(now).toEqual({ id: '2027-Q1', label: 'January to March 2027', from: '2027-01-01', to: '2027-03-31' });
+    expect(last).toEqual({ id: '2026-Q4', label: 'October to December 2026', from: '2026-10-01', to: '2026-12-31' });
+    const bill = [{ entryDate: '2026-12-31', debitAccount: '5000 Cost of Sales / Expense', creditAccount: '2100 Trade Creditors', amount: 400, vatCode: 'standard' as VatCode }, { entryDate: '2026-12-31', debitAccount: '2201 VAT on Purchases (Input)', creditAccount: '2100 Trade Creditors', amount: 80, vatCode: 'standard' as VatCode }];
+    expect(computeVatReturn(bill, last)).toMatchObject({ box4: 80, box7: 400 });
+    expect(computeVatReturn(bill, now)).toMatchObject({ box4: 0, box7: 0 });
+  });
+
+  it('starts at the quarter we’re in, and changes on the first of the month', () => {
+    expect(ids([], '2026-12-31')).toEqual(['2026-Q4', '2026-Q3', '2026-Q2', '2026-Q1', '2025-Q4']);
+    expect(ids([], '2026-03-31')[0]).toBe('2026-Q1');
+    expect(ids([], '2026-04-01')[0]).toBe('2026-Q2');
+  });
+
+  it('goes back to the oldest entry, whatever way its date is written, but no more than ten years', () => {
+    expect(ids(['2026-11-02', '14/02/2025'], '2026-12-31').at(-1)).toBe('2025-Q1');
+    expect(ids(['0202-01-01', '', 'soon'], '2026-12-31')).toHaveLength(40);
+    expect(ids(['2027-06-01'], '2026-12-31')[0]).toBe('2026-Q4');
   });
 });

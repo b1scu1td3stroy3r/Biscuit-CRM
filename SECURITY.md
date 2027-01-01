@@ -34,6 +34,6 @@ These are tracked openly rather than hidden:
 | Backups are readable, and their checksum is kept beside them, unless encryption is turned on | Low | [Encrypted backups](docs/encrypted-backups.md) can't be read or changed without the passphrase or recovery key |
 | Pages may connect to any `*.workers.dev` address | Low | Each business runs its own webhook relay there |
 
-Fixed after 0.2.0: the findings of the 27 December 2026 audit, listed in [CHANGELOG.md](CHANGELOG.md).
+Fixed after 0.2.0: the findings of the 27 December 2026 audit, and the one low-severity finding of the external penetration test on 29 December 2026 (old team sync files accepted in any space, with no end date), listed in [CHANGELOG.md](CHANGELOG.md). That one closes fully on 27 March 2027, when files that old stop being read.
 
 Fixed in 0.2.0: cross-site POSTs to `/api/auth/logout` and the Stripe route (now refused centrally), no Content-Security-Policy or framing headers (added), sign-in tokens stored unencrypted in cookies (now encrypted), the unused MD passcode route (removed).

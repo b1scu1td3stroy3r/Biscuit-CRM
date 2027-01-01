@@ -46,9 +46,8 @@ import { HOME_EVENT } from '../packages/storage/src/homeCurrencyStore';
 import { savedDetails } from '../packages/storage/src/invoiceSettings';
 import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
-import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
-import { canAccessManagerHub } from '../lib/permissions';
+import { canAccessManagerHub, canEditTaxInfo } from '../lib/permissions';
 import { loadStageOverrides, applyStageOverrides, StageOverrides } from '../lib/workspaceConfig';
 import WorkspaceConfigModal from '../components/WorkspaceConfigModal';
 import { loadDepartmentExtraTabs, effectiveAllowedTabs, DepartmentExtraTabs } from '../lib/departmentConfig';
@@ -102,7 +101,6 @@ import { migrateLegacyStock } from '../packages/storage/src/stockStore';
 import { liveQuery } from 'dexie';
 import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
-import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
 import QuickActions from '../components/QuickActions';
@@ -133,12 +131,15 @@ import SupportCard from '../components/SupportCard';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
+import { keptCall } from '../packages/storage/src/liveCall';
+import OnCallBar from '../components/OnCallBar';
 import CallIntelligence from '../components/CallIntelligence';
 import { tidyCalls } from '../packages/storage/src/callReviewStore';
 import LiveChat from './LiveChat';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import ScamCheck from '../components/ScamCheck';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
+import TeamSyncChip from '../components/TeamSyncChip';
 import TeamSyncConflictBanner, { SettingsAskedBanner, ShareAccountsBanner, TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
 import { CompanyFactsList } from '../components/CompanyDetails';
 import { saveCompany } from '../packages/storage/src/companyCheck';
@@ -148,9 +149,11 @@ import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
 import LongList from './LongList';
 import SignOutEverywhere, { OPEN_SIGN_OUT_EVERYWHERE } from './SignOutEverywhere';
+import { KeepOffline } from './OpenOffline';
 import SaveTrouble, { NewerBiscuit } from './SaveTrouble';
 import { ScreenGuard } from './SafetyNet';
 import DisconnectedBanner from './DisconnectedBanner';
+import { UndoneBanner } from './KeptDetails';
 import { customerProblems, sameCustomers, tidyCustomer } from '../packages/storage/src/customerChecks';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
 import { randomRef } from '../packages/storage/src/refs';
@@ -414,6 +417,9 @@ function Dashboard() {
   useEffect(() => { const tidy = () => { tidyCalls().catch((e) => console.warn('Old calls not tidied:', e)); }; const first = setTimeout(tidy, 5_000), again = setInterval(tidy, 6 * 3_600_000); return () => { clearTimeout(first); clearInterval(again); }; }, []);
   const [quoteToBook, setQuoteToBook] = useState<string | null>(null);
   const [financeTab, setFinanceTab] = useState<MoneyScreen | undefined>();
+  /** Who's on the phone, when taking a payment from the call screen. Forgotten on leaving Finance. */
+  const [payFor, setPayFor] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => { if (viewModeWanted !== 'finance') setPayFor(null); }, [viewModeWanted]);
 
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isHealthOpen, setIsHealthOpen] = useState(false);
@@ -916,6 +922,10 @@ function Dashboard() {
   /** What to do with the next customer added, when another screen asked for one. */
   const afterAddRef = useRef<((id: number) => void) | null>(null);
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
+  /** The call that's going on. Its screen is kept, out of sight, while they do something else. */
+  const [onCall, setOnCall] = useState<{ name: string; startedAt: number } | null>(null);
+  // A call going on when the page was refreshed: TelephonyDesk picks it back up.
+  useEffect(() => { const k = keptCall(); if (k) setOnCall({ name: k.name, startedAt: k.startedAt }); }, []);
   const [ticketsAsked, setTicketsAsked] = useState(0);
   /** A message to go straight to, from a search or a pop-up. */
   const [firstMessage, setFirstMessage] = useState<{ room: string; id?: string; doc?: string } | null>(null);
@@ -1323,6 +1333,7 @@ function Dashboard() {
         <>
           <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode === 'boards' && ownApp ? `boards:${ownApp}` : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
             {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
+            <TeamSyncChip onOpen={() => setShowSyncModal(true)} />
             <AutoSnapshotEngine />
             {messagesButton}
           </SimpleNav>
@@ -1433,6 +1444,7 @@ function Dashboard() {
           <DisplayButton />
           {messagesButton}
           {/* Backups and restore (Google Drive / OneDrive) */}
+          <TeamSyncChip onOpen={() => setShowSyncModal(true)} />
           <AutoSnapshotEngine />
           <button
             onClick={() => setIsHealthOpen(true)}
@@ -1985,9 +1997,11 @@ function Dashboard() {
 
       {!isSample() && <SignOutEverywhere onSignOut={handleSignOut} />}
       <NewerBiscuit />
+      <KeepOffline />
       <SaveTrouble />
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />
+      <UndoneBanner />
       <TeamSyncStoppedBanner onReview={() => setShowSyncModal(true)} />
       <SettingsAskedBanner onReview={() => setShowSyncModal(true)} />
       <ShareAccountsBanner onReview={() => setShowSyncModal(true)} />
@@ -2003,7 +2017,8 @@ function Dashboard() {
       {/* From here to the pop-ups, one screen that can't be drawn doesn't take the rest with it. */}
       <ScreenGuard on={viewMode} name={screenName}>
       {/* Screen: Telephony & CTI */}
-      {viewMode === 'telephony' && (isMD || allowedTabs.includes('telephony')) && (
+      {(viewMode === 'telephony' || onCall) && (isMD || allowedTabs.includes('telephony')) && (
+        <div hidden={viewMode !== 'telephony'}>
         <TelephonyDesk
           contacts={contacts}
           onOpenContact={(c) => setSelectedDealForDrawer(c)}
@@ -2011,8 +2026,14 @@ function Dashboard() {
           me={currentProfile}
           onOpenReview={(id) => { setCallToOpen(id); setViewMode('intelligence'); }}
           sees={callSees}
+          onLive={setOnCall}
+          onQuote={callSees.quotes ? (c) => { setQuoteFor(c.id ?? null); goTo('quotes'); } : undefined}
+          onInvoice={seesMoney ? (c) => { setNewInvoice({ for: c.id }); goTo(simple ? 'invoices' : 'finance'); } : undefined}
+          onPayment={seesMoney ? (c) => { setPayFor(c.id != null ? { id: c.id, name: c.company || c.name } : null); setFinanceTab('payments'); goTo('finance'); } : undefined}
         />
+        </div>
       )}
+      {onCall && viewMode !== 'telephony' && <OnCallBar call={onCall} onBack={() => goTo('telephony')} />}
 
       {/* Screen: Call Intelligence. For anyone who makes calls. */}
       {viewMode === 'intelligence' && (isMD || allowedTabs.includes('telephony')) && (
@@ -2078,6 +2099,8 @@ function Dashboard() {
           newInvoice={newInvoice}
           onNewInvoiceOpened={() => setNewInvoice(null)}
           startOn={financeTab}
+          payFor={payFor}
+          onEveryone={() => setPayFor(null)}
           onBack={() => { setFinanceTab(undefined); goTo('money'); }}
         />
       )}
@@ -2456,7 +2479,7 @@ function Dashboard() {
       {viewMode === 'invoices' && (
         <section aria-label="Invoices" className="space-y-4">
           <h2 className="text-lg font-bold">Invoices</h2>
-          <InvoicesDesk contacts={contacts} onContactUpdated={() => { loadData(); triggerDebouncedSync(); }} canEdit startNew={newInvoice} onStarted={() => setNewInvoice(null)} />
+          <InvoicesDesk contacts={contacts} onContactUpdated={() => { loadData(); triggerDebouncedSync(); }} canEdit canConnect={canEditTaxInfo(currentProfile)} startNew={newInvoice} onStarted={() => setNewInvoice(null)} />
         </section>
       )}
       {viewMode === 'money' && <SimpleMoney onInvoices={() => goTo('invoices')} onOpen={(tab) => { setFinanceTab(tab); goTo('finance'); }} />}

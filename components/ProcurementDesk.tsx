@@ -4,6 +4,8 @@ import { locale, taxWord, TaxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import { useInMoney } from './InMoney';
 import React, { useState, useEffect, useMemo } from 'react';
+import { dayHere } from '../packages/storage/src/country';
+import { ukDate } from '../packages/storage/src/invoicing';
 import { db } from '../packages/storage/src/db';
 import {
   Building,
@@ -362,7 +364,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       unitPrice: (blind ? undefined : Number(newPO.unitPrice) || 0) as number,
       amount: (blind ? undefined : calculatedAmount) as number,
       status: gate.ok ? 'Approved' : 'Draft',
-      createdAt: new Date().toISOString().substring(0, 10),
+      createdAt: dayHere(),
       approvedBy: gate.ok ? (currentEmployee?.name || 'Authorized Procurement Officer') : undefined,
       paymentType: newPO.paymentType,
       isPaidUpfront: isCard,
@@ -397,7 +399,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       leadTimeDays: Number(newQuote.leadTimeDays) || 3,
       validUntil: newQuote.validUntil || new Date(Date.now() + 30 * 86400000).toISOString().substring(0, 10),
       status: 'Received',
-      createdAt: new Date().toISOString().substring(0, 10)
+      createdAt: dayHere()
     };
     setQuotes([entry, ...quotes]);
     setShowQuoteModal(false);
@@ -419,7 +421,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       unitPrice: quote.unitPrice,
       amount: quote.totalAmount,
       status: gate.ok ? 'Approved' : 'Draft',
-      createdAt: new Date().toISOString().substring(0, 10),
+      createdAt: dayHere(),
       approvedBy: gate.ok ? (currentEmployee?.name || 'Authorized Procurement Officer') : undefined
     };
 
@@ -788,7 +790,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     </span>
                     {isDeclined(po) && <div className="mt-1 text-[10px] text-rose-300">{po.declinedBy ? `By ${po.declinedBy}` : ''}{po.declinedBy && po.approvalNote ? ': ' : ''}{po.approvalNote}</div>}
                   </td>
-                  <td className="py-3 px-4 font-mono text-slate-400">{po.createdAt}</td>
+                  <td className="py-3 px-4 font-mono text-slate-400">{ukDate(po.createdAt)}</td>
                   <td className="py-3 px-4 text-right">
                     {po.status === 'Draft' && !costs.hidden && po.amount == null && <button onClick={() => addPrice(po)} className="mr-1 rounded-sm bg-amber-500 px-2.5 py-1 text-[10px] font-bold text-slate-950">Add the price</button>}
                     {po.status === 'Draft' && costs.hidden && <span className="text-[10px] text-slate-400">Waiting for {costs.ask}</span>}
@@ -867,7 +869,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   <td className="py-3 px-4 text-right font-mono text-emerald-400 font-bold">{priced(q.unitPrice)}</td>
                   <td className="py-3 px-4 text-right font-mono font-bold text-white">{priced(q.totalAmount)}</td>
                   <td className="py-3 px-4 text-center font-mono">{q.leadTimeDays} days</td>
-                  <td className="py-3 px-4 font-mono text-slate-400">{q.validUntil}</td>
+                  <td className="py-3 px-4 font-mono text-slate-400">{ukDate(q.validUntil)}</td>
                   <td className="py-3 px-4 text-center">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       q.status === 'Accepted' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :
@@ -980,7 +982,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 <div className="text-right font-mono">
                   <div className="font-bold text-white">{priced(p.amount)}</div>
-                  <div className="text-[10px] text-slate-500">{p.createdAt}</div>
+                  <div className="text-[10px] text-slate-500">{ukDate(p.createdAt)}</div>
                 </div>
               </div>
             ))}

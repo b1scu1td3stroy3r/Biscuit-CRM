@@ -7,9 +7,10 @@
 import { ApprovalRequest, canDecideApproval } from './approvals';
 import { newRecordId } from './contract/ids';
 import { db, EmployeeProfile } from './db';
-import { agreersFor, cleanTeamForm, askedBefore, formProblem, inTheWay, inWords, readAnswers, sayWho, stepApplies, stepOf, sumOf, TeamForm, titleFor } from './teamForms';
+import { agreersFor, cleanTeamForm, askedBefore, canAskOutside, formProblem, inTheWay, inWords, readAnswers, sayWho, stepApplies, stepOf, sumOf, TeamForm, titleFor } from './teamForms';
 import { canApprove, canDesign, canOpen, findRef, marks, refTo } from './workBoardStore';
-import { inGroup, isLocked, isOn, knowGroups } from './privateApps';
+import { inCharge, inGroup, isLocked, isOn, knowGroups } from './privateApps';
+import { outsideNow, OpenForm } from './outsideFormStore';
 import { isLinkType } from './boardLinks';
 import { linkRows } from './boardLinkStore';
 import { wrongWith } from './boardSums';
@@ -34,6 +35,7 @@ export async function saveTeamForm(me: EmployeeProfile, form: TeamForm): Promise
     const problem = formProblem(form, b);
     if (problem) throw new Error(problem);
     for (const s of form.steps) if (isLocked(b.scope) && s.who.kind === 'person' && !findRef(canBeAsked(people, b.scope), s.who.person)) throw new Error(`${s.who.person.name} isn’t in the group this app is locked for, so they can’t agree anything in it.`);
+    if (!!form.open !== !!was?.open && !inCharge(b.scope, me)) throw new Error('Only whoever made the group can let people outside it send a form, or stop them.');
     // Otherwise someone could make a form that hands out an approval they can't give themselves.
     if (!canApprove(me)) for (const o of [form.outcome, was?.outcome]) if (o && b.fields.find((f) => f.id === o.field)?.options?.some((x) => x.manager && (x.id === o.yes || x.id === o.no))) throw new Error('Only a manager can say who agrees something that needs a manager.');
     const next = cleanTeamForm({ ...form, questions: form.questions.filter((q) => b.fields.some((f) => f.id === q.field)), createdById: was?.createdById ?? me.id, updatedAt: now(), updatedBy: me.name });
@@ -51,7 +53,8 @@ export async function deleteTeamForm(me: EmployeeProfile, id: string): Promise<v
   });
 }
 
-const note = (i: WorkItem, name: string, text: string) => db.workComments.add({ id: newRecordId(), boardId: i.boardId, itemId: i.id, by: { id: 'approval', name }, text: text.slice(0, 2000), at: now(), ...(i.locked ? { locked: i.locked } : {}) });
+/** `once` names one that two computers could make at the same moment, so they make the same one. */
+const note = (i: WorkItem, name: string, text: string, once?: { id: string; at?: string }) => db.workComments.put({ id: once ? `${i.id}-${once.id}` : newRecordId(), boardId: i.boardId, itemId: i.id, by: { id: 'approval', name }, text: text.slice(0, 2000), at: once?.at ?? now(), ...(i.locked ? { locked: i.locked } : {}) });
 const requestId = (itemId: string, step: number) => `form-${itemId}-${step}`;
 const forItem = (i: Pick<WorkItem, 'id' | 'locked'>) => db.approvals.where('ref').equals(i.id).filter((r) => r.kind === 'form' && r.locked === i.locked).toArray();
 
@@ -65,7 +68,7 @@ async function askNext(i: WorkItem, from: number, r: Start, sender: EmployeeProf
     const { ids, alone: nobody } = agreersFor(s, sender, people, done);
     // The most senior in the group isn't running the business, if there's somebody outside it.
     const alone = nobody && (!i.locked || !!agreersFor(s, sender, everyone, done).alone);
-    if (alone) { await note(i, by, `Step ${n + 1} (${sayWho(s.who)}) was passed over: ${sender.name} runs the business, and there’s nobody else to ask.`); continue; }
+    if (alone) { await note(i, by, `Step ${n + 1} (${sayWho(s.who)}) was passed over: ${sender.name} runs the business, and there’s nobody else to ask.`, { id: `over-${n}` }); continue; }
     if (!ids.length) throw new Error(`Nobody ${i.locked ? 'in the group' : 'on the team list'} can agree step ${n + 1} (${sayWho(s.who)}). It has to be someone other than ${sender.name}${done.length ? ' and whoever has already agreed' : ''}.`);
     // One ID for each step, so two computers moving it on make the same request.
     const had = await db.approvals.get(requestId(i.id, n));
@@ -115,6 +118,36 @@ export async function sendForm(me: EmployeeProfile, s: Sending): Promise<WorkIte
     }
     return item;
   });
+}
+
+export interface FromOutside { item: string; form: string; title?: string; answers: Record<string, unknown>; /** The same in words, in case the form's changed since. */ said: { q: string; a: string }[]; at: string }
+/**
+ * Puts something sent from outside a private app on its board. False if there's
+ * nowhere for it to go, and then it's left where it is. Nothing sent is ever
+ * dropped because the form has changed: whatever doesn't fit goes in a comment.
+ */
+export async function placeFromOutside(x: FromOutside, scope: string, who: { ref?: Ref; name: string }): Promise<boolean> {
+  const placed = await db.transaction('rw', tables(), async () => {
+    const form = cleanTeamForm(await db.teamForms.get(x.form)), b = form && cleanBoard(await db.workBoards.get(form.boardId));
+    if (form?.open === undefined || !b || form.scope !== scope || b.scope !== scope || await db.workItems.get(x.item) || await db.workItems.where('boardId').equals(b.id).count() >= MAX_ITEMS) return null;
+    const may = b.fields.filter(canAskOutside), { values } = readAnswers(form, { ...b, fields: may }, x.answers), fits = Object.keys(x.answers).every((f) => values[f] !== undefined);
+    const first = b.fields.find((f) => f.type === 'status'), start = first?.options?.find((o) => !o.manager && o.id !== form.outcome?.yes && o.id !== form.outcome?.no);
+    const item = cleanItem({ id: x.item, boardId: b.id, name: titleFor(form, x.title || (form.title ? form.name : undefined), who.name, x.at.slice(0, 10)), values: { ...(first && start && !form.questions.some((q) => q.field === first.id) ? { [first.id]: start.id } : {}), ...values }, form: { id: form.id, name: form.name }, ...(who.ref ? { sentBy: who.ref } : {}), createdBy: who.name, createdAt: x.at, updatedAt: x.at }, b.fields)!;
+    Object.assign(item, marks(b.scope));
+    await db.workItems.add(item);
+    if (!fits) { const all = `Sent as:\n${x.said.map((s) => `${s.q}: ${s.a}`).join('\n')}`; for (let i = 0; i < all.length; i += 1900) await note(item, who.name, all.slice(i, i + 1900), { id: `sent-${i}`, at: x.at }); }
+    return { form, item, values, b };
+  });
+  if (!placed) return false;
+  const { form, item, values, b } = placed;
+  // On its own, so something wrong with who agrees it doesn't lose what was sent.
+  if (form.steps.length) try {
+    await db.transaction('rw', tables(), async () => {
+      const people = await db.employees.toArray(), sender = (who.ref && findRef(people, who.ref)) ?? ({ id: -1, name: who.name, tier: 'Staff', department: '' } as unknown as EmployeeProfile), asked = form.questions.map((q) => q.field);
+      await askNext(item, 0, { title: item.name, requestedBy: who.name, requestedById: sender.id === -1 ? undefined : sender.id, chain: form.steps, said: inWords(form, b, values), asked, sum: sumOf(item, asked), outcome: form.outcome }, sender, [], who.name);
+    });
+  } catch (e) { await note(item, 'Biscuit CRM', `Nobody’s been asked to agree this. ${e instanceof Error ? e.message : ''}`, { id: 'nobody', at: x.at }); }
+  return true;
 }
 
 export const hasChanged = (r: Pick<ApprovalRequest, 'sum' | 'asked'>, i: Pick<WorkItem, 'name' | 'values'>) => !!r.sum && sumOf(i, r.asked ?? []) !== r.sum;
@@ -171,13 +204,14 @@ export function standing(i: Pick<WorkItem, 'name' | 'values' | 'locked'>, reques
 }
 
 export interface FormHere { form: TeamForm; board: WorkBoard; /** Set if it can't be used until someone changes it. */ problem: string | null; /** Items on other boards it asks people to choose from. */ lists: Record<string, Ref[]> }
-export interface FormsData { forms: FormHere[]; waiting: ApprovalRequest[]; sent: { item: WorkItem; standing: Standing; form: string }[]; people: EmployeeProfile[] }
+export interface FormsData { forms: FormHere[]; waiting: ApprovalRequest[]; sent: { item: WorkItem; standing: Standing; form: string }[]; people: EmployeeProfile[]; /** From private apps this person isn't in. */ open: OpenForm[]; /** When each thing they've sent to one was sent, if nobody's collected it yet. */ uncollected: string[] }
 export async function loadForms(me: EmployeeProfile): Promise<FormsData> {
   await knowGroups();
   const [forms, boards, items, people, approvals] = await Promise.all([db.teamForms.toArray(), db.workBoards.toArray(), db.workItems.toArray(), db.employees.toArray(), db.approvals.where('kind').equals('form').toArray()]);
-  const mine = people.find((p) => p.id === me.id) ?? me;
+  const mine = people.find((p) => p.id === me.id) ?? me, outside = await outsideNow();
   const asked = new Set(forms.map((f) => f.boardId)), rows = await linkRows(boards.filter((b) => asked.has(b.id)).flatMap((b) => cleanBoard(b) ?? []));
   return {
+    ...outside,
     people: people.filter((p) => p.status !== 'Dormant'),
     forms: forms.flatMap((x) => {
       const form = cleanTeamForm(x), board = form && cleanBoard(boards.find((b) => b.id === form.boardId));

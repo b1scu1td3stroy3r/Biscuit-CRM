@@ -236,7 +236,7 @@ export async function adopt(me: EmployeeProfile, from: string, to: string): Prom
     for (const t of ORDER) {
       const rows = [...here.values()].filter((x) => x.t === t).map((x) => x.row);
       await db.table(TABLE[t]).bulkDelete(rows.map((r) => r.id));
-      await db.table(TABLE[t]).bulkAdd(rows.map((r) => ({ ...remap(r, ids), [own(t)]: to })));
+      await db.table(TABLE[t]).bulkAdd(rows.map((r) => ({ ...remap(r, ids), [own(t)]: to, ...(t === 'form' ? { open: undefined } : {}) })));
     }
     await db.privateRows.where('scope').equals(from).delete();
   });

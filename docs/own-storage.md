@@ -135,7 +135,11 @@ Google Drive and SharePoint record who wrote every file, and Biscuit CRM relies 
 - Each person's Biscuit CRM remembers the key it first saw for every device. Even if someone with delete rights replaces a device's key file, colleagues who already know that device reject what follows.
 - Team sync → **Devices writing here** lists each device with its owner's name and a short key. Read keys out to each other to be sure.
 
-What signing can't do: changes written by versions before 27 December 2026 don't name their space, so one of those could still be copied into a space where its device hasn't written since; someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit CRM has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
+Change files from before 27 December 2026 don't name their space, so someone who can write to two spaces could copy one across, and someone who can also delete files could swap one in for a newer one. Each computer replaces its own the next time it syncs, going by its own records and not by what's in the file. Any still there on 27 March 2027 aren't read any more. Team sync says whose computer needs opening before then. If it's never opened, a computer that joins later misses what was in those files, but gets everything after them.
+
+If a computer is put back from an older copy, such as a Windows restore or a virtual machine's snapshot, it reads what it had sent since from the shared folder, before replacing anything.
+
+What signing can't do: someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit CRM has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
 
 Checking a signature means downloading the file. Biscuit CRM does that for every file once each time it's opened, and after that only for new or changed ones. Before 29 December 2026 it did it for every file on every sync.
 

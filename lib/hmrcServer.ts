@@ -13,7 +13,7 @@ import {
   HMRC_RT_MAX_AGE,
   tokenCookieOptions,
 } from './hmrcAuth';
-import { apiBase, appFor, HmrcApp, tokenUrl } from './hmrcApp';
+import { apiBase, appFor, filingOn, HmrcApp, tokenUrl } from './hmrcApp';
 import { appBaseUrl } from './oauthPkce';
 import { openToken, sealToken } from './tokenSeal';
 import { buildFraudHeaders, vendorPublicIp } from './hmrcFraud';
@@ -62,6 +62,8 @@ export async function exchangeToken(app: HmrcApp, params: Record<string, string>
  * `expired` means the business must sign in to HMRC again.
  */
 export async function userAccessToken(req: NextRequest): Promise<{ token?: string; updates: CookieUpdate[]; expired?: boolean }> {
+  // Someone who connected before it was switched off may still have a token.
+  if (!filingOn()) return { updates: [] };
   // Access tokens saved before encryption last at most 4 hours, so they are just read.
   const current = openToken('hmrc', req.cookies.get(HMRC_AT_COOKIE)?.value);
   if (current) return { token: current.token, updates: [] };
@@ -125,3 +127,11 @@ export async function hmrcFetch(req: NextRequest, path: string, token: string, i
 export function reply(body: unknown, status: number, updates: CookieUpdate[] = []) {
   return applyCookies(NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } }), updates);
 }
+
+/**
+ * True when HMRC says there's nothing in those dates, which it does with a 404.
+ * Its test service answers NOT_FOUND; MATCHING_RESOURCE_NOT_FOUND is the other
+ * code for the same thing. Any other 404 is still an error.
+ */
+export const noneFound = (status: number, data: unknown) =>
+  status === 404 && ['NOT_FOUND', 'MATCHING_RESOURCE_NOT_FOUND'].includes(String((data as { code?: unknown } | null)?.code));

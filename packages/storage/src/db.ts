@@ -502,6 +502,9 @@ export interface Contact {
   /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
   referredById?: number;
   referredBy?: string;
+  /** The partner who's paid for them, and from when (partners.ts). */
+  partnerId?: string;
+  partnerOn?: string;
   /** Set when Biscuit gave them to someone by itself (leadSharing.ts): who, when, why, and who had them before. */
   sharedOut?: { to: string; at: string; why: string; had?: string[] };
   /** What whoever sent them was given for it. */
@@ -609,7 +612,7 @@ export interface CallLog {
   callerName: string;
   direction: 'Outbound' | 'Inbound';
   durationSeconds: number;
-  outcome: 'Spoke with DM' | 'Left Voicemail' | 'Gatekeeper Block' | 'Busy / No Answer' | 'Wrong Number';
+  outcome: 'Spoke with DM' | 'Left Voicemail' | 'Gatekeeper Block' | 'Busy / No Answer' | 'Wrong Number' | 'Scam Call';
   notes: string;
   timestamp: string;
   /** Kinds of thing that came up that put the deal at risk (callReview.ts). Never what was said. */
@@ -674,7 +677,15 @@ export class BiscuitDB extends Dexie {
   invoices!: Table<import('./invoicing').Invoice, string>;
   /** Part of people's pay, so never shared by team sync. */
   commission!: Table<import('./commission').CommissionRow, string>;
+  partners!: Table<import('./partners').Partner, string>;
+  partnerPay!: Table<import('./partners').PartnerPay, string>;
+  pointsUsed!: Table<import('./loyalty').PointsUsed, string>;
   clockings!: Table<import('./clock').Clocking, string>;
+  orgGoals!: Table<import('./orgGoals').OrgGoal, string>;
+  goalChecks!: Table<import('./orgGoals').GoalCheck, string>;
+  processes!: Table<import('./processes').Process, string>;
+  spaces!: Table<import('./spaces').Space, string>;
+  spaceBookings!: Table<import('./spaces').SpaceBooking, string>;
   shiftSwaps!: Table<import('./shiftSwaps').ShiftSwap, string>;
   benefits!: Table<import('./benefits').Benefit, string>;
   /** What people would be paid, and what they've been given. Never shared by team sync. */
@@ -1191,6 +1202,20 @@ export class BiscuitDB extends Dexie {
       benefitsHeld: 'id, benefitId',
       staffSurveys: 'id',
       staffAnswers: 'id, surveyId'
+    });
+    // Partners who are paid for sending customers, and loyalty points people have spent.
+    this.version(77).stores({
+      partners: 'id',
+      partnerPay: 'id, partnerId',
+      pointsUsed: 'id, contactId'
+    });
+    // The company's goals and how they're going, how work flows, and rooms and kit people book.
+    this.version(78).stores({
+      orgGoals: 'id',
+      goalChecks: 'id, goalId',
+      processes: 'id',
+      spaces: 'id',
+      spaceBookings: 'id, spaceId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

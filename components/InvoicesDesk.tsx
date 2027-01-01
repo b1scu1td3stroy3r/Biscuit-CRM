@@ -6,7 +6,7 @@
 // and the business's own cloud.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, MessagesSquare, Plus, Settings, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, MessagesSquare, Plus, Settings, Trash2, Wallet, X } from 'lucide-react';
 import { dayHere, here, country, TaxWord, taxWord } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
@@ -27,7 +27,9 @@ import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
 import { VAT_CODES, chargesTax, codesFor, taxLines } from '../packages/storage/src/vat';
 import UnrecordedCards from './UnrecordedCards';
 import { Unrecorded, unrecordedCards } from '../packages/storage/src/cardCheck';
-import { useStripeAccount } from './StripeConnection';
+import StripeConnection, { useStripeAccount } from './StripeConnection';
+import PayPalConnection, { usePayPal } from './PayPalConnection';
+import { canHavePayPal, checkPayPalLinks, withPayPalLink } from '../packages/storage/src/paypalLinks';
 import { canHaveLink, checkPayLinks, withPayLink } from '../packages/storage/src/payLinks';
 import { CIS_METHOD } from '../packages/storage/src/cis';
 import { draftFromTime, showTime, TimeEntry, toBill } from '../packages/storage/src/timeTracking';
@@ -36,7 +38,7 @@ import { draftFromJob } from '../packages/storage/src/jobStore';
 import LongList from './LongList';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
-import { NO_TAX, RATE_FROM, home, homeUnit, isHome, booksInPounds, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, RATE_FROM, home, homeUnit, isHome, booksInPounds, takesCards, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
 
 const today = () => dayHere();
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -60,12 +62,17 @@ interface Props {
   /** Open a new invoice straight away, for this customer if given. Told when it has. */
   startNew?: { for?: number } | null;
   onStarted?: () => void;
+  /** May connect Stripe and PayPal for the business. */
+  canConnect?: boolean;
 }
 
-export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, startNew, onStarted }: Props) {
+/** One damaged invoice, with a list missing, would otherwise stop every invoice being shown. */
+const whole = (i: Invoice): Invoice => (i.lines && i.payments && i.reminders ? i : { ...i, lines: i.lines ?? [], payments: i.payments ?? [], reminders: i.reminders ?? [] });
+
+export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, startNew, onStarted, canConnect = false }: Props) {
   const [invoices, setInvoices] = useState<Invoice[] | undefined>(undefined);
   useEffect(() => {
-    const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setInvoices, error: () => setInvoices([]) });
+    const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: (all) => setInvoices(all.map(whole)), error: () => setInvoices([]) });
     return () => sub.unsubscribe();
   }, []);
   const [orders, setOrders] = useState<OrderToInvoice[]>([]);
@@ -84,7 +91,9 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     return () => sub.unsubscribe();
   }, []);
   const [stripe] = useStripeAccount();
+  const paypal = usePayPal();
   const [cardProblems, setCardProblems] = useState<string[]>([]);
+  const [paypalProblems, setPaypalProblems] = useState<string[]>([]);
   const [unrecorded, setUnrecorded] = useState<Unrecorded[]>([]);
   const [settings, setSettings] = useState<InvoiceSettings | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
@@ -95,6 +104,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const [checking, setChecking] = useState<{ order: OrderToInvoice; found: Invoice[] } | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showWays, setShowWays] = useState(false);
   const [filter, setFilter] = useState<'open' | 'overdue' | 'draft' | 'paid' | 'all'>('open');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -194,9 +204,23 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     downloadPdf(await invoicePdf(inv, settings.company), invoiceFileName(inv, settings.company));
   };
 
-  /** Records anything customers have paid by card link. Asked for whenever Invoices opens with Stripe connected. */
+  /** Records anything customers have paid by card or PayPal link. Asked for whenever Invoices opens with either connected. */
   const checkCards = async (quiet: boolean) => {
-    try {
+    // One after the other, so two payments for the same invoice are never recorded at once.
+    let first: Error | null = null;
+    if (stripe?.connected) first = await checkStripe(quiet || !!paypal?.connected).then(() => null, (e) => e);
+    if (paypal?.connected) {
+      try {
+        const r = await checkPayPalLinks();
+        for (const i of r.changed) await mirror(i);
+        setPaypalProblems(r.look);
+        if (r.paid.length) say('ok', `Paid with PayPal: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, home())}`).join('; ')}.`);
+        else if (!quiet && !first && !r.look.length) say('ok', 'No new PayPal payments.');
+      } catch (e: any) { first ??= e; }
+    }
+    if (first && !quiet) say('error', first.message);
+  };
+  const checkStripe = async (quiet: boolean) => {
       // Both are asked, so trouble with one can't hide what the other found.
       const [typedIn, links] = await Promise.allSettled([unrecordedCards(), checkPayLinks()]);
       const typed = typedIn.status === 'fulfilled' ? typedIn.value : [];
@@ -208,9 +232,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       if (r.paid.length) say('ok', `Paid by card: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, home())}`).join('; ')}.`);
       else if (typedIn.status === 'rejected') throw typedIn.reason;
       else if (!quiet && !r.look.length && !typed.length) say('ok', 'No new card payments.');
-    } catch (e: any) { if (!quiet) say('error', e.message); }
   };
-  const linked = stripe?.connected && canEdit && !!invoices?.length;
+  const linked = !!stripe && !!paypal && (stripe.connected || paypal.connected) && canEdit && !!invoices?.length;
   const [asked, setAsked] = useState(false);
   useEffect(() => { if (linked && !asked) { setAsked(true); checkCards(true); } }, [linked, asked]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -219,6 +242,13 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     try {
       const ready = await withPayLink(inv);
       await navigator.clipboard.writeText(ready.payLink!.url).then(() => say('ok', `The card link for ${inv.number} is copied. It also goes in the invoice email and reminders from now on.`), () => say('ok', `Card link for ${inv.number}: ${ready.payLink!.url}`));
+    } catch (e: any) { say('error', e.message); } finally { setBusy(null); }
+  };
+  const makePayPal = async (inv: Invoice) => {
+    setBusy(inv.id);
+    try {
+      const ready = await withPayPalLink(inv), url = ready.paypalLink!.url;
+      await navigator.clipboard.writeText(url).then(() => say('ok', `The PayPal link for ${inv.number} is copied. It also goes in the invoice email and reminders from now on.`), () => say('ok', `PayPal link for ${inv.number}: ${url}`));
     } catch (e: any) { say('error', e.message); } finally { setBusy(null); }
   };
   const billTime = async (contactId: number) => {
@@ -343,7 +373,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       )}
 
       <UnrecordedCards found={unrecorded} canEdit={canEdit} onDone={(id) => { setUnrecorded((l) => l.filter((u) => u.id !== id)); onContactUpdated(); }} />
-      {cardProblems.length > 0 && <div role="alert" className="space-y-1 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">{cardProblems.map((p) => <p key={p}>{p}</p>)}</div>}
+      {cardProblems.length + paypalProblems.length > 0 && <div role="alert" className="space-y-1 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">{[...cardProblems, ...paypalProblems].map((p) => <p key={p}>{p}</p>)}</div>}
 
       {duplicates.length > 0 && (
         <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">
@@ -355,7 +385,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       {/* Aged debtors */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
         {[['Owed to you', aged.total], ['Not yet due', aged.current], ['1–30 days late', aged.d1_30], ['31–60 days', aged.d31_60], ['61–90 days', aged.d61_90], ['Over 90 days', aged.d90plus]].map(([k, v], i) => (
-          <div key={k as string} className={`p-3 rounded-xl border ${i === 0 ? 'bg-purple-500/10 border-purple-500/30' : i >= 3 && (v as number) > 0 ? 'bg-rose-500/5 border-rose-500/20' : 'bg-slate-900/60 border-slate-800'}`}>
+          <div key={k as string} /* On a phone, only the ones with something in, so the invoices aren't pushed off the screen. */ className={`p-3 rounded-xl border ${i > 1 && !(v as number) ? 'hidden md:block' : ''} ${i === 0 ? 'bg-purple-500/10 border-purple-500/30' : i >= 3 && (v as number) > 0 ? 'bg-rose-500/5 border-rose-500/20' : 'bg-slate-900/60 border-slate-800'}`}>
             <div className="text-[10px] text-slate-400">{k}</div>
             <div className="text-base font-black font-mono text-white">{formatMoney(v as number, home())}</div>
           </div>
@@ -418,7 +448,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), home())} + {taxWord()}</option>)}
               </select>
             )}
-            {stripe?.connected && all.length > 0 && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Check card payments</button>}
+            {(stripe?.connected || paypal?.connected) && all.length > 0 && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> {paypal?.connected ? 'Check payments' : 'Check card payments'}</button>}
             {unbilledTime.length > 0 && (
               <select value="" aria-label="Bill time" onChange={(e) => e.target.value && billTime(Number(e.target.value))} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200">
                 <option value="">Bill time…</option>
@@ -445,6 +475,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
               </select>
             )}
             <button onClick={() => setEditing(blank(settings))} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}><Plus className="w-3.5 h-3.5" /> New invoice</button>
+            {canConnect && takesCards() && <button onClick={() => setShowWays(true)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Wallet className="w-3.5 h-3.5" /> Ways to pay</button>}
             <button onClick={() => setShowSettings(true)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Settings className="w-3.5 h-3.5" /> Invoice settings</button>
           </div>
         )}
@@ -516,6 +547,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                       )}
                       {canEdit && isOpen(inv) && <button aria-label={`Payment for ${inv.number || inv.customerName || 'this draft'}`} onClick={() => setPaying(inv)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Payment</button>}
                       {canEdit && stripe?.connected && canHaveLink(inv) && <button disabled={busy === inv.id} aria-label={`Card link for ${inv.number || inv.customerName || 'this draft'}`} onClick={() => makeLink(inv)} title="Copy a link to pay this by card" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Card link</button>}
+                      {canEdit && paypal?.connected && canHavePayPal(inv) && <button disabled={busy === inv.id} aria-label={`PayPal link for ${inv.number || inv.customerName || 'this draft'}`} onClick={() => makePayPal(inv)} title="Copy a link to pay this with PayPal" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Wallet className="w-3.5 h-3.5" /> PayPal link</button>}
                       {canEdit && next && <button aria-label={`${STAGE_LABELS[next]} for ${inv.number || inv.customerName || 'this draft'}`} disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
                       {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} aria-label={inv.status === 'draft' ? `Delete draft ${inv.customerName || ''}`.trim() : `Void ${inv.number}`} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
                       </div>
@@ -526,6 +558,14 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
             </tbody>
           </table>
         </div>
+      )}
+
+      {showWays && (
+        <Modal title="Ways customers can pay" onClose={() => setShowWays(false)}>
+          <p className="mb-4 text-xs text-slate-300">Your bank details go on every invoice. You can also send a link to pay by card or with PayPal.</p>
+          <section aria-label="By card, with Stripe" className="space-y-3 rounded-xl border border-slate-800 p-4"><h4 className="text-sm font-bold text-white">By card, with Stripe</h4><StripeConnection status={stripe} canManage={canConnect} /></section>
+          <section aria-label="With PayPal" className="mt-4 space-y-3 rounded-xl border border-slate-800 p-4"><h4 className="text-sm font-bold text-white">With PayPal</h4><PayPalConnection status={paypal} canManage={canConnect} /></section>
+        </Modal>
       )}
 
       {editing && (

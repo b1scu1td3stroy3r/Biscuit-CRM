@@ -1,7 +1,27 @@
 # HMRC Making Tax Digital for VAT
 
-Biscuit CRM submits 9-box VAT returns straight to HMRC through the VAT (MTD) API.
-It starts in HMRC's sandbox; production needs HMRC's approval (see the end).
+Biscuit CRM works out the nine boxes. **It doesn't send the return to HMRC.** HMRC has
+to approve software before it can, and asks for a registered business behind it,
+which Biscuit CRM doesn't have. So since 1 January 2027 that part is switched off.
+
+## Sending and paying it
+
+Money → VAT and HMRC, then **Send it and pay it** (`components/VatNextSteps.tsx`):
+
+1. **Download for bridging software** makes a spreadsheet (`vatToSend.ts`). Box 1 to box 9 are always C2 to C10 of the sheet called VAT return, as numbers, rounded the way HMRC asks.
+2. Open it in software from [HMRC's list](https://www.gov.uk/guidance/find-software-thats-compatible-with-making-tax-digital-for-vat) that works with spreadsheets, and send it from there. Don't retype or paste the figures: [HMRC says that isn't a digital link](https://www.gov.uk/government/publications/vat-notice-70022-making-tax-digital-for-vat/vat-notice-70022-making-tax-digital-for-vat).
+3. [Pay on GOV.UK](https://www.gov.uk/pay-vat). Biscuit CRM shows the amount, the usual date and the reference, which is the 9-digit VAT number. It can't fill in GOV.UK's page, or see that you've paid.
+
+The date shown is one month and 7 days after the quarter. Annual accounting and
+payments on account have other dates, so your VAT account is the one to go by.
+
+The file hasn't been tried in real bridging software yet.
+
+## Sending returns straight to HMRC (switched off)
+
+The rest of this page is about that. It worked in HMRC's sandbox on 31 December 2026.
+To use it on your own copy, set `HMRC_FILING=on` on the server. Without it there's no
+HMRC application to use, so nothing can connect or be sent, and the screen is hidden.
 
 ## How it fits together
 
@@ -29,6 +49,10 @@ checked against HMRC's rules in the browser and again on the server, and the
 business must tick HMRC's declaration before anything is sent. HMRC's receipt
 (processing date, form bundle number, charge reference) is kept in the
 `biscuit_crm_hmrc_receipts` local document.
+
+The on-screen boxes are for the calendar quarter chosen at the top, newest first
+and back to the oldest entry (`vatQuarters`). A business whose VAT quarters end in
+other months sees its own dates in the HMRC section, once it's connected.
 
 ## How the boxes are worked out
 

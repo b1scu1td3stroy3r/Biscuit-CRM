@@ -107,19 +107,28 @@ export async function reserveForOrder(orderNumber: string, lines: Omit<OrderLine
   return plan;
 }
 
+/** The stock movement that says an order's goods have left, if they have. They all go together. */
+async function alreadySent(order: { orderNumber: string; items: OrderLine[] }) {
+  const skus = [...new Set((order.items ?? []).flatMap((l) => (l.sku ? [normaliseSku(l.sku), l.sku] : [])))];
+  return skus.length && order.orderNumber ? db.stockMovements.where('sku').anyOf(skus).filter((m) => m.type === 'dispatch' && m.ref === order.orderNumber).first() : undefined;
+}
+
 export async function dispatchOrder(orderId: string, by?: string) {
   const { done, fresh } = await db.transaction('rw', db.table('dispatchOrders'), db.inventory, db.stockMovements, async () => {
     const order: any = await db.table('dispatchOrders').get(orderId);
     if (!order) throw new Error('Order not found.');
     if (order.status === 'Dispatched') return { done: order, fresh: false };
-    for (const l of order.items as OrderLine[]) {
-      if (!l.sku || !(l.reservedQty! > 0)) continue;
+    // Somebody else has sent it, and this computer only has the news about the stock, or an older version of the order was kept.
+    const gone = await alreadySent(order);
+    for (const [i, l] of (order.items as OrderLine[]).entries()) {
+      if (gone || !l.sku || !(l.reservedQty! > 0)) continue;
       const picked = l.picks && l.picks.reduce((t, x) => t + x.qty, 0) <= l.reservedQty! ? l.picks.map((x) => ({ ...x, qty: -x.qty })) : undefined;
-      await moveStock({ sku: l.sku, type: 'dispatch', onHandDelta: -l.reservedQty!, reservedDelta: -l.reservedQty!, parts: picked, ref: order.orderNumber, by });
+      // Named after the order and the line, so two people sending it apart can't take the stock twice.
+      await moveStock({ id: `sent-${order.id}-${i}`, sku: l.sku, type: 'dispatch', onHandDelta: -l.reservedQty!, reservedDelta: -l.reservedQty!, parts: picked, ref: order.orderNumber, by });
     }
-    const done = { ...order, status: 'Dispatched', dispatchedAt: now(), items: order.items.map((l: OrderLine) => ({ ...l, status: 'Dispatched' })) };
+    const done = { ...order, status: 'Dispatched', dispatchedAt: gone?.at ?? now(), items: order.items.map((l: OrderLine) => ({ ...l, status: 'Dispatched' })) };
     await db.table('dispatchOrders').put(done);
-    return { done, fresh: true };
+    return { done, fresh: !gone };
   });
   if (fresh) await advanceCustomer(done.contactId, 'dispatched');
   return done;
@@ -128,6 +137,7 @@ export async function dispatchOrder(orderId: string, by?: string) {
 export async function cancelOrder(orderId: string, by?: string) {
   const order: any = await db.table('dispatchOrders').get(orderId);
   if (!order || order.status === 'Dispatched') throw new Error('Dispatched orders can’t be cancelled. If the goods come back, raise a credit note in Finance → Credit Control.');
+  if (await alreadySent(order)) throw new Error('These goods have already been sent, so the order can’t be cancelled. Press Dispatch to mark it as sent.');
   for (const l of order.items as OrderLine[]) {
     if (l.sku && l.reservedQty! > 0) await moveStock({ sku: l.sku, type: 'release', onHandDelta: 0, reservedDelta: -l.reservedQty!, ref: order.orderNumber, note: 'Order cancelled', by });
   }

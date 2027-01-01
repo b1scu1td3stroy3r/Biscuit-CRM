@@ -46,7 +46,7 @@ const RULES: Rule[] = [
   {
     id: 'gift-card', level: 'danger', title: 'Asks for gift cards or vouchers',
     why: 'No real business or public body is paid in gift cards. Once the codes are sent the money is gone.',
-    any: [/\b(buy|get|purchase|pick up|need|send)\b.{0,40}\b(gift ?cards?|vouchers?|itunes|steam cards?|google play cards?)\b/],
+    any: [/\b(pay|paid|payment|settle)\b.{0,30}\b(with|by|in|using|through)\b.{0,15}\b(gift ?cards?|vouchers?|itunes|steam cards?|google play cards?)\b/, /\b(buy|get|purchase|pick up|need|send)\b.{0,40}\b(gift ?cards?|vouchers?|itunes|steam cards?|google play cards?)\b/],
   },
   {
     id: 'crypto', level: 'warning', title: 'Asks for payment in cryptocurrency',
@@ -87,6 +87,12 @@ const RULES: Rule[] = [
 
 /** “We will never change our bank details by email” is a warning about scams, not one. */
 const DENIED = /\b(never|(?:will|do|does|would|have|has) not|won'?t|don'?t|haven'?t|hasn'?t)\s+(?:\w+\s+){0,3}(chang|ask|request|share|give|tell|send)/;
+/**
+ * Whether every match has a denial just before it. Speech has no full stops, so one looked for anywhere
+ * would let “don't tell anyone” excuse a request for a code made a minute later.
+ */
+const NEAR = 60;
+const denied = (s: string, any: RegExp[]) => any.every((p) => [...s.matchAll(new RegExp(p.source, 'g'))].every((m) => DENIED.test(s.slice(Math.max(0, m.index - NEAR), m.index + m[0].length))));
 
 const MAX_TEXT = 60_000;
 
@@ -102,7 +108,7 @@ export function findScamWords(text: string): Sign[] {
   const sentences = all.split(/\n\s*\n|[.!?](?=\s)|[\r\n]+(?=\s*[-*•])/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 2000);
   return RULES.flatMap((r) => {
     if (r.with && !r.with.test(all)) return [];
-    const hit = sentences.find((s) => r.any.some((p) => p.test(s)) && !(r.unlessDenied && DENIED.test(s)));
+    const hit = sentences.find((s) => r.any.some((p) => p.test(s)) && !(r.unlessDenied && denied(s, r.any)));
     return hit ? [{ id: r.id, level: r.level, title: r.title, why: r.why, quote: hit.length > 160 ? `${hit.slice(0, 157)}…` : hit }] : [];
   });
 }

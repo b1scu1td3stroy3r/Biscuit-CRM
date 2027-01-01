@@ -87,6 +87,7 @@ export default function SignOutEverywhere({ onSignOut }: { onSignOut: () => void
           <ul className="mt-2 list-disc space-y-1.5 pl-5">
             <li>Change your {done.join(' and ') || 'Google or Microsoft'} password, and use that company’s own page to sign out the lost computer.</li>
             <li>If you’d connected Stripe on it, <Out href="https://dashboard.stripe.com/apikeys">expire the key in Stripe</Out>.</li>
+            <li>If you’d connected PayPal on it, <Out href="https://developer.paypal.com/dashboard/applications/live">change or delete that app’s secret in PayPal</Out>.</li>
             {ukTax() && <li>If you’d connected HMRC on it, <Out href="https://www.gov.uk/permission-software-tax-information">take away Biscuit CRM’s permission at HMRC</Out>.</li>}
             <li>Try Windows, Google or Apple’s “find my device”. It may be able to lock or wipe it.</li>
             <li>If it had customers’ or staff details on it, you may have to tell {ukTax() ? <Out href="https://ico.org.uk/for-organisations/report-a-breach/">the ICO</Out> : 'your data protection regulator'}, sometimes within 72 hours.</li>

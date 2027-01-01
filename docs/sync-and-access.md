@@ -19,7 +19,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - **A delivery booked in is kept** when somebody else marks the purchase order as sent or books in another part of it (`sync/purchaseMerge.ts`), because the stock has already gone up. It still asks if it could be one delivery entered twice, or if what was ordered changed.
 - Quote, purchase order and invoice numbers carry a short code for the device that made them (`Q-K7Q-0001`), so two people can't give out the same number.
 - Moving to a different space shares everything this browser holds with the new one, except what that space has already deleted.
-- The ledger and bank lines are only shared once Finance or the MD switches that on: see [Sharing the accounts](#sharing-the-accounts).
+- The ledger, bank lines and project costs are only shared once Finance or the MD switches that on: see [Sharing the accounts](#sharing-the-accounts).
 - The business's VAT number is shared, because Biscuit CRM adds VAT to a new quote or invoice only when there is one (`sync/vatNumberSync.ts`). A change by Finance or the MD reaches everyone. A blank only counts if someone took the number out, so restoring an old backup can't remove it. A device that joins with a different number keeps it, and Team sync says so. That is a check on screen: as with everything in a space, anyone who can write to the folder could change it.
 - If the business asks for two people to approve supplier bank details, those details and who entered and confirmed them are shared too (`sync/bankVoteSync.ts`), so anyone who can open the space can read them. Who counts comes from the storage's own record of the author.
 - The name, address, contact and bank details that go on invoices are shared too (`sync/businessDetailsSync.ts`), so anyone who can open the space can read them. Finance or the MD can change them, and each detail is settled on its own: the latest change to it counts. A blank counts only if someone saved it after the last sync, so restoring an old backup can't bring old bank details back. When Finance or the MD joins with different details, that device keeps its own and Team sync asks which to use. Payment terms, invoice numbering, reminders and credit rules stay on each device.
@@ -73,7 +73,7 @@ Single details can be locked for a group of people, so nobody else who can open 
 
 ## Sharing the accounts
 
-Tools → Team sync → **Share the accounts** (Finance or the MD) shares ledger entries and bank lines with the whole space, so VAT returns and accounts are right on every device. The choice is for the space, and every computer in it uses the same VAT scheme.
+Tools → Team sync → **Share the accounts** (Finance or the MD) shares ledger entries, bank lines and [project costs](project-costs-and-what-if.md) with the whole space, so VAT returns and accounts are right on every device. The choice is for the space, and every computer in it uses the same VAT scheme.
 
 **A director's or Finance's computer asks before it follows.** The switch is a record in the shared folder, so anyone who can change files there can set it. Until a person says yes on that computer, its books don't leave it and the team's don't arrive, and the question shows on every screen with who the storage says switched it on. **Until they answer, the team's accounts are without what's on that computer.**
 

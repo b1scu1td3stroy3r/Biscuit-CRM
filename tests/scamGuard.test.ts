@@ -56,6 +56,15 @@ describe('scam wording', () => {
     expect(findScamWords('our bank details\nhave changed')[0].id).toBe('bank-change');
   });
   it.each(['We will never change our bank details by email.', 'Never share your verification code with anyone.', 'Our bank details have not changed.', 'Thanks for lunch, see you Monday.', 'Invoice 42 attached, payment terms 30 days.'])('leaves alone: %s', (text) => expect(findScamWords(text).filter((s) => s.level === 'danger')).toEqual([]));
+  it('on a call, with no full stops, “don’t tell anyone” doesn’t excuse asking for a code', () => {
+    const said = "you need to move your money to a safe account please don't tell anyone about this not even your family and stay on the line i just need the code we have sent to your phone can you read me the code";
+    expect(findScamWords(said).map((x) => x.id)).toEqual(expect.arrayContaining(['safe-account', 'code', 'secret']));
+  });
+  it.each(['Never tell anyone your PIN.', 'Do not share this verification code with anyone.', 'we will never ring you and ask you to read out the code', 'We do not ask customers to send us their security code.'])('good advice isn’t a warning: %s', (t) => expect(findScamWords(t).map((x) => x.id)).not.toContain('code'));
+  it('notices being asked to pay with gift cards, but not selling them', () => {
+    expect(findScamWords('or you can pay with gift cards').map((x) => x.id)).toContain('gift-card');
+    expect(findScamWords('We sell gift cards, and you can pay by card or cash.').map((x) => x.id)).not.toContain('gift-card');
+  });
   it('one denial doesn’t cover the rest of the message', () => expect(findScamWords('We never ask for your password. Our bank details have changed.')[0].id).toBe('bank-change'));
 });
 
@@ -303,9 +312,16 @@ describe('calls', () => {
     l.stop(); l.stop();
     expect([track.stop.mock.calls.length, rec.abort.mock.calls.length, rec.onresult, stops]).toEqual([1, 1, null, [null]]);
   });
+  it('doesn’t say it’s listening until the microphone’s been allowed', async () => {
+    speech();
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => { throw Object.assign(new Error('no'), { name: 'NotAllowedError' }); } } });
+    await expect(listenForScams({ onSign: () => {}, onStop: () => {} })).rejects.toThrow('no');
+    expect(made[0].start).not.toHaveBeenCalled();
+  });
   it('stops if the browser reaches for the internet, or the shared sound ends', async () => {
     speech();
     const stops: unknown[] = [];
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => {} }] }) } });
     await listenForScams({ onSign: () => {}, onStop: (w) => stops.push(w) });
     made[0].onerror({ error: 'no-speech' });
     expect(stops).toEqual([]);

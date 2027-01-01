@@ -70,7 +70,11 @@ export async function checkPayLinks(call: Ask = askLinks): Promise<LinkCheck> {
     // Paid some other way, or void: nobody should be able to pay it again.
     const now = (await db.invoices.get(id))!;
     if (payments.length || !isOpen(now)) {
-      if (!payments.length) orThrow(await call({ close: link.id }));
+      if (!payments.length && !(await call({ close: link.id }).catch(() => null))?.ok) {
+        // One Stripe won't switch off mustn't stop the rest being recorded. It's tried again next time.
+        out.look.push(`${now.number}: nothing is owed, but its card link couldn’t be switched off. Switch it off in Stripe so nobody pays twice.`);
+        continue;
+      }
       // A payment that needs looking at keeps being mentioned until someone deals with it.
       if (!out.look.some((l) => l.startsWith(`${now.number}:`))) await db.invoices.update(id, { payLink: { ...link, closed: true }, updatedAt: new Date().toISOString() });
     }

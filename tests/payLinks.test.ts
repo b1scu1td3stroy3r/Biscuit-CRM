@@ -102,6 +102,16 @@ describe('recording what’s been paid', () => {
     expect(asked.at(-1)).toHaveProperty('close');
     expect((await inv()).payLink!.closed).toBe(true);
   });
+  it('one link Stripe won’t switch off doesn’t stop a payment for another invoice being recorded', async () => {
+    const link = (n: number) => ({ id: `plink_${n}`, url: `https://buy.stripe.com/${n}`, amount: 120, turn: 0 });
+    await db.invoices.put(recordPayment({ ...made(), payLink: link(1) } as any, { date: '2026-12-02', amount: 120, amountGBP: 120, method: 'Bank transfer' }));
+    await db.invoices.put({ ...made(), id: `${ID}z`, number: 'INV-9999', payLink: link(2) } as any);
+    const stuck: Ask = async (b: any) => b.close ? { ok: false, status: 502, data: { error: 'Stripe said no' } } : { ok: true, status: 200, data: { payments: b.check === 'plink_2' ? [{ id: 'cs_live_9', amount: 120, date: '2026-12-20' }] : [] } };
+    const r = await checkPayLinks(stuck);
+    expect(r.paid).toEqual([{ number: 'INV-9999', amount: 120 }]);
+    expect(r.look.join()).toMatch(/couldn’t be switched off/);
+    expect((await inv()).payLink!.closed).toBeUndefined();
+  });
   it('won’t replace a link that’s just been paid', async () => {
     await withPayLink(await inv(), stripe);
     await db.invoices.put(recordPayment(await inv(), { date: '2026-12-02', amount: 20, amountGBP: 20, method: 'Cash' }));

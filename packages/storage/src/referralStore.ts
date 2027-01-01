@@ -17,6 +17,7 @@ export async function setReferrer(contactId: number, from: { id?: number; name?:
   await db.transaction('rw', db.contacts, db.outbox, async () => {
     const c = await db.contacts.get(contactId);
     if (!c) return;
+    if (c.partnerId && (from.id != null || tidy(from.name))) throw new Error('A partner’s already down as having sent them. Take that off first, or you could pay twice.');
     if (from.id === contactId) throw new Error('They can’t have sent themselves.');
     if (given(c)) throw new Error('The reward has already been given. Undo that first, in Marketing → Referrals.');
     const who = from.id != null ? await db.contacts.get(from.id) : undefined;

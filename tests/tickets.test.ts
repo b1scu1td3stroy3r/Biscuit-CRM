@@ -208,6 +208,12 @@ describe.skipIf(!sqlite)('selling places', () => {
     expect(await checkPayments(h.id, via, stripe)).toBe(2); expect((await guests(h.id)).map((g) => [g.state, g.n])).toEqual(expect.arrayContaining([['in', 1], ['gone', 0]])); expect(await checkPayments(h.id, via, stripe)).toBe(0);
     expect((await call(`/happenings/${h.id}`, { method: 'POST', headers: { authorization: 'Bearer pull' }, body: '{"paid":{"id":"x"}}' })).status).toBe(400); expect((await call(`/happenings/${h.id}`, { method: 'POST', body: '{"paid":{}}' })).status).toBe(401);
   });
+  it('one page Stripe can’t answer for doesn’t hide what the others took, or leave them on', async () => {
+    const h = await make(), a = gidOf(mineOf(await book(h.id))), at = new Date(now()).toISOString(); paidOn = { plink_0000000002: [{ id: session(), amount: 1050, at, guest: a, pi: 'pi_1234567890' }] };
+    const stuck = async (b: any) => (b.check === 'plink_0000000001' || b.close === 'plink_0000000001' ? { ok: false, status: 502, data: { error: 'Stripe said no' } } : stripe(b));
+    await expect(checkPayments(h.id, via, stuck as typeof stripe)).rejects.toThrow('Stripe said no'); expect((await guests(h.id)).map((g) => [g.state, g.n])).toEqual([['in', 1]]);
+    expect(await cancelHappening(h.id, via, stuck as typeof stripe)).toEqual({ stillOpen: true }); expect(new Set(closed).size).toBe(3); expect((await db.happenings.get(h.id))!.closing!.map((c) => c.id)).toEqual(['plink_0000000001']);
+  });
   it('writes to them about the money, with the terms', async () => {
     const h = await make(), a = mineOf(await book(h.id, 2)); await syncGuests(h.id, via); const send = async (k: 'booked' | 'place' | 'cancelled') => { mail.sent.length = 0; const e = (await db.happenings.get(h.id))!; await writeToGuests(h.id, (await db.guests.toArray()).map((g) => g.id), mailFor(e, k).subject, mailFor(e, k).text, undefined, via); return mail.sent[0].text as string; };
     const offer = await send('place'); expect(offer).toContain('pay £21 by 10:30 today'); expect(offer).toContain(a); await pay(h.id, gidOf(a), 2100); await syncGuests(h.id, via);

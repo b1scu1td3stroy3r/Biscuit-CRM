@@ -1,5 +1,5 @@
 import LegalPage from '../../components/legal/LegalPage';
-import { DONATE_URL, MAINTAINER, REPO, SECURITY_REPORT_URL, SUPPORT_EMAIL } from '../../lib/supportLinks';
+import { DONATE_URL, GUIDES_URL, MAINTAINER, REPO, SECURITY_REPORT_URL, SUPPORT_EMAIL } from '../../lib/supportLinks';
 import pkg from '../../package.json';
 import { pageMetadata } from '../../lib/site';
 
@@ -12,6 +12,9 @@ export default function About() {
       <p className="text-lg text-slate-300">
         Biscuit CRM is a free, open-source app for running a business: customers, quotes, invoices, accounts, stock, jobs and your team, in one place.
         It runs on the storage you already have.
+      </p>
+      <p>
+        For everything it does, how it works and the step-by-step guides, <a href={GUIDES_URL}>read the README on GitHub</a>.
       </p>
 
       <h2>Who I am</h2>

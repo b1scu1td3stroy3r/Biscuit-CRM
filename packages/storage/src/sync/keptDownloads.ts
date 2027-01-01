@@ -51,11 +51,12 @@ export class KeptDownloads implements ChangeLogStore {
   listSpaces(): Promise<Result<SpaceInfo[]>> { return this.store.listSpaces(); }
   getSpace(spaceId: string): Promise<Result<SpaceInfo>> { return this.store.getSpace(spaceId); }
   appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> { return this.store.appendBatch(spaceId, batch); }
-  listBatches(spaceId: string, opts?: { whole?: boolean }): Promise<Result<BatchRef[]>> { return this.store.listBatches(spaceId, opts); }
+  listBatches(spaceId: string, opts?: { whole?: boolean; old?: boolean }): Promise<Result<BatchRef[]>> { return this.store.listBatches(spaceId, opts); }
 
   // Summaries are few and large, so they aren't kept. Left out if the storage doesn't do them.
   get listSummaries() { return this.store.listSummaries?.bind(this.store); }
   get readSummary() { return this.store.readSummary?.bind(this.store); }
+  get dropBatch() { return this.store.dropBatch?.bind(this.store); }
 
   /**
    * Only ever asked for files the storage has just listed, so one that's been

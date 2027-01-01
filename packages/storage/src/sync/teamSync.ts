@@ -12,6 +12,7 @@
 // rules for two people posting at once, and are only shared when Finance or the
 // MD switches that on for the space (ledgerSync.ts).
 
+import Dexie from 'dexie';
 import { locale } from '../country';
 import { db, guardBooks } from '../db';
 import { newestVerifiedBackup } from '../driveBackup';
@@ -21,6 +22,7 @@ import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
 import { loadIdentity } from '../identity';
 import { asSignedIn, samePersonByName } from '../selfProfile';
+import { settleBack } from '../goodsBack';
 import { isSample, usedByAnotherCompany, workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
@@ -33,6 +35,8 @@ import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { mergePurchaseOrder } from './purchaseMerge';
+import { mergeOrder } from './orderMerge';
+import { takeBackProjects } from './projectSharing';
 import { takeBackWages } from './wages';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, fingerprint, keyOf, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, syncableData, TableSpec, withdrawPrivate } from './tableBridge';
@@ -54,8 +58,11 @@ import { loadLocks } from '../locks';
 import { stripAll } from '../costs';
 import { isLocked } from '../privateApps';
 import { followPrivateApps } from '../privateAppStore';
+import { followOutsideForms } from '../outsideFormStore';
+import { followKept, settleKept } from '../keptStore';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
 import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
+import { LEGACY_SPACELESS_UNTIL } from './signedFileStore';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
@@ -84,7 +91,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // What people are paid stays on the device that recorded it: a space is open to every department in it.
   { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
-  { entityType: 'projectCost', table: 'projectCosts', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  // Only while the team shares its books (projectSharing.ts).
+  { entityType: 'projectCost', table: 'projectCosts', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
   // Claims and receipts are shared once they're sent for approval, never while they're being written.
   { entityType: 'expenseClaim', table: 'expenseClaims', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (c) => c.status === 'draft' },
   { entityType: 'expenseReceipt', table: 'expenseReceipts', key: 'text', isPrivate: (r) => !r.sent },
@@ -119,6 +127,14 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'clocking', table: 'clockings', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'shiftSwap', table: 'shiftSwaps', key: 'text', refs: { fromId: { entityType: 'employee' }, toId: { entityType: 'employee' }, takenById: { entityType: 'employee' } } },
   { entityType: 'benefit', table: 'benefits', key: 'text' },
+  { entityType: 'orgGoal', table: 'orgGoals', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  { entityType: 'goalCheck', table: 'goalChecks', key: 'text' },
+  { entityType: 'process', table: 'processes', key: 'text', refs: { ownerId: { entityType: 'employee' } } },
+  { entityType: 'space', table: 'spaces', key: 'text' },
+  { entityType: 'spaceBooking', table: 'spaceBookings', key: 'text', refs: { byId: { entityType: 'employee' } } },
+  { entityType: 'partner', table: 'partners', key: 'text' },
+  { entityType: 'partnerPay', table: 'partnerPay', key: 'text', matchBy: 'id' },
+  { entityType: 'pointsUsed', table: 'pointsUsed', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'hireItem', table: 'hireItems', key: 'text' },
   { entityType: 'hire', table: 'hires', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // Ones kept on this computer, and handbook pages that aren't published, stay here.
@@ -224,8 +240,16 @@ export async function loadRefIndex(): Promise<RefIndex> {
   return buildRefIndex(rows);
 }
 
+/** Names that don't take an s on the end. */
+const SEVERAL: Record<string, string> = {
+  'Goods sent back': 'goods sent back', 'Project’s costs': 'project costs', 'Ring-back settings': 'ring-back settings', 'Person to ring': 'people to ring',
+  'Way into a course': 'who can open courses', 'Somebody’s course': 'who has which course', 'Picture or file for a course': 'pictures and files for courses', 'Request for a course link': 'requests for course links',
+  'Place work is done': 'places work is done', 'Picture for a post': 'pictures for posts', 'Points spent': 'points spent', 'What a partner’s owed': 'what partners are owed', 'How a goal’s going': 'how goals are going', 'How work flows': 'how work flows',
+  'Room or kit': 'rooms and kit', 'Room or kit booking': 'room and kit bookings', 'Part of a document': 'parts of documents', 'Handbook page read': 'handbook pages read', 'Locked details': 'locked details', 'Group’s key': 'groups’ keys',
+};
 /** More than one of them, in the middle of a sentence. */
 export function several(label: string): string {
+  if (Object.hasOwn(SEVERAL, label)) return SEVERAL[label];
   const s = label.toLowerCase().replace(/^it /, 'IT ').replace(/^gift aid/, 'Gift Aid').replace(/^xp /, 'XP ').replace(/^1:1$/, '1:1');
   const [, first, rest] = /^(.+?)( (?:being|for|work|from|of|set-up) .*| set-up| for bank details)?$/.exec(s)!;
   if (/(equipment|history|staff|messages)$/.test(first)) return s;
@@ -237,7 +261,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   adSpend: 'Advert cost', adLink: 'Advert match',
   courseSale: 'Course sale', courseFile: 'Picture or file for a course', projectCost: 'Project’s costs',
   customerCourse: 'Course for customers', courseAccess: 'Way into a course', courseGrant: 'Somebody’s course', courseAsk: 'Request for a course link', funnel: 'Funnel', goodsBack: 'Goods sent back', fault: 'Fault', itItem: 'IT record', reviewPlace: 'Review page', reviewAsk: 'Review request', publicReview: 'Review', creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
-  shift: 'Shift', clocking: 'Clocked time', shiftSwap: 'Shift swap', benefit: 'Staff benefit', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
+  shift: 'Shift', clocking: 'Clocked time', shiftSwap: 'Shift swap', benefit: 'Staff benefit', orgGoal: 'Company goal', goalCheck: 'How a goal’s going', process: 'How work flows', space: 'Room or kit', spaceBooking: 'Room or kit booking', partner: 'Partner', partnerPay: 'What a partner’s owed', pointsUsed: 'Points spent', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
   employee: 'Staff member', callLog: 'Call log', phoneEvent: 'Incoming call', phoneSetup: 'Ring-back settings', callCampaign: 'Calling campaign', campaignPerson: 'Person to ring', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingPic: 'Training picture', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
   oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workApp: 'App', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
@@ -461,7 +485,7 @@ async function pushMore({ engine, report }: Side) {
 /** How the whole team's sync went. With one folder, it's that folder's report. */
 const together = (sides: Side[]): SyncReport => sides.length === 1 ? sides[0].report : {
   pushed: Object.assign({}, ...sides.map((x) => x.report.pushed)), pulled: Object.assign({}, ...sides.map((x) => x.report.pulled)), errors: Object.assign({}, ...sides.map((x) => x.report.errors)),
-  rejectedBatches: sides.flatMap((x) => x.report.rejectedBatches), spaces: sides.flatMap((x) => x.report.spaces), begun: sides.flatMap((x) => x.report.begun ?? []),
+  rejectedBatches: sides.flatMap((x) => x.report.rejectedBatches), spaces: sides.flatMap((x) => x.report.spaces), begun: sides.flatMap((x) => x.report.begun ?? []), old: sides.flatMap((x) => x.report.old ?? []),
 };
 
 /** What's shared through Money, for taking it off a computer that doesn't use it. */
@@ -546,6 +570,8 @@ export interface TeamSyncStatus {
   lastReceived: { count: number; at: string } | null;
   /** This computer's own change files that had been deleted or altered in the shared folder, and were put back. */
   lastMended?: { count: number; at: string } | null;
+  /** Colleagues' computers whose oldest files in a shared folder only they can replace, and whether it's too late to read them. */
+  oldFiles?: { by: string; expired: boolean }[];
   error: string | null;
   /** Why nothing is being shared, for the notice on every screen. Unlike `error`, it stays while the next try runs. */
   stopped: string | null;
@@ -574,6 +600,17 @@ const emit = (patch: Partial<TeamSyncStatus>) => {
 };
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale());
 const changeCount = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
+
+/** What to do about colleagues' oldest files, in words. Empty if there are none. */
+export function oldFilesText(files: TeamSyncStatus['oldFiles']): string {
+  if (!files?.length) return '';
+  const names = [...new Set(files.map((f) => f.by).filter(Boolean))].join(', ');
+  const whose = `${files.length === 1 ? 'One colleague’s computer' : `${files.length} colleagues’ computers`}${names ? ` (${names})` : ''}`;
+  const open = `Open the latest Biscuit there and let it sync`;
+  return files.some((f) => f.expired)
+    ? `${whose} left change files too old for Biscuit to read, so a computer that joins now won’t get what was in them. ${open}, and they’ll be put right.`
+    : `${whose} has files here from before 27 December 2026. ${open} before ${new Date(LEGACY_SPACELESS_UNTIL).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}, or a computer that joins after that won’t get what’s in them.`.replace(/computers( \(.*?\))? has/, 'computers$1 have');
+}
 
 /** "Last synced 18:20:30. Sent 1 change at 18:20:14; received 2 changes at 18:19:02." */
 export function syncSummary(s: Pick<TeamSyncStatus, 'lastRunAt' | 'lastSent' | 'lastReceived'>): string {
@@ -778,6 +815,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
+      // Before anything's noted, so a change that isn't allowed is put back here instead of being sent.
+      await settleKept(engine, s.spaceId).catch((e) => console.warn('Details only some can change couldn’t be checked this time:', e));
       let ix = await loadRefIndex();
       const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
       // The ledger goes first: a payment taken while this runs is then on the
@@ -793,9 +832,13 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         await prepareLedger();
         for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(money.engine, dexieTable(spec.table), spec, money.place.spaceId, money.saved.meta, ix);
       }
+      // In the folder everyone uses, projects go with the books. The books' own folder is only for people who can see them.
+      const withBooks = (spec: TableSpec, shared: boolean) => spec.entityType !== 'projectCost' || !money || money !== everyone || shared;
+      if (money && money === everyone && ready(money) && !newHere && !saved.doubt && !ledgerSharing(money.engine, money.place.spaceId)?.on && !shareLedger) recorded += await takeBackProjects(money.engine, money.place.spaceId, money.saved.meta, seesPay);
       for (const spec of tables) {
         const side = sideOf(spec), { engine, place, saved } = side;
         if (!ready(side)) continue; // noted once it's been read
+        if (!withBooks(spec, shareLedger)) continue;
         if (spec.entityType === 'transaction') recorded += await takeBackWages(engine, place.spaceId);
         recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
@@ -831,19 +874,24 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const x of sides) if (canWrite(x)) {
         let missing = 0;
-        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) if (sideOf(spec) === x) missing += await shareMissing(x.engine, dexieTable(spec.table), spec, x.place.spaceId, x.saved.meta, ix);
+        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) if (sideOf(spec) === x && withBooks(spec, shareLedger)) missing += await shareMissing(x.engine, dexieTable(spec.table), spec, x.place.spaceId, x.saved.meta, ix);
         if (missing) {
           recorded += missing;
           await pushMore(x);
         }
       }
+      let agreed: Awaited<ReturnType<typeof followKept>> | null = null;
       try {
         // Before anything reaches the records, so a detail that's just been locked never lands on one.
         const r = await followLocks(engine, s.spaceId, canWrite(everyone), SYNCED_TABLES, ix);
         ({ locks } = r);
         tables = shared(withoutLocked(SYNCED_TABLES, locks, r.costs));
         if (await followPrivateApps(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Private apps couldn’t be followed this time:', e); return false; })) r.changed = true;
-        if (r.changed) await pushMore(everyone);
+        if (await followOutsideForms(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Forms from outside a private app couldn’t be followed this time:', e); return false; })) r.changed = true;
+        agreed = await followKept(engine, s.spaceId, { writes: canWrite(everyone), ...r.team });
+        const { keep } = agreed;
+        tables = tables.map((spec) => ({ ...spec, keep: keep(spec.entityType) }));
+        if (r.changed || agreed.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
       await takeRates(viewsOf(engine, s.spaceId, saved).taxRates);
@@ -866,7 +914,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       if (money) await followBankVotes(money.engine, money.place.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
+      const booksOn = !!money && follows && !!ledgerSharing(money.engine, money.place.spaceId)?.on;
       for (const spec of tables) {
+        if (!withBooks(spec, booksOn)) continue;
         const { engine, place, saved } = sideOf(spec);
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, ix);
         applied.added += a.added;
@@ -876,6 +926,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (spec.key === 'auto' && a.added) ix = await loadRefIndex();
       }
       for (const spec of tables) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
+      // Anything agreed whose record didn't arrive with it.
+      if ((applied.added || applied.updated || agreed?.changed || agreed?.fresh) && await settleKept(engine, s.spaceId, canWrite(everyone), true).catch((e) => { console.warn('Details only some can change couldn’t be checked this time:', e); return false; })) await pushMore(everyone);
       await linkInvoiceCustomers();
       const said = money ? ledgerSharing(money.engine, money.place.spaceId) : null, asking = !!said?.on && !follows, ledger = asking ? null : said;
       // Yes lasts until it's switched off. Switched on again, by whoever, it's asked again.
@@ -894,6 +946,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           await settleLedger(new Set(sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).map((c) => c.id)));
         }
       } else scheme = undefined;
+      // A return two people checked apart: once one answer's been chosen, the count follows it.
+      if (arrived(everyone) && canWrite(everyone)) await settleBack(new Set(conflictsFor(engine, s.spaceId).map((c) => c.id)));
       const recounted = await recountStock();
       try {
         if (await followChat(engine, s.spaceId, canWrite(everyone))) await pushMore(everyone);
@@ -985,6 +1039,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
         ...(mended ? { lastMended: { count: mended, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
+        oldFiles: [...new Map((whole.old ?? []).map((o) => [o.deviceId, { by: o.by, expired: o.expired }])).values()],
         error: errors.length ? [...new Set(errors.map((e) => syncErrorText(e, nameOf(e))))].join(' ') : null,
         stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || Object.values(whole.pulled).some((n) => n > 0)))).map((e) => ({ text: syncErrorText(e, nameOf(e)), sure: e.kind === 'not_found' }))),
         conflicts,
@@ -1026,7 +1081,7 @@ export function sameContents(versions: { deleted: boolean; data: Record<string, 
 /**
  * Settles what needs nobody's opinion: invoices where two people each recorded
  * a payment (both are kept), customers where they changed different details, purchase
- * orders where one booked in a delivery, tax rates, and
+ * orders where one booked in a delivery, orders one of them has sent, tax rates, and
  * records both people left the same. Skipped
  * for people who can only view.
  */
@@ -1040,7 +1095,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
     // Two people can each have added a supplier from the same list, at different times.
-    const data = sameContents(versions, r.entityType === 'vendor' ? ['updatedAt', 'recordedAt'] : undefined) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions, r.entityType === 'vendor' ? ['updatedAt', 'recordedAt'] : undefined) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : r.entityType === 'dispatchOrder' ? mergeOrder(versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;
@@ -1158,6 +1213,60 @@ export function syncClosely(everyMs = CLOSE_EVERY_MS): () => void {
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
+let unhook: (() => void) | null = null;
+
+/** After an edit, and at the least between two syncs that edits start. A big team's sync takes longer, so it's left longer. */
+const EDIT_AFTER_MS = 3000, EDIT_GAP_MS = 10_000;
+let edited: ReturnType<typeof setTimeout> | null = null;
+let lastRun = { began: 0, ended: 0, followUp: false }, wroteWhileRunning = false;
+
+/** Something the team shares was saved here, so send it without waiting for the next minute. */
+function editSaved(followUp = false) {
+  if (edited || !loadTeamSyncSettings()?.enabled) return;
+  const gap = Math.max(EDIT_GAP_MS, 5 * (lastRun.ended - lastRun.began));
+  edited = setTimeout(() => { edited = null; lastRun.followUp = followUp; void runTeamSyncNow(); }, Math.max(EDIT_AFTER_MS, lastRun.ended + gap - Date.now()));
+}
+
+/** Whether what was just written to the browser's database includes anything the team shares. Exported for tests. */
+export function sharedWrite(parts: Record<string, unknown>, name = db.name): boolean {
+  return Object.keys(parts).some((k) => k.startsWith(`idb://${name}/`) && SYNCED_TABLES.some((t) => k.startsWith(`idb://${name}/${t.table}/`)));
+}
+
+/** Syncs when something happens, as well as every minute: an edit, the connection coming back, and coming back to this window. */
+function listen(): () => void {
+  const wrote = (parts: Record<string, unknown>) => {
+    if (!sharedWrite(parts)) return;
+    // A sync saves what it receives, which isn't an edit. One made meanwhile can't be told apart, so see the end of the run.
+    if (status.running) wroteWhileRunning = true; else editSaved();
+  };
+  const off = onTeamSyncStatus((s) => {
+    if (s.running) { if (lastRun.ended >= lastRun.began) { lastRun.began = Date.now(); wroteWhileRunning = false; } return; }
+    if (lastRun.ended >= lastRun.began) return;
+    lastRun.ended = Date.now();
+    // Looks once more, and only once: that sync's own writes don't start another.
+    if (wroteWhileRunning && !lastRun.followUp && !s.error) editSaved(true);
+    lastRun.followUp = false;
+  });
+  // The network often says it's back a moment before it is, so a second look follows.
+  let again: ReturnType<typeof setTimeout>[] = [];
+  const online = () => { again.forEach(clearTimeout); again = [setTimeout(() => void runTeamSyncNow(), 1000), setTimeout(() => { if (status.error) void runTeamSyncNow(); }, 8000)]; };
+  const looked = () => {
+    if (document.visibilityState === 'visible') { if (!status.running && Date.now() - lastRun.ended > EDIT_GAP_MS) void runTeamSyncNow(); return; }
+    // Leaving with an edit still waiting: send it now, because a hidden window's timers are slowed down or stopped.
+    if (edited) { clearTimeout(edited); edited = null; void runTeamSyncNow(); }
+  };
+  Dexie.on('storagemutated', wrote as never);
+  window.addEventListener('online', online);
+  document.addEventListener('visibilitychange', looked);
+  return () => {
+    off(); again.forEach(clearTimeout);
+    if (edited) clearTimeout(edited);
+    edited = null;
+    Dexie.on.storagemutated.unsubscribe(wrote as never);
+    window.removeEventListener('online', online);
+    document.removeEventListener('visibilitychange', looked);
+  };
+}
 
 export function startTeamSync() {
   if (timer || typeof window === 'undefined') return;
@@ -1165,12 +1274,15 @@ export function startTeamSync() {
     if (document.visibilityState === 'visible') runTeamSyncNow();
   };
   timer = setInterval(tick, RUN_EVERY_MS);
+  unhook = listen();
   tick();
 }
 
 export function stopTeamSync() {
   if (timer) clearInterval(timer);
   timer = null;
+  unhook?.();
+  unhook = null;
   failures = 0;
   emit({ stopped: null });
 }

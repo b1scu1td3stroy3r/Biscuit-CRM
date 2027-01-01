@@ -10,7 +10,7 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { BUILD, isNewer } from '../lib/build';
 import { hasRoom, NEWER_TAB_EVENT, SAVE_TROUBLE_EVENT } from '../packages/storage/src/saveTrouble';
 
-const EVERY = 30 * 60_000;
+const EVERY = 2 * 60 * 60_000;
 const LATER = 12 * 60 * 60_000;
 
 export default function SaveTrouble() {

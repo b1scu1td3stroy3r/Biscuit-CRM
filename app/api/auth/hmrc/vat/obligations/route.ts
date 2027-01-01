@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { checkDateRange, HMRC_AT_COOKIE, normaliseVrn } from '../../../../../../lib/hmrcAuth';
 import { askedFor } from '../../../../../../lib/askedFor';
-import { hmrcFetch, reply, userAccessToken } from '../../../../../../lib/hmrcServer';
+import { hmrcFetch, noneFound, reply, userAccessToken } from '../../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
 
@@ -30,6 +30,6 @@ export async function POST(req: NextRequest) {
   const { status, data } = await hmrcFetch(req, `/organisations/vat/${vrn}/obligations?${params}`, token, { extraHeaders });
   // An access token HMRC no longer accepts is dropped, so the next call refreshes it.
   if (status === 401) updates.push({ name: HMRC_AT_COOKIE, value: '', maxAge: 0 });
-  if (status === 404 && (data as any)?.code === 'MATCHING_RESOURCE_NOT_FOUND') return reply({ obligations: [] }, 200, updates);
+  if (noneFound(status, data)) return reply({ obligations: [] }, 200, updates);
   return reply(data, status, updates);
 }

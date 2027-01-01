@@ -236,6 +236,12 @@ describe.skipIf(!sqlite)('selling a course', () => {
     paidOn[c.pay!.id] = [{ id: 'cs_test_missed123456', pi: 'pi_missed123456', amount: 2400, currency: 'gbp', at: NOW, country: 'FR', ref: o.ref }];
     expect([await checkSales(via, stripe), await checkSales(via, stripe), (await get(`/c/${c.id}`, o.cookie)).status, (await sales()).map(abroad)]).toEqual([1, 0, 200, [true]]);
   });
+  it('one page Stripe can’t answer for doesn’t hide another course’s sale', async () => {
+    const x = await forSale(), c = await forSale(), o = await order(c.id);
+    paidOn[c.pay!.id] = [{ id: 'cs_test_missed123456', pi: 'pi_missed123456', amount: 2400, currency: 'gbp', at: NOW, country: 'FR', ref: o.ref }];
+    const stuck = async (b: any) => (b.check === x.pay!.id ? { ok: false, status: 502, data: { error: 'Stripe said no' } } : stripe(b));
+    await expect(checkSales(via, stuck as typeof stripe)).rejects.toThrow('Stripe said no'); expect(await sales()).toHaveLength(1);
+  });
 
   it('won’t put one up that couldn’t be paid for', async () => {
     const sell = (over: any) => forSale({ sale: { price: 2400, days: 30, vatCode: 'standard', privacyUrl: '', ...over } });

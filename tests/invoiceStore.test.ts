@@ -29,7 +29,8 @@ const draft = (p: Partial<Invoice> = {}, price = 1000): Invoice => ({ ...newDraf
 const ledger = () => db.journalEntries.toArray();
 const balance = (entries: Partial<JournalEntry>[], account: string) =>
   Math.round(entries.reduce((a, e) => a + (e.debitAccount === account ? e.amount! : 0) - (e.creditAccount === account ? e.amount! : 0), 0) * 100) / 100;
-const q4 = { from: '2026-10-01', to: '2026-12-31' };
+// Open-ended, because some of these are dated the day the test is run.
+const q4 = { from: '2026-10-01', to: '2099-12-31' };
 const vat = async () => computeVatReturn(await ledger(), q4);
 const pay = (amount: number, amountGBP = amount) => ({ date: '2026-12-10', amount, amountGBP, method: 'Bank transfer' });
 const addContact = async (p: object = {}) => {

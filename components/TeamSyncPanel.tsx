@@ -28,6 +28,7 @@ import {
   ENTITY_LABELS,
   several,
   SYNCED_TABLES,
+  oldFilesText,
   syncSummary,
   loadTeamSyncDraft,
   saveTeamSyncDraft,
@@ -380,7 +381,7 @@ export default function TeamSyncPanel() {
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through {googleTeamSyncOn() ? 'a folder in your own Google Drive, SharePoint' : 'your own SharePoint'}, a shared folder or your own server. Who can see and edit is whoever that folder is shared with.</p>
-          <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.filter((t) => t.entityType !== 'projectCost').map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries, bank lines and project costs are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
@@ -437,6 +438,9 @@ export default function TeamSyncPanel() {
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>
+          )}
+          {settings.enabled && !!status.oldFiles?.length && (
+            <p className="flex items-start gap-2 text-amber-300"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {oldFilesText(status.oldFiles)}</p>
           )}
         </div>
       )}

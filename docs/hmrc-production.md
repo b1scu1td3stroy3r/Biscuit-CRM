@@ -1,4 +1,4 @@
-> **December 2026:** Biscuit CRM isn't applying for its own production approval for now. Businesses that want to file real returns register their own in-house HMRC application instead: see [hmrc-own-credentials.md](hmrc-own-credentials.md). This page stays for if Biscuit CRM applies later.
+> **January 2027:** Biscuit CRM isn't applying for HMRC's approval, and sending returns is switched off. Businesses send their figures with other software: see [hmrc-vat.md](hmrc-vat.md#sending-and-paying-it). This page stays for if Biscuit CRM applies later.
 
 # Applying for HMRC production credentials
 

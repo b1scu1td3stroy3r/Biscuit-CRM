@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { checkDateRange, HMRC_AT_COOKIE, normaliseVrn } from '../../../../../../lib/hmrcAuth';
 import { askedFor } from '../../../../../../lib/askedFor';
-import { hmrcFetch, reply, userAccessToken } from '../../../../../../lib/hmrcServer';
+import { hmrcFetch, noneFound, reply, userAccessToken } from '../../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
 
@@ -18,7 +18,6 @@ export async function POST(req: NextRequest) {
   if (!token) return reply({ code: 'HMRC_SIGN_IN_REQUIRED', expired }, 401, updates);
   const { status, data } = await hmrcFetch(req, `/organisations/vat/${vrn}/liabilities?from=${from}&to=${to}`, token);
   if (status === 401) updates.push({ name: HMRC_AT_COOKIE, value: '', maxAge: 0 });
-  // HMRC answers "nothing found" with 404 MATCHING_RESOURCE_NOT_FOUND; that just means none.
-  if (status === 404 && (data as any)?.code === 'MATCHING_RESOURCE_NOT_FOUND') return reply({ liabilities: [] }, 200, updates);
+  if (noneFound(status, data)) return reply({ liabilities: [] }, 200, updates);
   return reply(data, status, updates);
 }

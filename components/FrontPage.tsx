@@ -1,6 +1,6 @@
 import { ON_FRONT_PAGE, QuestionList } from './Questions';
 import { GUIDES } from '../lib/guides';
-import { DONATE_URL, REPO, SOURCEFORGE_URL } from '../lib/supportLinks';
+import { DONATE_URL, GUIDES_URL, REPO, SOURCEFORGE_URL } from '../lib/supportLinks';
 
 // The front page below the sign-in: what Biscuit CRM does, where records live, how
 // far to trust it and common questions. Plain HTML from the server, so search
@@ -81,6 +81,7 @@ export default function FrontPage() {
             </div>
           ))}
         </dl>
+        <p className="mt-8"><a href={GUIDES_URL} target="_blank" rel="noopener noreferrer" className="text-amber-400 underline">Read the README on GitHub for everything it does</a></p>
       </section>
 
       <section className={`${wide} pb-20 sm:pb-28 grid lg:grid-cols-[1fr_1.6fr] gap-6 lg:gap-16`}>
@@ -105,6 +106,7 @@ export default function FrontPage() {
           <a href="#start" className="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Get started</a>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300 [&_a]:underline">
             {Object.values(GUIDES).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
+            <li><a href={GUIDES_URL} target="_blank" rel="noopener noreferrer">README</a></li>
             <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>
             <li><a href={SOURCEFORGE_URL} target="_blank" rel="noopener noreferrer">Biscuit CRM on SourceForge</a></li>
             <li><a href="/faq">Questions</a></li>

@@ -79,6 +79,9 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
  */
 export const OCR_POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'";
 
+/** The part that opens Biscuit CRM with no connection (public/sw.js). It can only ask Biscuit CRM's own site for things. */
+export const OFFLINE_POLICY = "default-src 'none'; connect-src 'self'; frame-ancestors 'none'";
+
 function securityHeaders(res: NextResponse) {
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('X-Frame-Options', 'DENY');
@@ -100,6 +103,14 @@ export function proxy(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith('/ocr/')) {
     const res = NextResponse.next();
     res.headers.set('Content-Security-Policy', OCR_POLICY);
+    return securityHeaders(res);
+  }
+
+  if (req.nextUrl.pathname === '/sw.js') {
+    const res = NextResponse.next();
+    res.headers.set('Content-Security-Policy', OFFLINE_POLICY);
+    // Always asked for afresh, so a mistake in it can be put right.
+    res.headers.set('Cache-Control', 'no-cache');
     return securityHeaders(res);
   }
 

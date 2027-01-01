@@ -53,6 +53,12 @@ export interface BatchRef {
    * file says about itself, so a colleague cannot forge another's edits.
    */
   author: string;
+  /**
+   * Set on a signed file from before files named their space. The device that wrote
+   * it replaces it (engine.ts, mend). `expired`: too old to be read any more, and only
+   * listed if asked for. `by`: what its owner called themselves, for telling people whose it is.
+   */
+  old?: { expired: boolean; by?: string };
 }
 
 /** One device's changes up to a file number, without what its own later changes replaced (summary.ts). */
@@ -84,9 +90,10 @@ export interface ChangeLogStore {
   /**
    * All batch files in a space. Cheap enough to call on every sync: Google and
    * Microsoft are mostly asked only for what's new (whatsNew.ts). `whole` reads
-   * the full list, for when something being missing matters.
+   * the full list, for when something being missing matters. `old` includes
+   * files too old to be read, so nobody waits for them (BatchRef.old).
    */
-  listBatches(spaceId: string, opts?: { whole?: boolean }): Promise<Result<BatchRef[]>>;
+  listBatches(spaceId: string, opts?: { whole?: boolean; old?: boolean }): Promise<Result<BatchRef[]>>;
   /** Read the batch a listed reference points at (author included, since some providers allow duplicate names). Untrusted; the engine validates it. */
   readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>>;
   /**

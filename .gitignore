@@ -19,6 +19,9 @@ workers/members-area/wrangler.toml
 # The receipt reader’s files, copied from node_modules by scripts/copy-ocr.mjs
 public/ocr/
 
+# What it needs to open with no connection, listed by scripts/offline-files.mjs
+public/offline-files.json
+
 # The browser extension, made from extension/ by scripts/build-extension.mjs
 public/biscuit-quick-actions.zip
 

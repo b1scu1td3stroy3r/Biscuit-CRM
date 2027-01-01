@@ -17,8 +17,9 @@
 //   Forged, edited or unsigned files are never listed or applied.
 // - What's signed includes the space it was written for, so a genuine change
 //   copied into another space is refused. Files from before 27 December 2026
-//   don't say, so they're still accepted, but not after a device's first one
-//   that does. (Older versions of Biscuit ignore the extra field.)
+//   don't say, so they're accepted until LEGACY_SPACELESS_UNTIL, but not after a
+//   device's first one that does, and the device that wrote them replaces them
+//   (engine.ts, mend). (Older versions of Biscuit ignore the extra field.)
 // - A forged file planted under a device's next number, to block it, is moved
 //   to rejected/ when that device comes to write the real one.
 
@@ -69,17 +70,12 @@ export type CheckedFiles = Map<string, 'here' | 'unsaid' | 'no'>;
 /** Held at once while they wait to be used. Any more are downloaded again. */
 const MOST_FRESH = 2_000;
 /**
- * Change files written before spaces were named (before 27 December 2026) carry no
- * space, so they're accepted in any space (see check/tooLate). The space field, which
- * binds a file to its space, lives inside the signed payload, so a genuine space-named
- * file can't be stripped of it — a space-less file is therefore one an old client
- * signed. That legacy prefix stays trusted, but only during a migration window: after
- * it, every active device has re-synced writing space-named files, and the only
- * space-less files left are stale copies, which a colleague with write access to a
- * shared folder could otherwise replay into another space. After this date they are
- * no longer accepted; a genuinely old device only needs to sync once to rewrite them.
+ * Files from before 27 December 2026 don't name their space, so a colleague who can
+ * write to two spaces could copy one across. Each computer replaces its own the next
+ * time it syncs (engine.ts, mend). From this date any that are left aren't read: the
+ * engine passes over them, so the files after them still arrive, and says whose they are.
  */
-const LEGACY_SPACELESS_UNTIL = Date.parse('2027-03-27T00:00:00Z');
+export const LEGACY_SPACELESS_UNTIL = Date.parse('2027-03-27T00:00:00Z');
 
 export interface SpaceDevice { deviceId: string; fp: string; actor?: string; createdAt: string }
 
@@ -149,11 +145,7 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
     try {
       const { space, ...batch } = JSON.parse(payload) as ChangeBatch & { space?: unknown };
       if (batch.deviceId !== deviceId || batch.seq !== seq) return unsigned;
-      if (space === undefined) {
-        // Legacy, space-less file: trusted only during the migration window (see LEGACY_SPACELESS_UNTIL).
-        if (this.now >= LEGACY_SPACELESS_UNTIL) return { ok: false, why: 'was written before spaces were named and is too old to accept now' };
-        return { ok: true, batch, space: 'unsaid' };
-      }
+      if (space === undefined) return { ok: true, batch, space: 'unsaid' }; // whether it's too old is decided when it's used, as what's found here is remembered
       if (typeof space !== 'string' || !sameSpace(space, spaceId)) return { ok: false, why: 'was written for a different space' };
       return { ok: true, batch, space: 'here' };
     } catch { return unsigned; }
@@ -164,13 +156,16 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
     return space === 'unsaid' && seq > (this.saysFrom.get(spaceId)?.get(deviceId) ?? Infinity);
   }
 
-  async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
+  /** Too old to be read, however sound its signature. */
+  private expired(space: 'here' | 'unsaid'): boolean { return space === 'unsaid' && this.now >= LEGACY_SPACELESS_UNTIL; }
+
+  async listBatches(spaceId: string, opts?: { old?: boolean }): Promise<Result<BatchRef[]>> {
     if (!safeSpaceName(spaceId)) return fail('not_found', 'Unknown space.');
     try {
       const items = await this.fs.list(this.dir(spaceId));
       if (!items) return fail('not_found', 'That space no longer exists.');
       const keys = await this.loadKeys(spaceId);
-      const files: { deviceId: string; seq: number; space: 'here' | 'unsaid'; author: string; name: string }[] = [];
+      const files: { deviceId: string; seq: number; space: 'here' | 'unsaid'; author: string; by?: string }[] = [];
       await eachAtOnce(items, async (i) => {
         const m = !i.folder ? BATCH.exec(i.name) : null;
         if (!m || Number(m[2]) < 1) return;
@@ -185,14 +180,14 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
           if (c.ok && this.fresh.size < MOST_FRESH) this.fresh.set(`${spaceId}/${i.name}`, { fp: key.fp, c });
           if (!c.ok) console.warn(`Biscuit: ${spaceId}/${i.name} ${c.why}, so it was ignored.`);
         }
-        if (result !== 'no') files.push({ deviceId: m[1], seq: Number(m[2]), space: result, author: author(key), name: i.name });
+        if (result !== 'no') files.push({ deviceId: m[1], seq: Number(m[2]), space: result, author: author(key), by: key.actor });
       });
       const from = new Map<string, number>();
       for (const x of files) if (x.space === 'here') from.set(x.deviceId, Math.min(x.seq, from.get(x.deviceId) ?? Infinity));
       this.saysFrom.set(spaceId, from);
       const refs: BatchRef[] = files
-        .filter((x) => !this.tooLate(spaceId, x.deviceId, x.seq, x.space))
-        .map(({ deviceId, seq, author }) => ({ deviceId, seq, author }));
+        .filter((x) => !this.tooLate(spaceId, x.deviceId, x.seq, x.space) && (opts?.old || !this.expired(x.space)))
+        .map(({ deviceId, seq, author, space, by }) => ({ deviceId, seq, author, ...(space === 'unsaid' ? { old: { expired: this.expired(space), ...(by ? { by } : {}) } } : {}) }));
       return ok(refs);
     } catch (e) { return this.fs.fail(e, 'Listing change files'); }
   }
@@ -203,8 +198,9 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
       const name = `${ref.deviceId}.${ref.seq}.json`, held = this.fresh.get(`${spaceId}/${name}`);
       this.fresh.delete(`${spaceId}/${name}`);
       const c = key && ref.author === author(key) ? held?.fp === key.fp ? held.c : await this.check(spaceId, await this.fs.read(`${this.dir(spaceId)}/${name}`), key, ref.deviceId, ref.seq) : null;
+      // Too old, unless it's this device's own, which it reads before replacing it.
       // Changed since it was listed: try again on the next sync rather than skip it.
-      if (!c?.ok || this.tooLate(spaceId, ref.deviceId, ref.seq, c.space)) return fail('provider_outage', 'A change file changed while it was being read.', { retryAfterMs: 5000 });
+      if (!c?.ok || (this.expired(c.space) && key?.fp !== (await this.signer()).fp) || this.tooLate(spaceId, ref.deviceId, ref.seq, c.space)) return fail('provider_outage', 'A change file changed while it was being read.', { retryAfterMs: 5000 });
       return ok(c.batch);
     } catch (e) { return this.fs.fail(e, 'Reading a change file'); }
   }
@@ -272,7 +268,8 @@ export class SignedFileStore implements ChangeLogStore, SpaceFiles {
       const listed = await this.listBatches(spaceId);
       if (!listed.ok) return listed as Result<never>;
       const existing = await this.check(spaceId, await this.fs.read(`${dir}/${name}`), mine, batch.deviceId, batch.seq);
-      if (existing.ok && !this.tooLate(spaceId, batch.deviceId, batch.seq, existing.space)) return fail('conflict', 'A batch with this number already exists.');
+      // One of ours from before files named their space gives way only to the engine putting it right (mend), never to a new change.
+      if (existing.ok && !(existing.space === 'unsaid' && batch.mends) && !this.tooLate(spaceId, batch.deviceId, batch.seq, existing.space)) return fail('conflict', 'A batch with this number already exists.');
       await this.fs.mkdirs(`${dir}/rejected`);
       await this.fs.move(`${dir}/${name}`, `${dir}/rejected/${name}.${Date.now()}`);
       if (!(await this.fs.writeNew(`${dir}/${name}`, body))) return fail('conflict', 'A batch with this number already exists.');
