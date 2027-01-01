@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Update my website** (1 January 2027)
+- It has now been run on a real Cloudflare account.
+- If Cloudflare doesn't answer, it sends the files once more, then stops and says so. It used to wait for ever.
+- It notices a colleague's update when you come back to the screen, not only when you open it.
+- If its own update went live but the answer was lost, it no longer says somebody else may have done it.
+
 **Orders cancelled while they're being picked** (1 January 2027)
 - A picking round now says to put back everything already on the trolley for an order that's been cancelled. It only mentioned the line being picked at the time.
 - Cancelling an order lists what's already been picked.
