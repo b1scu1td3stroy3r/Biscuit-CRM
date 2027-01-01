@@ -419,10 +419,13 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 ```bash
 git clone https://github.com/b1scu1td3stroy3r/Biscuit-CRM.git
 cd Biscuit-CRM
-npm install
-cp .env.example .env.local   # then add your own keys
+npm ci
 npm run dev
 ```
+
+You don't need any keys to try it: choose **Look around with sample data**. To work on sign-in or another service, copy `.env.example` to `.env.local` and add your own.
+
+**Want to help?** [CONTRIBUTING.md](CONTRIBUTING.md) covers getting it running, checking a change and sending it in.
 
 Run the tests with `npm test`, and `npm run typecheck` for types. For the browser tests, run `npx playwright install chromium` once, then `BISCUIT_BUILD=local npm run build && npm run test:browser`. `tests/realServer.test.ts` runs only when `REAL_DAV_URL` points at a real WebDAV server.
 

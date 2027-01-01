@@ -28,3 +28,6 @@ public/biscuit-quick-actions.zip
 # What the browser tests leave behind
 test-results/
 playwright-report/
+
+# Written by `next dev` for AI tools each time it runs
+/AGENTS.md
