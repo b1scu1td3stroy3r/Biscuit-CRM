@@ -11,14 +11,15 @@ let dir = '';
 afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); dir = ''; });
 
 /** Runs the set-up script against a wrangler.toml, with a stand-in for npx so nothing reaches Cloudflare. */
-function setUp(toml: string, worker = 'webhook-relay', keyFile = 'biscuit-relay-keys.txt', npx = 'cat > /dev/null', input = '') {
+function setUp(toml: string, worker = 'webhook-relay', keyFile = 'biscuit-relay-keys.txt', npx = 'cat > /dev/null', input = '', node = 'v24.1.0') {
   dir = mkdtempSync(join(tmpdir(), 'relay-'));
   const bin = join(dir, 'bin');
   mkdirSync(bin);
   writeFileSync(join(bin, 'npx'), `#!/bin/sh\n${npx}\n`);
-  chmodSync(join(bin, 'npx'), 0o755);
+  writeFileSync(join(bin, 'node'), node ? `#!/bin/sh\necho ${node}\n` : '#!/bin/sh\nexit 127\n');
+  for (const f of ['npx', 'node']) chmodSync(join(bin, f), 0o755);
   mkdirSync(join(dir, worker));
-  copyFileSync(join(WORKERS, 'logs-off.sh'), join(dir, 'logs-off.sh'));
+  for (const f of ['logs-off.sh', 'put-secret.sh']) copyFileSync(join(WORKERS, f), join(dir, f));
   copyFileSync(join(WORKERS, worker, 'set-keys.sh'), join(dir, worker, 'set-keys.sh'));
   writeFileSync(join(dir, worker, 'wrangler.toml'), toml);
   const r = spawnSync('bash', [join(dir, worker, 'set-keys.sh')], { env: { ...process.env, HOME: dir, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', input });
@@ -82,5 +83,21 @@ describe('setting up a website', () => {
       const r = site(toml, input, npx); expect([r.ok, r.keys], r.out).toEqual([false, false]); expect(r.out).not.toBe('');
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe.each([['webhook-relay', 'biscuit-relay-keys.txt', ''], ['customer-portal', 'biscuit-portal-key.txt', ''], ['members-area', 'biscuit-members-key.txt', ''], ['website', 'biscuit-website-key.txt', `${'ab'.repeat(16)}\nKEY-MARKER\n`]])('when %s can’t be set up', (worker, key, input) => {
+  const TOML = readFileSync(join(WORKERS, worker, 'wrangler.toml.example'), 'utf8');
+  it('says Node.js is too old or missing, before it makes anything', () => {
+    for (const [v, has] of [['v20.19.2', 'this computer has v20.19.2'], ['', 'this computer has none']]) {
+      const r = setUp(TOML, worker, key, 'touch "$HOME/ran"', input, v);
+      expect([r.ok, r.keys, existsSync(join(dir, 'ran'))]).toEqual([false, false, false]); expect(r.out).toContain('Node.js 22 or later'); expect(r.out).toContain(has);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('gives Cloudflare’s own reason, and not the secret', () => {
+    const r = setUp(TOML, worker, key, 's=$(cat); echo "You need to log in. Sent: $s" >&2; echo "$s" > "$HOME/sent"; exit 1', input);
+    expect(r.ok).toBe(false); expect(r.out).toContain('You need to log in. Sent: (hidden)');
+    expect(r.out).not.toContain(readFileSync(join(dir, 'sent'), 'utf8').trim());
   });
 });

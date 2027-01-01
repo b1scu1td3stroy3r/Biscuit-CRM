@@ -130,7 +130,8 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
   };
 
   const cancel = async (o: DispatchOrder) => {
-    if (!confirm(`Cancel ${o.orderNumber}? Its reserved stock goes back on the shelf.`)) return;
+    const got = o.items.filter((i) => i.status === "Picked" || i.status === "Packaged");
+    if (!confirm(`Cancel ${o.orderNumber}? Its reserved stock can be sold to somebody else.${got.length ? `\n\nThese have already been picked, so put them back:\n• ${got.map((i) => `${i.quantity} × ${i.name}`).join("\n• ")}` : ""}`)) return;
     try {
       await cancelOrder(o.id);
     } catch (err: any) {
