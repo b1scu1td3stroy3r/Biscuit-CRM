@@ -60,7 +60,10 @@ Your website can run on your own free Cloudflare account, and Biscuit CRM can up
 - **Biscuit CRM never has your Cloudflare key.** It has a publishing token, which can change the website and nothing else.
 - News and jobs still wait until someone presses it. It doesn't update by itself.
 
-It hasn't been run on a real Cloudflare account yet.
+- **If it doesn't get an answer,** it tries once more, then stops and says so. Press it again: it carries on from where it got to.
+- For a few seconds after an update, some visitors may still get the old page, or miss a new picture.
+
+It was run on a real Cloudflare account on 1 January 2027, with a made-up business. An update took 6 to 12 seconds, and up to ten new pictures went at once. It hasn't been used by a real business yet.
 
 ## Or upload it yourself
 

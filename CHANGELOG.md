@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Update my website** (1 January 2027)
+- It has now been run on a real Cloudflare account.
+- If Cloudflare doesn't answer, it sends the files once more, then stops and says so. It used to wait for ever.
+- It notices a colleague's update when you come back to the screen, not only when you open it.
+- If its own update went live but the answer was lost, it no longer says somebody else may have done it.
+
 **What applies in your country, and no more** (1 January 2027)
 - A company outside the UK no longer sees HMRC, Companies House, CIS, Gift Aid, Bacs, UK employment law or the UK-law training courses. ([guide](docs/countries.md#what-youre-shown))
 - **Mileage was wrong outside the UK.** Journeys were priced at HMRC's pence as if they were your own cents. Mileage is now only for UK companies. If you claimed any elsewhere, check them.
