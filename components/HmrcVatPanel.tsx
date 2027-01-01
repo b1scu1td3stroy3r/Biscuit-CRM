@@ -157,6 +157,8 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
       setNotice({ kind: 'ok', text: `Return for ${ukDate(saved.periodStart)} to ${ukDate(saved.periodEnd)} received by HMRC. Reference ${receipt.formBundleNumber}.` });
     });
 
+  if (!status?.filing) return null; // switched off: VatNextSteps says how to send it instead
+
   const vrnOk = /^\d{9}$/.test(vrn.replace(/\s+/g, '').replace(/^GB/i, ''));
 
   return (

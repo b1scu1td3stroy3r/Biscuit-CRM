@@ -1,3 +1,5 @@
+> **January 2027:** sending returns straight to HMRC is switched off on biscuitcrm.app. This only applies to a copy you run yourself with `HMRC_FILING=on`. To send and pay a return, see [hmrc-vat.md](hmrc-vat.md#sending-and-paying-it).
+
 # Filing VAT with your own HMRC application
 
 Biscuit CRM's own HMRC application only reaches HMRC's **sandbox** (test service). To file real VAT returns through Biscuit CRM, your business registers its own application with HMRC and adds it in Biscuit CRM. HMRC calls this an in-house application: software a business uses to submit its own returns.

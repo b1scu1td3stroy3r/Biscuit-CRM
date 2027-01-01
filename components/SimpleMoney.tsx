@@ -32,7 +32,7 @@ const MORE: [MoneyScreen, string, string][] = [
   ['cis', 'Subcontractors and CIS', 'For building work: tax held back from subcontractors, or from you.'],
   ['budgets', 'Budgets', 'What you planned to earn and spend, and what happened.'],
   ['credit_control', 'Refunds and credit', 'Credit notes, refunds and customers on hold.'],
-  ['tax_hmrc', 'VAT and HMRC', 'Work out and send VAT returns, if you’re registered.'],
+  ['tax_hmrc', 'VAT and HMRC', 'Work out your VAT return, ready to send and pay, if you’re registered.'],
   ['tax_rates', 'Tax rates', 'The tax you add to sales, and what you’ve charged and paid.'],
   ['income_tax', 'Income Tax for sole traders', 'Your totals for HMRC each quarter, ready for the software that sends them.'],
   ['accountant', 'For your accountant', 'Send them the books to look at, and see what they ask.'],

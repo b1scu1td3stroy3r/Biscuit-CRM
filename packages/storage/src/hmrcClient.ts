@@ -56,6 +56,8 @@ export function collectClientFraudHeaders(userId: string): Record<string, string
 }
 
 export interface HmrcStatus {
+  /** Whether this server lets returns be sent at all. */
+  filing?: boolean;
   configured: boolean;
   connected: boolean;
   sandbox: boolean;

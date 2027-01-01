@@ -23,6 +23,7 @@ const b64url = (b: Buffer) => b.toString('base64').replace(/\+/g, '-').replace(/
 
 beforeEach(() => {
   vi.stubEnv('HMRC_CLIENT_ID', 'hmrc-client');
+  vi.stubEnv('HMRC_FILING', 'on');
   vi.stubEnv('HMRC_CLIENT_SECRET', 'hmrc-secret');
   vi.stubEnv('HMRC_API_BASE', SANDBOX);
   vi.stubEnv('NEXT_PUBLIC_APP_URL', APP);

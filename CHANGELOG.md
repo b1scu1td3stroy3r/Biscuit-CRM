@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**VAT returns: send them with other software, then pay** (1 January 2027)
+- **Biscuit CRM no longer offers to send VAT returns to HMRC.** HMRC has to approve software first, and wants a registered business behind it. It never sent a real one. It still works out the nine boxes, and no figures have changed.
+- **Download for bridging software** makes a spreadsheet of them, in the same cells every quarter. ([guide](docs/hmrc-vat.md#sending-and-paying-it))
+- It shows what to pay, when it's usually due and the reference to use, with a link to pay on GOV.UK.
+- If you run your own copy with your own HMRC application, set `HMRC_FILING=on` to keep sending returns from it.
+
 **After a scam call** (31 December 2026)
 - Once you've hung up, it helps you report it: what to do first, who to tell, and a report to copy or download. You send it yourself: Report Fraud has no published way for software to do it.
 - If the number belongs to one of your customers, it says to ring them instead of reporting their number, which may have been faked.

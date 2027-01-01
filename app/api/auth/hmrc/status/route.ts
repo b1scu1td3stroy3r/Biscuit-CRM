@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { HMRC_AT_COOKIE, HMRC_RT_COOKIE } from '../../../../../lib/hmrcAuth';
-import { appFor, describeApp } from '../../../../../lib/hmrcApp';
+import { appFor, describeApp, filingOn } from '../../../../../lib/hmrcApp';
 import { reply } from '../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
@@ -10,5 +10,5 @@ export const runtime = 'nodejs';
 export async function GET(req: NextRequest) {
   const app = appFor(req);
   const connected = Boolean(req.cookies.get(HMRC_RT_COOKIE)?.value || req.cookies.get(HMRC_AT_COOKIE)?.value);
-  return reply({ configured: Boolean(app), connected, sandbox: app?.env !== 'production', app: describeApp(app) }, 200);
+  return reply({ filing: filingOn(), configured: Boolean(app), connected: connected && filingOn(), sandbox: app?.env !== 'production', app: describeApp(app) }, 200);
 }
