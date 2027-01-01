@@ -25,8 +25,8 @@ This folder holds the guides for Biscuit CRM: what each part of the app does, ho
 - [Foreign bills](foreign-bills.md) — bills in other currencies.
 - [Home currency](home-currency.md) — keeping the books in another currency.
 - [Month-end](month-end.md) — the month-end check.
-- [HMRC VAT](hmrc-vat.md) — VAT returns through HMRC.
-- [HMRC production](hmrc-production.md) — moving HMRC access to production.
+- [HMRC VAT](hmrc-vat.md) — working out the VAT figures (the app does not send the return to HMRC).
+- [HMRC production](hmrc-production.md) — HMRC production access, switched off for now and kept in case of applying later.
 - [HMRC own credentials](hmrc-own-credentials.md) — using your own HMRC credentials.
 - [Income tax](income-tax.md) — income tax figures.
 - [Tax rates](tax-rates.md) — setting your own tax rates.
@@ -50,13 +50,12 @@ This folder holds the guides for Biscuit CRM: what each part of the app does, ho
 - [Loyalty](loyalty.md) — rewarding repeat customers.
 - [Subscriptions for people](subscriptions-for-people.md) — regular payments from customers.
 - [Competitors and referrals](competitors-and-referrals.md) — tracking competitors and who referred whom.
-- [Lead sharing](lead-sharing.md) — sharing leads with partners.
+- [Lead sharing](lead-sharing.md) — sharing new leads out among your own team.
 - [Finding businesses](finding-businesses.md) — finding new businesses to approach.
 - [Territories](territories.md) — dividing customers by area.
 - [Events](events.md) — running events for customers.
 - [Courses for customers](courses-for-customers.md) — courses you offer to customers.
 - [Customer courses](customer-courses.md) — the design of customer courses.
-- [Courses](courses.md) — courses in general.
 - [Ticket targets](ticket-targets.md) — targets for support tickets.
 
 ## Marketing and website
@@ -73,6 +72,7 @@ This folder holds the guides for Biscuit CRM: what each part of the app does, ho
 - [HR leave](hr-leave.md) — booking and approving leave.
 - [Starters and leavers](starters-leavers.md) — people joining and leaving.
 - [Recruitment](recruitment.md) — hiring new people.
+- [Courses](courses.md) — staff training courses.
 - [Planned jobs and benefits](planned-jobs-and-benefits.md) — planned jobs and staff benefits.
 - [Staff surveys](staff-surveys.md) — staff surveys without names.
 - [Team forms](team-forms.md) — forms for the team to fill in.
@@ -87,7 +87,6 @@ This folder holds the guides for Biscuit CRM: what each part of the app does, ho
 ## Stock, making and delivery
 
 - [Stock](stock.md) — stock levels.
-- [Inventory](inventory.md) — what is stored where.
 - [Warehouse](warehouse.md) — warehouse working.
 - [Making](making.md) — making products.
 - [Quality](quality.md) — quality checks.
@@ -105,7 +104,6 @@ This folder holds the guides for Biscuit CRM: what each part of the app does, ho
 - [Head office](head-office.md) — several companies' figures together.
 - [Groups and bigger companies](groups-and-bigger-companies.md) — design for groups and bigger companies.
 - [Countries](countries.md) — which country a company is in.
-- [Migration](migration.md) — moving your data in.
 - [Moving from Xero or QuickBooks](moving-from-xero-quickbooks.md) — switching from Xero or QuickBooks.
 - [IT register](it-register.md) — keeping a register of IT kit and services.
 - [Scam protection](scam-protection.md) — protecting against scams.
@@ -123,10 +121,12 @@ This folder holds the guides for Biscuit CRM: what each part of the app does, ho
 - [Webhooks](webhooks.md) — sending events to other systems.
 - [App builder](app-builder.md) — building apps of your own.
 - [Private apps](private-apps.md) — private apps for your business.
+- [Inventory](inventory.md) — where the app keeps its data.
+- [Migration](migration.md) — how records are numbered inside the app.
 
 ## Plans
 
-These are plans for future work, not guides to things that exist today.
+These are mostly plans for future work, not guides to things that exist today — the folders plan is mostly built already.
 
 - [Branches plan](branches-plan.md) — plan for branches.
-- [Folders plan](folders-plan.md) — plan for folders.
+- [Folders plan](folders-plan.md) — plan for folders, mostly built already.
