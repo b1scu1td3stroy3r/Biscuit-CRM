@@ -6,7 +6,7 @@ export const metadata = pageMetadata('/privacy', 'Privacy Notice | Biscuit CRM',
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy notice" updated="1 January 2027">
+    <LegalPage title="Privacy notice" updated="2 January 2027">
       <p>
         Biscuit CRM is free, open-source business software, built so that your business&apos;s records are never kept by
         Biscuit CRM. This notice says what stays with you, what passes through Biscuit CRM&apos;s servers, and why.
@@ -141,7 +141,7 @@ export default function Privacy() {
       <h2>Your rights</h2>
       <ul>
         <li>Your records are yours to export, change or delete at any time: from Biscuit CRM, from your own storage, or by clearing your browser.</li>
-        <li>Signing out removes Biscuit CRM&apos;s cookies. Your records stay in the browser, hidden from anyone who signs in with a different account. On a shared computer, use Backups, then &quot;Remove my data from this computer&quot;. You can also remove Biscuit CRM&apos;s access in your Google, Microsoft or HMRC account settings.</li>
+        <li>Signing out removes Biscuit CRM&apos;s cookies. Your records stay in the browser, hidden from anyone who signs in with a different account. On a shared device, use Backups, then &quot;Remove my data from this device&quot;. You can also remove Biscuit CRM&apos;s access in your Google, Microsoft or HMRC account settings.</li>
         <li>For anything I hold, such as emails you&apos;ve sent, you can ask to see it, correct it, delete it, limit its use or have a copy to take elsewhere, and you can object to its use. Email <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. It&apos;s free, and I&apos;ll answer within one month.</li>
         <li>Nothing here makes automated decisions about you.</li>
       </ul>

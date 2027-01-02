@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { db } from '../packages/storage/src/db';
 import { HardDrive, ShieldCheck, Download, Cloud, RefreshCw, X, Check } from 'lucide-react';
 import {
+  backupLight,
   BACKUP_OFFER_EVENT,
   backupFile,
   BackupOffer,
@@ -39,6 +40,7 @@ import { folderBackupTarget } from '../packages/storage/src/sync/folderStore';
 import { loadTeamSyncSettings, runTeamSyncNow } from '../packages/storage/src/sync/teamSync';
 import { saveIdentity } from '../packages/storage/src/identity';
 import { forgetWorkspace } from '../packages/storage/src/workspace';
+import { isSample } from '../packages/storage/src/workspace';
 import { myCompanies } from '../packages/storage/src/companySwitch';
 import { loadWebDavConfig, savedServer, SERVER_READY_EVENT, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 
@@ -363,6 +365,8 @@ export default function AutoSnapshotEngine() {
   };
   const triggerDatabaseExport = () => downloadCopy().then(() => setShowPrompt(false)).catch((err) => setDriveMessage(err?.message || 'The file couldn’t be made.'));
 
+  // Read each time it's drawn: offers and verified backups both redraw it.
+  const light = backupLight();
   return (
     <>
       <div className="flex items-center gap-2">
@@ -372,8 +376,8 @@ export default function AutoSnapshotEngine() {
           title="Your backups, and getting your records back"
           className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-lg text-[11px] font-mono text-slate-300 transition"
         >
-          <HardDrive className={`w-3.5 h-3.5 ${isPersisted && !offers.length ? 'text-emerald-400' : 'text-amber-400'}`} />
-          <span>{offers.length ? 'Backups: restore?' : 'Backups'}</span>
+          <HardDrive className={`w-3.5 h-3.5 ${light === 'ok' ? 'text-emerald-400' : 'text-amber-400'}`} />
+          <span>{light === 'restore' ? 'Backups: restore?' : light === 'none' && !isSample() ? 'Backups: not yet' : 'Backups'}</span>
         </button>
       </div>
 
@@ -517,9 +521,9 @@ export default function AutoSnapshotEngine() {
                 <BackupEncryption hasGoogle={!!lastVerified.google || !!localStorage.getItem('biscuit_crm_drive_folder_id')} onBinReadable={handleBinReadable} />
 
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-slate-400 max-w-sm"><strong className="text-slate-200">Shared computer?</strong> Signing out hides your records from other accounts, but they stay in this browser. This backs them up, checks the backup, then deletes them here.</p>
+                  <p className="text-[11px] text-slate-400 max-w-sm"><strong className="text-slate-200">Shared device?</strong> Signing out hides your records from other accounts, but they stay in this browser. This backs them up, checks the backup, then deletes them here.</p>
                   <button type="button" onClick={handleRemoveMyData} disabled={driveBusy !== null} className="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10 disabled:opacity-50 text-[11px] font-bold">
-                    {driveBusy === 'remove' ? 'Backing up first…' : 'Remove my data from this computer'}
+                    {driveBusy === 'remove' ? 'Backing up first…' : 'Remove my data from this device'}
                   </button>
                 </div>
 

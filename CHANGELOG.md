@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Backups button** (2 January 2027)
+- **It could look green with nothing backed up.** It's now amber and says **Backups: not yet** until a backup's been made and checked. Found on a phone with no connection.
+- Backups, screen lock and working offline say "this device" instead of "this computer", now that Biscuit CRM can be installed on a phone.
+
 **Customer portal** (1 January 2027)
 - It's been run and attacked on a real Cloudflare account, with ordering and signing. Nothing got through, and nothing needed fixing. It stays experimental until somebody outside the project has tried. ([what was checked](README.md#capability-register))
 

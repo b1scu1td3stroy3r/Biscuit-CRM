@@ -448,6 +448,14 @@ export function newestVerifiedBackup(): VerifiedBackup | null {
   return all.sort((a, b) => b.verifiedAt.localeCompare(a.verifiedAt))[0] ?? null;
 }
 
+/**
+ * What the Backups button says. 'ok' only once a backup made here has been read back and
+ * checked. With no connection it can't look for one to restore, so finding none proves nothing.
+ */
+export function backupLight(): 'restore' | 'none' | 'ok' {
+  return backupOffers().length ? 'restore' : newestVerifiedBackup() ? 'ok' : 'none';
+}
+
 /** After choosing a different folder or server: nothing has been backed up there yet. */
 export function forgetLastVerified(provider: BackupProvider) {
   if (getLastVerifiedBackup(provider)) for (const p of [provider, 'microsoft'] as const) {

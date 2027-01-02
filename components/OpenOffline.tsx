@@ -31,17 +31,17 @@ export default function OpenOffline() {
   const day = (t: number) => ukDate(dayHere(t));
   const says = {
     cant: 'This browser can’t open Biscuit CRM with no connection. Private windows can’t either.',
-    off: 'Turned off on this computer.',
+    off: 'Turned off on this device.',
     none: 'Not ready yet. It saves what it needs a few seconds after Biscuit CRM opens.',
     saving: 'Getting ready. This takes a few seconds.',
     ready: s.at === 'ready' ? `Ready. Saved on ${day(s.when)}.` : '',
-    failed: s.at === 'failed' && s.when ? `Ready, with the version from ${day(s.when)}. The newest couldn’t be saved, so it’ll try again.` : 'It couldn’t be saved, so it’ll try again. This computer may be short of space.',
+    failed: s.at === 'failed' && s.when ? `Ready, with the version from ${day(s.when)}. The newest couldn’t be saved, so it’ll try again.` : 'It couldn’t be saved, so it’ll try again. This device may be short of space.',
   }[s.at];
   return (
     <section aria-label="Opening with no connection" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <h4 className="text-xs font-bold text-slate-100">Opening with no connection</h4>
       <p role="status" className="text-xs text-slate-300">{says}</p>
-      <p className="text-[11px] text-slate-400">Your records are on this computer already. This keeps Biscuit CRM itself here too, so it opens when the internet’s down. Emails, sharing with your team and online backups wait until you’re back.</p>
+      <p className="text-[11px] text-slate-400">Your records are on this device already. This keeps Biscuit CRM itself here too, so it opens when the internet’s down. Emails, sharing with your team and online backups wait until you’re back.</p>
       {s.at !== 'cant' && <button type="button" disabled={busy} onClick={() => turn(s.at === 'off')} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50">{s.at === 'off' ? 'Turn it on' : 'Turn it off'}</button>}
     </section>
   );

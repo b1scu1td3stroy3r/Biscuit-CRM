@@ -8,6 +8,7 @@ import {
   forgetLastVerified,
   getLastVerifiedBackup,
   newestVerifiedBackup,
+  backupLight,
   backupTo,
   backupOffers,
   backupsToBin,
@@ -369,6 +370,15 @@ describe('last verified backup, per place', () => {
     expect(newestVerifiedBackup()?.fileId).toBe('folder');
     forgetLastVerified('folder');
     expect(newestVerifiedBackup()).toBeNull();
+  });
+
+  it('the Backups button is only green once a backup has been checked', async () => {
+    await seed();
+    expect(backupLight()).toBe('none');
+    await backupTo(oneDriveTarget('ms-token', fakeOneDrive().fetchImpl));
+    expect(backupLight()).toBe('ok');
+    forgetLastVerified('microsoft');
+    expect(backupLight()).toBe('none');
   });
 
   it('forgets only the place that changed', () => {

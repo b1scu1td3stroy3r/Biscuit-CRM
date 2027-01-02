@@ -360,7 +360,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 
 - Clearing your browser deletes anything not in a backup, a synced space or an export. An empty browser never overwrites a good backup; a new browser offers to restore first.
 - Roles inside Biscuit CRM shape the screens; access to shared data is decided by Google Drive or SharePoint sharing, or the folder's or server's permissions, which Biscuit CRM can't override. Everyone who can open a space can read everything in it, except private channels, [locked details](docs/field-permissions.md) and [private apps](docs/private-apps.md).
-- Each account signed in on a browser gets its own workspace, checked before anything loads. "Remove my data from this computer" deletes it after a checked backup.
+- Each account signed in on a browser gets its own workspace, checked before anything loads. "Remove my data from this device" deletes it after a checked backup.
 - You can run [more than one company](docs/several-companies.md) in one browser. Each has its own database, settings and backups.
 - Set up one business, then [reuse its forms, pages and settings](docs/set-ups.md) for the next, in that one's name and colour. Customers and money stay behind. *Experimental.*
 - Read the [privacy notice](https://biscuitcrm.app/privacy) and [terms](https://biscuitcrm.app/terms).

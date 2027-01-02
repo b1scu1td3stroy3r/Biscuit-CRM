@@ -32,8 +32,8 @@ export default function AppLockSettings() {
   const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100';
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3" aria-labelledby="lock-h">
-      <h3 id="lock-h" className="text-sm font-bold text-slate-100 flex items-center gap-2"><Lock className="w-4 h-4 text-amber-400" /> Screen lock on this computer</h3>
-      <p className="text-[11px] text-slate-400">Stops someone using Biscuit CRM on a computer you’ve walked away from. It doesn’t encrypt what’s kept in this browser, so on a shared computer also use Remove my data from this computer (above) when you’re done.</p>
+      <h3 id="lock-h" className="text-sm font-bold text-slate-100 flex items-center gap-2"><Lock className="w-4 h-4 text-amber-400" /> Screen lock on this device</h3>
+      <p className="text-[11px] text-slate-400">Stops someone using Biscuit CRM on a device you’ve walked away from. It doesn’t encrypt what’s kept in this browser, so on a shared device also use Remove my data from this device (above) when you’re done.</p>
       <div className="grid sm:grid-cols-2 gap-3">
         <label className="text-[11px] font-semibold text-slate-400">After no activity for
           <select value={s.idleMinutes} onChange={(e) => setS({ ...s, idleMinutes: Number(e.target.value) })} className={`${input} mt-1`}>

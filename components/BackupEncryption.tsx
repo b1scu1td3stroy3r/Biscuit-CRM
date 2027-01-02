@@ -126,7 +126,7 @@ export default function BackupEncryption({ hasGoogle, onBinReadable }: { hasGoog
         <div className="space-y-3">
           <p><strong className="text-slate-100">2 of 3.</strong> This recovery key opens your backups if you forget the passphrase. It’s only shown now.</p>
           <p className="flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><span data-testid="recovery-key" className="select-all break-words font-mono text-sm text-amber-100">{made.recovery}</span></p>
-          <p>Write it down or print it, and keep it away from this computer. Don’t put it in the same Drive or folder as the backups: anyone who has it can open them.</p>
+          <p>Write it down or print it, and keep it away from this device. Don’t put it in the same Drive or folder as the backups: anyone who has it can open them.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={download} className={plain}>Download to print</button>
             <button type="button" onClick={() => { setSay(null); setStep('prove'); }} className={main}>I’ve saved it</button>
