@@ -10,6 +10,8 @@
 **Warehouse and invoices** (2 January 2027)
 - **Scanning something new:** you can add it as a new item there and then, with the barcode filled in. With no stock yet, there was nothing to choose and no way on. ([guide](docs/warehouse.md#scanning))
 - **Issue** asks for your business name first, as **Send** always has. An invoice could go out from "Your business".
+- **Warehouse:** you can count an item that has none in stock, or that isn't on a shelf yet. Before, there was no way to say how many there were.
+- **Customers:** somebody you've invoiced no longer says "Not bought yet".
 
 **Customer portal** (1 January 2027)
 - It's been run and attacked on a real Cloudflare account, with ordering and signing. Nothing got through, and nothing needed fixing. It stays experimental until somebody outside the project has tried. ([what was checked](README.md#capability-register))

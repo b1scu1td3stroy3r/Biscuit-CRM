@@ -42,7 +42,7 @@ const LEADS = new Set(['Prospect', 'Lead', 'Callback']);
 
 /** Customers with what they owe, those who owe the most overdue first, then by name. */
 export function customerRows(contacts: Contact[], invoices: Invoice[], today: string, search = '', filter: CustomerFilter = 'all'): CustomerRow[] {
-  const open = invoices.filter(isOpen);
+  const open = invoices.filter(isOpen), sold = invoices.filter((i) => i.status !== 'draft' && i.status !== 'void');
   const q = search.trim().toLowerCase();
   return contacts
     .filter((c) => !c.isDeleted)
@@ -50,7 +50,8 @@ export function customerRows(contacts: Contact[], invoices: Invoice[], today: st
       const mine = open.filter((i) => belongsTo(i, contact as any));
       return {
         contact, name: contact.company || contact.name, person: contact.company ? contact.name : '',
-        lead: LEADS.has(contact.stage), owed: agedDebtors(mine, today).total, overdue: mine.some((i) => daysOverdue(i, today) > 0),
+        // Their stage can lag behind: somebody who's been invoiced has bought something.
+        lead: LEADS.has(contact.stage) && !sold.some((i) => belongsTo(i, contact as any)), owed: agedDebtors(mine, today).total, overdue: mine.some((i) => daysOverdue(i, today) > 0),
       };
     })
     .filter((r) => (filter === 'leads' ? r.lead : filter === 'customers' ? !r.lead : filter === 'owing' ? r.owed > 0 : true))
