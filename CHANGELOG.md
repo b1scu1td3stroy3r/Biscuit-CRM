@@ -6,6 +6,7 @@
 - **Books in a folder of their own, on SharePoint:** it always warned that anyone in the organisation could open the folder, even when they couldn't, and nothing made the warning go. It now only warns about links that let somebody in. The steps to follow in SharePoint match Microsoft's new screen.
 - **Courses for customers:** someone let in until 2 January was told 3 January on their own page. Both now say 2 January. Deploy your members' area again to get this.
 - **Automatic replies in live chat** offer an article when a short question matches its words but not its title, such as "what's the deposit". It used to pass those straight to a person. Deploy your relay again to get this.
+- **Team sync on SharePoint:** if someone was taken off the site and then given just the team's folder, without reloading, colleagues' changes could take up to 10 minutes to reach them.
 - Team sync no longer lists Gift Aid claims for a company outside the UK.
 
 **Backups button** (2 January 2027)
