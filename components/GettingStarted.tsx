@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, X } from 'lucide-react';
 import { liveQuery } from 'dexie';
 import { db } from '../packages/storage/src/db';
-import { BUSINESS_DETAILS_EVENT, loadInvoiceSettings, saveSettingsForm, InvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { BUSINESS_DETAILS_EVENT, hasDetails, loadInvoiceSettings, InvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import { mailStatus, MailStatus } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
@@ -15,9 +15,7 @@ import type { Identity } from '../packages/storage/src/identity';
 import { loadLock } from '../lib/appLock';
 import { SetPasscode } from './PasscodeCard';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
-import { WhereWeAre } from './CountryPicker';
-import { country, here } from '../packages/storage/src/country';
-import { NO_TAX, ukTax } from '../packages/storage/src/homeCurrency';
+import BusinessDetails from './BusinessDetails';
 
 const KEY = 'biscuit_setup';
 type Skips = Partial<Record<'data' | 'team' | 'mail' | 'passcode', true>>;
@@ -42,8 +40,6 @@ export default function GettingStarted({ identity, onOpen }: Props) {
     });
     return () => sub.unsubscribe();
   }, []);
-  const [form, setForm] = useState({ name: '', address: '', vatNumber: '', sortCode: '', accountNumber: '' });
-
   const open = useRef(false);
   useEffect(() => { open.current = editing; }, [editing]);
 
@@ -52,7 +48,6 @@ export default function GettingStarted({ identity, onOpen }: Props) {
     setState({ dismissed: !!saved?.dismissed, skipped: saved?.skipped || {} });
     const s = await loadInvoiceSettings();
     setSettings(s);
-    setForm({ name: s.company.name || '', address: s.company.address || '', vatNumber: s.company.vatNumber || '', sortCode: s.company.sortCode || '', accountNumber: s.company.accountNumber || '' });
     setBackedUp(!!newestVerifiedBackup());
     mailStatus().then(setMail).catch(() => {});
   }, []);
@@ -84,8 +79,8 @@ export default function GettingStarted({ identity, onOpen }: Props) {
     {
       id: 'business',
       title: 'Your business details',
-      text: 'Name, address and bank details. They go on your invoices.',
-      done: !!(settings.company.name && settings.company.address),
+      text: 'Name, address and bank details. They go on your quotes and invoices, so you’ll need them first.',
+      done: hasDetails(settings.company),
       go: 'Add them', onGo: () => setEditing(true),
     },
     {
@@ -166,33 +161,7 @@ export default function GettingStarted({ identity, onOpen }: Props) {
       </ol>
 
       {locking && <div className="fixed inset-0 z-50 overflow-y-auto"><SetPasscode onDone={() => { setLocking(false); refresh(); }} /></div>}
-      {editing && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center p-4" role="dialog" aria-modal="true" aria-label="Business details">
-          <form
-            className="w-full max-w-md mt-16 rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-3"
-            onSubmit={async e => {
-              e.preventDefault();
-              if (!form.name.trim()) return;
-              const next = { ...settings, company: { ...settings.company, ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) } };
-              await saveSettingsForm(next, settings);
-              setEditing(false);
-              refresh();
-            }}
-          >
-            <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white">Your business</h3><button type="button" onClick={() => setEditing(false)} aria-label="Close"><X className="w-4 h-4 text-slate-400" /></button></div>
-            <WhereWeAre />
-            {([['name', 'Business name'], ['address', 'Address'], ['vatNumber', `${here().taxNumber ?? ''} (leave empty if you’re not registered)`], ['sortCode', here().bankCode ?? ''], ['accountNumber', 'Account number']] as const).filter(([k]) => (k === 'vatNumber' ? ukTax() || (country() !== 'GB' && country() !== 'XX' && !!here().taxNumber) : k === 'sortCode' ? country() !== 'XX' && here().bankCode : k === 'accountNumber' ? country() !== 'XX' && !here().ibanOnly : true)).map(([k, label]) => (
-              <label key={k} className="block space-y-1 text-[11px] text-slate-400">{label}
-                {k === 'address'
-                  ? <textarea rows={2} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200" value={form[k]} placeholder={here().addressExample} onChange={e => setForm({ ...form, [k]: e.target.value })} />
-                  : <input className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200" value={form[k]} required={k === 'name'} onChange={e => setForm({ ...form, [k]: e.target.value })} />}
-              </label>
-            ))}
-            <p className="text-[10px] text-slate-500">You can change these any time in Finance → Invoices → Invoice settings. {ukTax() ? 'Without a VAT number, new invoices start with no VAT.' : `${country() === 'XX' || here().ibanOnly ? 'Add your IBAN there too. ' : ''}${NO_TAX}`}</p>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditing(false)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs">Cancel</button><button className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">Save</button></div>
-          </form>
-        </div>
-      )}
+      {editing && <BusinessDetails settings={settings} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh(); }} />}
     </section>
   );
 }

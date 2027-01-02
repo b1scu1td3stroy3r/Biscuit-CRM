@@ -19,7 +19,7 @@ import {
   invoiceGaps, lateInvoiceNote, reminderDue, reminderEmail, startingVat, ukDate, vatProblem,
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
-import { InvoiceSettings, fetchHomeRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
+import { InvoiceSettings, fetchHomeRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT, hasDetails } from '../packages/storage/src/invoiceSettings';
 import { downloadPdf } from '../packages/storage/src/sendDocument';
 import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
@@ -39,6 +39,8 @@ import LongList from './LongList';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { NO_TAX, RATE_FROM, home, homeUnit, isHome, booksInPounds, takesCards, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
+import { isSample } from '../packages/storage/src/workspace';
+import BusinessDetails from './BusinessDetails';
 
 const today = () => dayHere();
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -104,6 +106,12 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const [checking, setChecking] = useState<{ order: OrderToInvoice; found: Invoice[] } | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  /** What to carry on with once the business's details are in. */
+  const [needs, setNeeds] = useState<{ then: (s: InvoiceSettings) => void } | null>(null);
+  const withDetails = (then: (s: InvoiceSettings) => void) => {
+    if (!settings) return;
+    if (hasDetails(settings.company)) then(settings); else setNeeds({ then });
+  };
   const [showWays, setShowWays] = useState(false);
   const [filter, setFilter] = useState<'open' | 'overdue' | 'draft' | 'paid' | 'all'>('open');
   const [search, setSearch] = useState('');
@@ -127,7 +135,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   };
   useEffect(() => {
     if (!startNew || !settings || !invoices) return;
-    setEditing(blank(settings, startNew.for));
+    const who = startNew.for;
+    withDetails((s) => setEditing(blank(s, who)));
     onStarted?.();
   }, [startNew, settings, invoices]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -164,8 +173,9 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
 
   const draftOrder = async (o: OrderToInvoice) => {
     const c = contacts.find(x => x.id === o.contactId);
-    const terms = settings?.termsDays;
-    try { setEditing(await invoiceOrder(o.id, c && terms != null ? termsFor(c, terms) : terms)); } catch (err) { say('error', err instanceof Error ? err.message : String(err)); }
+    withDetails(async ({ termsDays }) => {
+      try { setEditing(await invoiceOrder(o.id, c ? termsFor(c, termsDays) : termsDays)); } catch (err) { say('error', err instanceof Error ? err.message : String(err)); }
+    });
   };
 
   const saveDraft = async (inv: Invoice) => {
@@ -180,17 +190,16 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     onContactUpdated();
   };
 
-  /** Without a name, the customer's copy would say it's from "Your business". */
-  const named = () => {
-    if (settings?.company.name?.trim()) return true;
-    setShowSettings(true);
-    say('error', 'Add your business name and bank details first: they go on the invoice.');
+  /** A draft can come from a quote, a job or an older version, so this is checked again before it goes out. */
+  const named = (press: string) => {
+    if (hasDetails(settings?.company)) return true;
+    withDetails(() => say('ok', `Saved. Check the invoice, then press ${press} again.`));
     return false;
   };
 
   const handleIssue = async (inv: Invoice): Promise<Invoice | null> => {
     if (!settings) return null;
-    if (!named()) return null;
+    if (!named('Issue')) return null;
     const c = contactFor(inv);
     if (c) {
       const gbp = invoiceTotals(inv).gross * (inv.fxRate || 1);
@@ -209,8 +218,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   };
 
   const handlePdf = async (inv: Invoice) => {
-    if (!settings) return;
-    downloadPdf(await invoicePdf(inv, settings.company), invoiceFileName(inv, settings.company));
+    withDetails(async (s) => downloadPdf(await invoicePdf(inv, s.company, { sample: isSample() }), invoiceFileName(inv, s.company)));
   };
 
   /** Records anything customers have paid by card or PayPal link. Asked for whenever Invoices opens with either connected. */
@@ -263,7 +271,9 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const billTime = async (contactId: number) => {
     const c = contacts.find((x) => x.id === contactId);
     if (!c || !settings) return;
-    try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company, c) })); } catch (e: any) { say('error', e.message); }
+    withDetails(async (s) => {
+      try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, s.termsDays), vatCode: startingVat(s.company, c) })); } catch (e: any) { say('error', e.message); }
+    });
   };
 
   const billJob = async (id: string) => {
@@ -271,12 +281,14 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     const c = j && contacts.find((x) => x.id === j.contactId);
     if (!j || !settings) return;
     if (!c) return say('error', `${j.customerName} isn’t in your customers any more, so add them again first.`);
-    try { setEditing(await draftFromJob(id, c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company, c) })); } catch (e: any) { say('error', e.message); }
+    withDetails(async (s) => {
+      try { setEditing(await draftFromJob(id, c, { termsDays: termsFor(c, s.termsDays), vatCode: startingVat(s.company, c) })); } catch (e: any) { say('error', e.message); }
+    });
   };
 
   const handleSend = async (inv: Invoice) => {
     if (!settings) return;
-    if (!named()) return;
+    if (!named('Send')) return;
     setBusy(inv.id);
     try {
       let ready = inv;
@@ -285,7 +297,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         if (!issued) return;
         ready = issued;
       }
-      const pdf = await invoicePdf(ready, settings.company);
+      const pdf = await invoicePdf(ready, settings.company, { sample: isSample() });
       const email = invoiceEmail(ready, settings.company);
       if (!mail.canSend) {
         downloadPdf(pdf, invoiceFileName(ready, settings.company));
@@ -314,7 +326,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     try {
       const email = reminderEmail(inv, stage, settings.company, t);
       if (!mail.canSend) window.location.href = mailtoLink({ to: [inv.customerEmail], ...email });
-      else await sendMail({ to: [inv.customerEmail], ...email, attachments: [{ filename: invoiceFileName(inv, settings.company), contentType: 'application/pdf', data: await invoicePdf(inv, settings.company) }] });
+      else await sendMail({ to: [inv.customerEmail], ...email, attachments: [{ filename: invoiceFileName(inv, settings.company), contentType: 'application/pdf', data: await invoicePdf(inv, settings.company, { sample: isSample() }) }] });
     } catch (e) {
       await releaseReminder(claim);
       throw e;
@@ -472,7 +484,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 value=""
                 onChange={e => {
                   const c = contacts.find(x => String(x.id) === e.target.value);
-                  if (c) setEditing(draftFromDeal(c as any, termsFor(c, settings.termsDays), startingVat(settings.company, c)));
+                  if (c) withDetails((s) => setEditing(draftFromDeal(c as any, termsFor(c, s.termsDays), startingVat(s.company, c))));
                 }}
                 className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200"
               >
@@ -480,7 +492,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 {wonDeals.map(c => <option key={c.id} value={c.id}>{c.company || c.name} · {formatMoney(Number(c.dealValue) || 0, (c as any).currency || home())}</option>)}
               </select>
             )}
-            <button onClick={() => setEditing(blank(settings))} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}><Plus className="w-3.5 h-3.5" /> New invoice</button>
+            <button onClick={() => withDetails((s) => setEditing(blank(s)))} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}><Plus className="w-3.5 h-3.5" /> New invoice</button>
             {canConnect && takesCards() && <button onClick={() => setShowWays(true)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Wallet className="w-3.5 h-3.5" /> Ways to pay</button>}
             <button onClick={() => setShowSettings(true)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Settings className="w-3.5 h-3.5" /> Invoice settings</button>
           </div>
@@ -658,6 +670,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
           </div>
         </Modal>
       )}
+      {needs && <BusinessDetails settings={settings} why="Customers need to see who an invoice is from, so add these first." onClose={() => setNeeds(null)} onSaved={(s) => { const { then } = needs; setSettings(s); setNeeds(null); then(s); }} />}
       {showSettings && (
         <SettingsModal
           settings={settings}

@@ -12,6 +12,9 @@
 - **Issue** asks for your business name first, as **Send** always has. An invoice could go out from "Your business".
 - **Warehouse:** you can count an item that has none in stock, or that isn't on a shelf yet. Before, there was no way to say how many there were.
 - **Customers:** somebody you've invoiced no longer says "Not bought yet".
+- **Your business name and address come first.** Biscuit CRM asks for them before your first quote or invoice, then carries on where you were. To try things out without them, use the sample business.
+- Invoices and quotes made in the sample business say SAMPLE, so they can't pass for real ones.
+- Printed quotes now say who they're from. They didn't before.
 
 **Customer portal** (1 January 2027)
 - It's been run and attacked on a real Cloudflare account, with ordering and signing. Nothing got through, and nothing needed fixing. It stays experimental until somebody outside the project has tried. ([what was checked](README.md#capability-register))

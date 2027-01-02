@@ -13,7 +13,7 @@ import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2,
 import { Contact, db, EmployeeProfile, InventoryItem } from '../packages/storage/src/db';
 import { allowedActions, isExpired, Quote, QuoteLine, quoteTotals, approvalFor } from '../packages/storage/src/quoting';
 import { convertToInvoice, convertToOrder, markAccepted, markDeclined, markSent, newQuote, revise, saveDraft, submitQuote } from '../packages/storage/src/quoteStore';
-import { BUSINESS_DETAILS_EVENT, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { BUSINESS_DETAILS_EVENT, hasDetails, InvoiceSettings, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { CompanyDetails, startingVat, stockVat, vatProblem } from '../packages/storage/src/invoicing';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../packages/storage/src/businessStructure';
@@ -23,6 +23,8 @@ import { quoteHtml } from '../packages/storage/src/quoteHtml';
 import { checkCode, codeSaves, tidyCode } from '../packages/storage/src/promos';
 import { bundleFigures, bundleLine, discountBeyondRules, linePrice, money as pounds, reprice, saysParts } from '../packages/storage/src/pricing';
 import { rank } from '../packages/storage/src/progression';
+import BusinessDetails from './BusinessDetails';
+import { isSample } from '../packages/storage/src/workspace';
 import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
 import AskSales from './AskSales';
@@ -73,6 +75,16 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     return () => window.removeEventListener(BUSINESS_DETAILS_EVENT, read);
   }, []);
 
+  const [needs, setNeeds] = useState<{ settings: InvoiceSettings; then: (c: CompanyDetails) => void } | null>(null);
+  /** Goes ahead once the business's name and address are known, and asks for them if not. */
+  const withDetails = async (then: (c: CompanyDetails) => void) => {
+    const settings = await loadInvoiceSettings();
+    if (hasDetails(settings.company)) return then(settings.company);
+    if (!money) return setMsg({ ok: false, text: 'Customers need to see who a quote is from, and your business’s name and address aren’t here yet. Ask whoever runs it to add them.' });
+    setMsg(null);
+    setNeeds({ settings, then });
+  };
+
   const load = async () => {
     const [q, inv, s] = await Promise.all([db.quotes.toArray(), db.inventory.toArray(), loadStructure()]);
     setQuotes(q.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
@@ -93,7 +105,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
 
   const addCustomer = onAddCustomer && (() => onAddCustomer(async (id) => { setMsg(null); setCustomerId(String(id)); await start(await db.contacts.get(id)); }));
   const who = (id?: number) => contacts.find((x) => x.id === id);
-  const blankLine = (c = who(editing?.contactId)): QuoteLine => ({ description: '', quantity: 1, unitPrice: 0, discountPct: 0, vatCode: startingVat(company, c) });
+  const blankLine = (c = who(editing?.contactId), from = company): QuoteLine => ({ description: '', quantity: 1, unitPrice: 0, discountPct: 0, vatCode: startingVat(from, c) });
   /** Something picked from stock takes the place of a line nobody has filled in. */
   const filled = (l: QuoteLine) => !!l.description.trim() || l.unitPrice > 0;
 
@@ -101,8 +113,11 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     if (!me) return;
     const c = added || contacts.find((x) => String(x.id) === customerId);
     if (!c) return contacts.length || !addCustomer ? setMsg({ ok: false, text: 'Choose a customer first, or add a new one.' }) : addCustomer();
-    setEditing({ ...(await newQuote(me, { contactId: c.id, name: c.company || c.name, email: c.email || '' })), lines: [blankLine(c)] });
-    setViewing(null);
+    await withDetails(async (from) => {
+      setCompany(from);
+      setEditing({ ...(await newQuote(me, { contactId: c.id, name: c.company || c.name, email: c.email || '' })), lines: [blankLine(c, from)] });
+      setViewing(null);
+    });
   };
 
   useEffect(() => {
@@ -145,7 +160,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     return said ? <p className="mt-0.5 text-[11px] text-slate-400">{said}{l.priced === undefined && p && p.each !== l.unitPrice ? <> <button type="button" className="underline" onClick={() => editing && setEditing({ ...editing, lines: editing.lines.map((x) => (x === l ? repriced({ ...x, priced: '' }) : x)) })}>Use it</button></> : null}</p> : null;
   };
 
-  const printQuote = (q: Quote) => { printHtml(quoteHtml(q, quoteTotals(q))); };
+  const printQuote = (q: Quote, then?: () => void) => withDetails((from) => { printHtml(quoteHtml(q, quoteTotals(q), from, isSample())); then?.(); });
 
   if (!me) return <p className="text-xs text-slate-400">Loading…</p>;
   // A manager, because a rule's price doesn't need approving again.
@@ -153,6 +168,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
 
   return (
     <div className="space-y-4">
+      {needs && <BusinessDetails settings={needs.settings} why="Customers need to see who a quote is from, so add these first." onClose={() => setNeeds(null)} onSaved={(s) => { const { then } = needs; setNeeds(null); then(s.company); }} />}
       <div className="flex flex-wrap items-end justify-between gap-3 bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
         <div>
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2"><FileText className="w-4 h-4 text-amber-400" /> Quotes</h2>
@@ -277,7 +293,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             <CustomerSaid quote={view} by={me.name} onDone={(text) => { setMsg({ ok: true, text }); load(); }} />
             <div className="flex flex-wrap gap-2">
               {acts.includes('edit') && <button onClick={() => setEditing(view)} className={`${btn} border border-slate-700 text-slate-200`}>Edit</button>}
-              {acts.includes('send') && <button onClick={() => { printQuote(view); run(() => markSent(view.id), 'Marked as sent. Print to PDF from the window that opened, and email it to the customer.'); }} className={`${btn} bg-sky-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> Send (print / PDF)</button>}
+              {acts.includes('send') && <button onClick={() => printQuote(view, () => { run(() => markSent(view.id), 'Marked as sent. Print to PDF from the window that opened, and email it to the customer.'); })} className={`${btn} bg-sky-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> Send (print / PDF)</button>}
               {acts.includes('accept') && <button onClick={() => run(() => markAccepted(view.id), 'Accepted. Turn it into an invoice, an order or a job.')} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Customer accepted</button>}
               {acts.includes('decline') && <button onClick={() => run(() => markDeclined(view.id), 'Marked as declined. Say why below, if you know.')} className={`${btn} border border-slate-700 text-rose-300`}><XCircle className="w-3.5 h-3.5" /> Customer declined</button>}
               {acts.includes('convert') && <button onClick={() => run(() => convertToInvoice(view.id), 'Draft invoice made. Check and issue it in Invoices.')} className={`${btn} bg-emerald-500 text-slate-950`}>Make invoice</button>}

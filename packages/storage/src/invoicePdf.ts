@@ -43,9 +43,10 @@ export function wrap(text: string, font: PDFFont, size: number, width: number): 
   return out;
 }
 
-export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise<Uint8Array> {
+/** One made in the sample business says so, so it can't pass for a real one. */
+export async function invoicePdf(inv: Invoice, company: CompanyDetails, opts: { sample?: boolean } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Invoice ${inv.number || 'draft'}`);
+  doc.setTitle(`${opts.sample ? 'Sample invoice' : 'Invoice'} ${inv.number || 'draft'}`);
   doc.setAuthor(company.name);
   doc.setCreator('Biscuit CRM');
   const tags = new PdfTags(doc);
@@ -71,7 +72,8 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   };
 
   // Header
-  text(`${inv.status === 'draft' ? 'DRAFT ' : ''}${country() === 'AU' && inv.lines.some((l) => rateFor(l.vatCode) > 0) ? 'TAX INVOICE' : 'INVOICE'}`, W - M, y, { size: 18, f: bold, right: true, in: tags.add('H1') });
+  if (opts.sample) text('SAMPLE: made in Biscuit CRM\'s sample business. Not a real invoice.', M, H - 24, { size: 9, f: bold, color: rgb(0.75, 0.1, 0.1) });
+  text(`${opts.sample ? 'SAMPLE ' : inv.status === 'draft' ? 'DRAFT ' : ''}${country() === 'AU' && inv.lines.some((l) => rateFor(l.vatCode) > 0) ? 'TAX INVOICE' : 'INVOICE'}`, W - M, y, { size: 18, f: bold, right: true, in: tags.add('H1') });
   text(company.name || 'Your business', M, y, { size: 18, f: bold });
   y -= 18;
   const from = tags.add('P');
