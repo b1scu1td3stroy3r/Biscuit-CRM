@@ -67,6 +67,8 @@ describe('lib/oauthPkce', () => {
     expect(isConfigError({ error: 'unauthorized_client' })).toBe(true);
     expect(isConfigError({ error: 'redirect_uri_mismatch' })).toBe(true);
     expect(isConfigError({ error: 'invalid_grant' })).toBe(false);
+    expect(isConfigError({})).toBe(false);
+    expect(isConfigError(null)).toBe(false);
   });
 
   it('logTokenFailure logs only status, error code, and AADSTS codes', () => {
@@ -89,5 +91,19 @@ describe('lib/oauthPkce', () => {
 
     logTokenFailure('google', 'sign-in', null, { error: 'bad code!!' });
     expect(spy).toHaveBeenLastCalledWith('[auth] google sign-in failed: no response unknown');
+  });
+
+  it('logs only numeric error codes and ignores other values', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    logTokenFailure('microsoft', 'refresh', 400, {
+      error: 'invalid_grant',
+      error_codes: [7000215, '7000216', true, 1.5, null],
+    });
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenLastCalledWith(
+      '[auth] microsoft refresh failed: 400 invalid_grant AADSTS7000215',
+    );
   });
 });
