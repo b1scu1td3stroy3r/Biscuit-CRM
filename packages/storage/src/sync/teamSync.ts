@@ -1033,6 +1033,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const whole = together(sides);
       // Being taken out of Money isn't something going wrong: the screens say who to ask.
       const errors = Object.values(whole.errors).filter((e) => !(lost && money && e === money.report.errors[money.place.spaceId])), nameOf = (e: StorageError) => ({ provider: s.provider, spaceName: sides.find((x) => Object.values(x.report.errors).includes(e))?.place.spaceName ?? s.spaceName });
+      // Shut out of a folder. If they're let back in, it may be to that folder alone, which Microsoft's list of what's new leaves out. So it has to earn its place again (whatsNew.ts).
+      if (errors.some((e) => e.kind === 'not_found')) listings.clear();
       const slowDown = errors.find((e) => e.kind === 'quota');
       if (slowDown) pause = { key: stateKey(s), until: Date.now() + Math.min(slowDown.retryAfterMs ?? 0, LONGEST_WAIT_MS) };
       // This computer's own are put back (mend), and said so. Ones the engine refused are only seen once, so they're remembered until the page closes.

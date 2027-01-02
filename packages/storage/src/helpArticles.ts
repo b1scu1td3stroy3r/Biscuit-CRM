@@ -71,13 +71,29 @@ export function findArticles<T extends PublicArticle>(all: T[], text: string, o:
 }
 
 /**
+ * For a short question no title matches, such as "what's the deposit": the articles
+ * that say one of its words, if only one or two do. A word more of them use, such as
+ * "day", says little about what was asked. These are only ever offered.
+ */
+function inTheWords<T extends PublicArticle>(all: T[], want: Set<string>): T[] {
+  if (want.size > 4) return [];
+  const bodies = all.map((a) => new Set(words(a.body))), found = new Set<T>();
+  for (const w of want) {
+    if (w.length < 4) continue;
+    const has = all.filter((_, i) => bodies[i].has(w));
+    if (has.length <= 2) has.forEach((a) => found.add(a));
+  }
+  return [...found].slice(0, 3);
+}
+
+/**
  * The one article that answers a question, if it's clear which, and otherwise the
  * nearest few. It matches words, not meaning, so it's only sure when most of the
  * title was asked for, most of what was asked is in the title, and nothing else comes as close.
  */
 export function pickAnswer<T extends PublicArticle>(all: T[], text: string): { sure: T | null; maybe: T[] } {
   const want = new Set(words(text.slice(0, 1000))), maybe = findArticles(all, text, { every: false, most: 3 });
-  if (!maybe.length) return { sure: null, maybe };
+  if (!maybe.length) return { sure: null, maybe: inTheWords(all, want) };
   const close = all.map((a) => { const t = [...new Set(words(a.title))], hit = t.filter((w) => want.has(w)).length; return { a, hit, share: t.length ? hit / t.length : 0 }; }).sort((x, y) => y.hit - x.hit || y.share - x.share);
   const [top, next] = close;
   const sure = (top.hit >= 2 || (top.hit === 1 && top.share === 1 && want.size === 1)) && top.share >= 0.6 && top.hit / want.size >= 0.5 && !(next && next.hit === top.hit && next.share === top.share);

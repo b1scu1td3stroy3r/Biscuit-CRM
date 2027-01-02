@@ -140,7 +140,8 @@ export class SharePointStore implements ChangeLogStore, SpaceFiles {
     if (!r.ok) return null;
     return r.value.flatMap((p: any): CanOpen[] => {
       const inherited = !!p.inheritedFrom && Object.keys(p.inheritedFrom).length > 0;
-      const many = p.link && p.link.scope !== 'users' ? [{ name: p.link.scope === 'anonymous' ? 'Anyone with the link' : 'Anyone in the organisation with the link', kind: 'link' as const, inherited }] : [];
+      // 'existingAccess' is the link SharePoint keeps for people who could open it anyway. It lets nobody in.
+      const many = p.link && !['users', 'existingAccess'].includes(p.link.scope) ? [{ name: p.link.scope === 'anonymous' ? 'Anyone with the link' : 'Anyone in the organisation with the link', kind: 'link' as const, inherited }] : [];
       const who = [p.grantedToV2, p.grantedTo, ...(p.grantedToIdentitiesV2 ?? [])].filter(Boolean).slice(0, 50).flatMap((g: any): CanOpen[] => {
         const person = g.user || g.siteUser, group = g.group || g.siteGroup, x = person || group;
         return x ? [{ name: String(x.displayName || x.email || x.loginName || 'Someone').slice(0, 120), kind: person ? 'person' : 'group', inherited }] : [];
