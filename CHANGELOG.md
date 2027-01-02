@@ -4,6 +4,7 @@
 
 **Backups button** (2 January 2027)
 - **It could look green with nothing backed up.** It's now amber and says **Backups: not yet** until a backup's been made and checked. Found on a phone with no connection.
+- After a week without a new one, it goes amber again and says **Backups: out of date**.
 - Backups, screen lock and working offline say "this device" instead of "this computer", now that Biscuit CRM can be installed on a phone.
 
 **Customer portal** (1 January 2027)

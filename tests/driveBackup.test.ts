@@ -381,6 +381,18 @@ describe('last verified backup, per place', () => {
     expect(backupLight()).toBe('none');
   });
 
+  it('a backup more than a week old is out of date, unless a newer one is somewhere else', () => {
+    const now = Date.parse('2027-01-10T10:00:00.000Z');
+    store.set(`${LAST_VERIFIED_KEY}_microsoft`, v('microsoft', '2027-01-03T10:00:00.000Z'));
+    expect(backupLight(now)).toBe('ok');
+    expect(backupLight(now + 1)).toBe('old');
+    store.set(`${LAST_VERIFIED_KEY}_folder`, v('folder', '2027-01-09T10:00:00.000Z'));
+    expect(backupLight(now + 1)).toBe('ok');
+    store.set(`${LAST_VERIFIED_KEY}_folder`, v('folder', 'not a date'));
+    store.delete(`${LAST_VERIFIED_KEY}_microsoft`);
+    expect(backupLight(now)).toBe('old');
+  });
+
   it('forgets only the place that changed', () => {
     store.set(`${LAST_VERIFIED_KEY}_microsoft`, v('microsoft', '2026-12-24T10:00:00.000Z'));
     store.set(`${LAST_VERIFIED_KEY}_folder`, v('folder', '2026-12-24T11:00:00.000Z'));

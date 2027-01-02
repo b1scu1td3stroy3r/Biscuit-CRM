@@ -377,7 +377,7 @@ export default function AutoSnapshotEngine() {
           className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-lg text-[11px] font-mono text-slate-300 transition"
         >
           <HardDrive className={`w-3.5 h-3.5 ${light === 'ok' ? 'text-emerald-400' : 'text-amber-400'}`} />
-          <span>{light === 'restore' ? 'Backups: restore?' : light === 'none' && !isSample() ? 'Backups: not yet' : 'Backups'}</span>
+          <span>{light === 'restore' ? 'Backups: restore?' : light === 'none' && !isSample() ? 'Backups: not yet' : light === 'old' ? 'Backups: out of date' : 'Backups'}</span>
         </button>
       </div>
 
