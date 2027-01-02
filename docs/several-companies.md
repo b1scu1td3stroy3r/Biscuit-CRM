@@ -17,7 +17,7 @@ To start the next one with the same forms, wording and settings, [save a set-up 
 - **Every tab follows.** Switch in one and the others move too. Anything you were in the middle of typing in them is lost.
 - **Your role is the same in all of them.** If you're MD in one, you see the MD's screens in the others.
 - **The same customer in two companies is two records.** Each company decides what it does with their details.
-- **"Remove my data from this computer" removes the open company only.** It says which others stay.
+- **"Remove my data from this device" removes the open company only.** It says which others stay.
 
 ## Backups
 

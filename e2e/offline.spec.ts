@@ -9,7 +9,7 @@ const ready = (page: Page) => expect.poll(() => page.evaluate(async () => {
   for (const n of await caches.keys()) if (n.startsWith('biscuit-offline-') && (await (await caches.open(n)).match('/__ready'))) return 'ready';
   return 'nothing saved';
 }), { timeout: 40_000 }).toBe('ready');
-const backups = (page: Page) => page.getByRole('button', { name: 'Backups', exact: true }).first().click();
+const backups = (page: Page) => page.getByRole('button', { name: /^Backups/ }).first().click();
 
 test('Biscuit opens with no connection, and what’s done is still there afterwards', async ({ page, context }) => {
   await ownBusiness(page);
@@ -26,6 +26,8 @@ test('Biscuit opens with no connection, and what’s done is still there afterwa
   await again.goto('/');
   await again.getByRole('button', { name: 'Not now' }).click();
   await expect(again.getByText('Offline: changes saved here')).toBeVisible();
+  // It can't look for a backup to restore, and mustn't look as if there is one.
+  await expect(again.getByRole('button', { name: 'Backups: not yet', exact: true })).toBeVisible();
   await tab(again, 'Customers').click();
   await expect(again.getByText('Before Cut').first()).toBeVisible();
   await addCustomer(again, 'During Cut');
@@ -53,7 +55,7 @@ test('it can be turned off, and then nothing’s left behind', async ({ page, co
   await expect(card.getByRole('status')).toContainText(/^Ready\. Saved on/);
   if (process.env.SHOT) await card.screenshot({ path: process.env.SHOT.replace('.png', '2.png') });
   await card.getByRole('button', { name: 'Turn it off' }).click();
-  await expect(card.getByRole('status')).toHaveText('Turned off on this computer.');
+  await expect(card.getByRole('status')).toHaveText('Turned off on this device.');
   expect(await page.evaluate(async () => [(await caches.keys()).length, (await navigator.serviceWorker.getRegistrations()).length])).toEqual([0, 0]);
   await context.setOffline(true);
   await expect(page.reload()).rejects.toThrow(/ERR_INTERNET_DISCONNECTED/);

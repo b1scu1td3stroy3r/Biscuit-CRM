@@ -8,6 +8,7 @@ import {
   forgetLastVerified,
   getLastVerifiedBackup,
   newestVerifiedBackup,
+  backupLight,
   backupTo,
   backupOffers,
   backupsToBin,
@@ -369,6 +370,27 @@ describe('last verified backup, per place', () => {
     expect(newestVerifiedBackup()?.fileId).toBe('folder');
     forgetLastVerified('folder');
     expect(newestVerifiedBackup()).toBeNull();
+  });
+
+  it('the Backups button is only green once a backup has been checked', async () => {
+    await seed();
+    expect(backupLight()).toBe('none');
+    await backupTo(oneDriveTarget('ms-token', fakeOneDrive().fetchImpl));
+    expect(backupLight()).toBe('ok');
+    forgetLastVerified('microsoft');
+    expect(backupLight()).toBe('none');
+  });
+
+  it('a backup more than a week old is out of date, unless a newer one is somewhere else', () => {
+    const now = Date.parse('2027-01-10T10:00:00.000Z');
+    store.set(`${LAST_VERIFIED_KEY}_microsoft`, v('microsoft', '2027-01-03T10:00:00.000Z'));
+    expect(backupLight(now)).toBe('ok');
+    expect(backupLight(now + 1)).toBe('old');
+    store.set(`${LAST_VERIFIED_KEY}_folder`, v('folder', '2027-01-09T10:00:00.000Z'));
+    expect(backupLight(now + 1)).toBe('ok');
+    store.set(`${LAST_VERIFIED_KEY}_folder`, v('folder', 'not a date'));
+    store.delete(`${LAST_VERIFIED_KEY}_microsoft`);
+    expect(backupLight(now)).toBe('old');
   });
 
   it('forgets only the place that changed', () => {

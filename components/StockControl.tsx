@@ -210,7 +210,7 @@ function Modal({ title, children, onClose, wide }: { title: string; children: Re
   );
 }
 
-function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; onClose: () => void; onSaved: (t: string) => void }) {
+export function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; onClose: () => void; onSaved: (said: string, sku: string) => void }) {
   const [f, setF] = useState<Partial<InventoryItem> & { opening?: number }>({ ...item });
   const [err, setErr] = useState<string | null>(null);
   const isNew = !item.id, costs = useCosts(), kept = useKept();
@@ -234,7 +234,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
       await db.inventory.update(item.id!, fields);
     }
     if (own?.length) await saveOwn('stock', (await findItem(sku))!.id!, mine);
-    onSaved(`${isNew ? 'Added' : 'Saved'} ${fields.name}.`);
+    onSaved(`${isNew ? 'Added' : 'Saved'} ${fields.name}.`, sku);
   };
   /** `by`: only some people can change it. A new item can still have a price, for one of them to agree. */
   const num = (k: keyof typeof f, label: string, step = '1', by?: string) => (

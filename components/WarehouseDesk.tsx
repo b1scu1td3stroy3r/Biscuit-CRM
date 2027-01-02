@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { Camera, Printer, ScanLine, X } from 'lucide-react';
+import { Camera, Plus, Printer, ScanLine, X } from 'lucide-react';
 import { db, InventoryItem } from '../packages/storage/src/db';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 import { available, StockMovement } from '../packages/storage/src/stock';
@@ -15,6 +15,7 @@ import { countAt, moveTo, retirePlace, savePlace, setBarcode } from '../packages
 import { printHtml } from '../lib/printWindow';
 import BarcodeCamera from './BarcodeCamera';
 import type { GoodsBack } from '../packages/storage/src/goodsBack';
+import { ItemModal } from './StockControl';
 import { PickRound, PickShelf, SentBack, Suggested, ToDo } from './WarehouseRounds';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -90,6 +91,12 @@ function Find({ d, by, onPlaces }: { d: Data; by: string; onPlaces: () => void }
   const [act, setAct] = useState<{ kind: 'move' | 'count'; from: Held | 'loose' } | null>(null);
   const [to, setTo] = useState('');
   const [said, setSaid] = useState(''), [error, setError] = useState('');
+  const answer = useRef<HTMLDivElement>(null);
+  // On a phone the answer can be under the menu at the bottom, which looks as if nothing was found.
+  useEffect(() => {
+    const e = answer.current;
+    if (on && e && e.getBoundingClientRect().top > window.innerHeight - 260) e.scrollIntoView({ block: 'center' });
+  }, [on]);
   const pick = (s: Scan) => {
     setSaid(''); setError('');
     const hit = findScan(s, d.items, d.places);
@@ -108,7 +115,8 @@ function Find({ d, by, onPlaces }: { d: Data; by: string; onPlaces: () => void }
       <select aria-label="Or choose an item" value={item?.sku ?? ''} onChange={(e) => pick(readScan(e.target.value))} className={`${input} max-w-sm`}><option value="">Or choose an item…</option>{[...d.items].sort((a, b) => a.name.localeCompare(b.name)).map((i) => <option key={i.id} value={i.sku}>{i.name} ({i.sku})</option>)}</select>
       {said && <p role="status" className="text-sm text-emerald-300">{said}</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      {on && !item && !place && <Unknown scan={on.scan!} d={d} onDone={(sku) => { setOn({ item: sku, scan: on.scan }); setSaid('Barcode saved. Scanning it finds this from now on.'); }} />}
+      <div ref={answer} className="space-y-4 empty:hidden">
+      {on && !item && !place && <Unknown scan={on.scan!} d={d} onDone={(sku, t) => { setOn({ item: sku, scan: on.scan }); setSaid(t); }} />}
       {place && <div className={card}><h2 className="font-bold">{placeName(place)}</h2><ul className="mt-2 divide-y divide-slate-800 text-sm">{d.items.flatMap((i) => holdings(movesOf(i, d.moves)).filter((h) => h.place === place.id).map((h) => <li key={`${i.id}${h.batch}`}><button onClick={() => setOn({ item: i.sku })} className="flex w-full justify-between gap-3 py-2 text-left hover:text-amber-300"><span>{i.name}{h.batch ? <span className="text-xs text-slate-400"> · {h.batch}</span> : ''}</span><b className={h.qty < 0 ? 'text-rose-300' : ''}>{h.qty}</b></button></li>))}</ul></div>}
       {item && <div className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-bold">{item.name}</h2><p className="font-mono text-xs text-slate-400">{item.sku}{item.barcode ? ` · ${item.barcode}` : ''}</p></div><p className="text-sm"><b>{item.onHand}</b> in stock, <b>{available(item)}</b> free</p></div>
@@ -122,18 +130,22 @@ function Find({ d, by, onPlaces }: { d: Data; by: string; onPlaces: () => void }
         {act?.kind === 'move' && <Move key={JSON.stringify(act.from)} d={d} item={item} from={act.from} most={act.from === 'loose' ? spare : act.from.qty} shelves={shelves} to={to} setTo={setTo} scan={on?.scan} by={by} onScan={(s) => { const hit = findScan(s, d.items, d.places); setError(''); if (hit.place) setTo(hit.place.id); else setError(hit.item ? `That’s ${hit.item.name}, not a shelf.` : `No shelf here has ${s.text}. Choose it from the list, or add it under Shelves.`); }} onClose={() => setAct(null)} onDone={done} />}
         {act?.kind === 'count' && act.from !== 'loose' && <Count key={JSON.stringify(act.from)} item={item} at={act.from} where={spot(act.from, d, item)} by={by} onClose={() => setAct(null)} onDone={done} />}
       </div>}
+      </div>
     </div>
   );
 }
 
-function Unknown({ scan, d, onDone }: { scan: Scan; d: Data; onDone: (sku: string) => void }) {
-  const [error, setError] = useState('');
+function Unknown({ scan, d, onDone }: { scan: Scan; d: Data; onDone: (sku: string, said: string) => void }) {
+  const [error, setError] = useState(''), [adding, setAdding] = useState(false);
   // As it's printed, unless it's a long one with a batch in it too.
   const code = scan.gtin && scan.text.length > 14 ? scan.gtin : scan.text;
   return (
-    <div className={`${card} space-y-2 text-sm`}><p>Nothing here has <b className="break-all font-mono">{code}</b>.</p>
-      <label className={label}>If it’s one of your items, choose it and Biscuit CRM will remember the barcode<select className={input} value="" onChange={async (e) => { const i = d.items.find((x) => String(x.id) === e.target.value); if (!i) return; if (i.barcode && !window.confirm(`${i.name} has the barcode ${i.barcode}. Replace it?`)) return; try { await setBarcode(i.id!, code); onDone(i.sku); } catch (x) { setError(why(x)); } }}><option value="">Choose…</option>{[...d.items].sort((a, b) => a.name.localeCompare(b.name)).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.sku})</option>)}</select></label>
+    <div className={`${card} space-y-2 text-sm`}><p role="status">That’s <b className="break-all font-mono">{code}</b>, and {d.items.length ? 'none of your items has it yet' : 'you haven’t got any stock items yet'}.</p>
+      <button type="button" onClick={() => setAdding(true)} className={main}><Plus className="h-4 w-4" /> Add it as a new item</button>
+      {d.items.length > 0 && <label className={label}>Or if it’s one you’ve got, choose it and Biscuit CRM will remember the barcode<select className={input} value="" onChange={async (e) => { const i = d.items.find((x) => String(x.id) === e.target.value); if (!i) return; if (i.barcode && !window.confirm(`${i.name} has the barcode ${i.barcode}. Replace it?`)) return; try { await setBarcode(i.id!, code); onDone(i.sku, 'Barcode saved. Scanning it finds this from now on.'); } catch (x) { setError(why(x)); } }}><option value="">Choose…</option>{[...d.items].sort((a, b) => a.name.localeCompare(b.name)).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.sku})</option>)}</select></label>}
       {error && <p role="alert" className="text-rose-300">{error}</p>}
+      {/* The barcode does as the SKU too, for anyone who hasn't got their own. They can change it. */}
+      {adding && <ItemModal item={{ sku: code, name: '', category: 'General', barcode: code }} onClose={() => setAdding(false)} onSaved={(t, sku) => { setAdding(false); onDone(sku, `${t} Scanning it finds this from now on.`); }} />}
     </div>
   );
 }

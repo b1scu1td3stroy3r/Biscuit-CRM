@@ -66,3 +66,19 @@ test('a backup file brings everything back in an empty browser', async ({ page, 
   await expect(other.getByText('Kept Customer').first()).toBeVisible();
   await other.context().close();
 });
+
+test('an invoice can’t be issued without a business name on it', async ({ page }) => {
+  await ownBusiness(page);
+  await addCustomer(page, 'Pat Example', 'pat@example.com');
+  await tab(page, 'Invoices').click();
+  await page.getByRole('button', { name: 'New invoice' }).first().click();
+  const draft = page.getByRole('dialog', { name: 'Draft invoice' });
+  await draft.getByLabel('Customer from your contacts').selectOption({ label: 'Pat Example · pat@example.com' });
+  await draft.getByLabel('Description').fill('Shelves');
+  await draft.getByLabel('Unit price').fill('69');
+  await draft.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Issue Pat Example' }).click();
+  await expect(page.getByText('Add your business name and bank details first: they go on the invoice.')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '3.png') });
+  expect((await rows(page, 'invoices')).map((i) => [i.status, i.number || ''])).toEqual([['draft', '']]);
+});

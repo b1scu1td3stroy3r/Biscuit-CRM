@@ -10,7 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/faq`, lastModified: '2027-01-01' },
     { url: `${SITE_URL}/about`, lastModified: '2026-12-31' },
     { url: `${SITE_URL}/accessibility`, lastModified: '2026-12-29' },
-    { url: `${SITE_URL}/privacy`, lastModified: '2027-01-01' },
+    { url: `${SITE_URL}/privacy`, lastModified: '2027-01-02' },
     { url: `${SITE_URL}/terms`, lastModified: '2026-12-29' },
   ];
 }

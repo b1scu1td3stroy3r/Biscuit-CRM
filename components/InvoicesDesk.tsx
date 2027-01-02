@@ -180,8 +180,17 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     onContactUpdated();
   };
 
+  /** Without a name, the customer's copy would say it's from "Your business". */
+  const named = () => {
+    if (settings?.company.name?.trim()) return true;
+    setShowSettings(true);
+    say('error', 'Add your business name and bank details first: they go on the invoice.');
+    return false;
+  };
+
   const handleIssue = async (inv: Invoice): Promise<Invoice | null> => {
     if (!settings) return null;
+    if (!named()) return null;
     const c = contactFor(inv);
     if (c) {
       const gbp = invoiceTotals(inv).gross * (inv.fxRate || 1);
@@ -267,10 +276,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
 
   const handleSend = async (inv: Invoice) => {
     if (!settings) return;
-    if (!settings.company.name) {
-      setShowSettings(true);
-      return say('error', 'Add your business name and bank details first: they go on the invoice.');
-    }
+    if (!named()) return;
     setBusy(inv.id);
     try {
       let ready = inv;
