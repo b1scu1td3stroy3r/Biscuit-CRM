@@ -303,6 +303,17 @@ describe('automatic replies', () => {
     expect([sure('What are your delivery times?'), sure('refund'), sure('how much is delivery cost')]).toEqual(['Delivery times', 'Refunds', 'Delivery costs']);
     for (const t of ['delivery', 'my delivery came three times and the sofa was broken and scratched', 'I want a refund because the paint peeled', 'hello', '']) expect([t, sure(t)]).toEqual([t, null]);
     expect(pickAnswer(all, 'delivery').maybe).toHaveLength(2);
+  });
+  it('offers an article that only says it in the answer, but never as the answer', () => {
+    const a = (title: string, body: string) => ({ title, topic: '', body, updated: '' });
+    const all = [a('How do I pay?', 'By card. We ask for a 20% deposit within seven days.'), a('What areas do you cover?', 'Warrington, Widnes and Runcorn, most days.'), a('Opening hours', 'Monday to Friday, all days but Sunday.')];
+    const got = (t: string) => { const r = pickAnswer(all, t); return [r.sure, r.maybe.map((x) => x.title)]; };
+    expect(got('whats the deposit')).toEqual([null, ['How do I pay?']]);
+    expect(got('are you near runcorn')).toEqual([null, ['What areas do you cover?']]);
+    // In every article, so it says nothing; not in any; and a long message that happens to share a word.
+    for (const t of ['which days', 'do you do bannisters', 'my kitchen door fell off yesterday after leaving the deposit last week']) expect([t, got(t)]).toEqual([t, [null, []]]);
+  });
+  it('shortens an article to its first words', () => {
     expect(plainStart('## Hi\n\n**Bold** words', 50)).toEqual({ text: 'Hi\n\nBold words', whole: true });
     expect(plainStart('One two. Three four five six', 15)).toEqual({ text: 'One two.', whole: false });
   });

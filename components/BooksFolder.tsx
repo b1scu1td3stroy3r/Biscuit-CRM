@@ -21,7 +21,7 @@ const ownStorage = (p: TeamSyncSettings['provider']) => p === 'folder' || p === 
 /** What to do in the storage so only the right people can open it. A new folder isn't private everywhere. */
 function howToShare(p: TeamSyncSettings['provider'], name: string): string {
   if (p === 'google') return `In Google Drive, share “${name}” with the people who do the accounts, as Editors, and nobody else. Don’t put it inside the folder everyone uses.`;
-  if (p === 'microsoft') return `In SharePoint, find “${name}” in the Biscuit folder and open Manage access. Everyone who can open the site can open it to begin with, so stop it taking its access from the site, then add only the people who do the accounts.`;
+  if (p === 'microsoft') return `In SharePoint, find “${name}” in the Biscuit folder and open Manage access. Everyone who can open the site can open it to begin with. Beside the site’s Members, and its Visitors, choose Remove access. Then add only the people who do the accounts. The site’s Owners keep their access.`;
   return `On your ${p === 'webdav' ? 'server' : 'computer or network drive'}, set “${name}” (in Biscuit CRM, then Team) so only the people who do the accounts can open it. To begin with, anyone who can open the team folder can.`;
 }
 

@@ -686,6 +686,10 @@ describe('who can open a folder', () => {
     const at = (b: unknown, status?: number) => new SharePointStore('site-1', async () => 't', says(b, status)).whoCanOpen('s');
     expect(await at({ value: [{ grantedToV2: { siteGroup: { displayName: 'Acme Members' } }, inheritedFrom: { driveId: 'd', id: 'root' } }, { grantedToV2: { user: { displayName: 'Jo' }, siteUser: { displayName: 'Jo' } } }, { link: { scope: 'organization' } }, { link: { scope: 'users' }, grantedToIdentitiesV2: [{ user: { email: 'fin@acme.test' } }] }] }))
       .toEqual([{ name: 'Acme Members', kind: 'group', inherited: true }, { name: 'Jo', kind: 'person', inherited: false }, { name: 'Anyone in the organisation with the link', kind: 'link', inherited: false }, { name: 'fin@acme.test', kind: 'person', inherited: false }]);
+    // What a real site says about a folder nobody's shared: a link that only works for people already let in.
+    expect(await at({ value: [{ grantedToV2: { siteGroup: { displayName: 'Acme Owners' } } }, { roles: ['read'], grantedToIdentitiesV2: [], link: { scope: 'existingAccess', type: 'unknown' } }] })).toEqual([{ name: 'Acme Owners', kind: 'group', inherited: false }]);
+    // A kind of link nobody's heard of is still worth a warning.
+    expect((await at({ value: [{ link: { scope: 'something-new' } }] }))?.[0].kind).toBe('link');
     expect(await at({}, 403)).toBeNull();
   });
 });
