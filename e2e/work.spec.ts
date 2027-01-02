@@ -67,18 +67,45 @@ test('a backup file brings everything back in an empty browser', async ({ page, 
   await other.context().close();
 });
 
-test('an invoice can’t be issued without a business name on it', async ({ page }) => {
+test('a real business says who it is before its first quote or invoice', async ({ page }) => {
+  const faults = watch(page);
   await ownBusiness(page);
   await addCustomer(page, 'Pat Example', 'pat@example.com');
+  const details = page.getByRole('dialog', { name: 'Business details' }), draft = page.getByRole('dialog', { name: 'Draft invoice' });
+
+  // Closing it gets nobody any further, for either.
+  await tab(page, 'Quotes').click();
+  await page.getByRole('combobox', { name: 'Customer', exact: true }).selectOption({ label: 'Pat Example' });
+  await page.getByRole('button', { name: 'New quote' }).click();
+  await expect(details).toContainText('Customers need to see who a quote is from');
+  await details.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
   await tab(page, 'Invoices').click();
   await page.getByRole('button', { name: 'New invoice' }).first().click();
-  const draft = page.getByRole('dialog', { name: 'Draft invoice' });
-  await draft.getByLabel('Customer from your contacts').selectOption({ label: 'Pat Example · pat@example.com' });
+  await expect(details).toContainText('Customers need to see who an invoice is from');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await details.getByRole('button', { name: 'Cancel' }).click();
+  await expect(draft).toHaveCount(0);
+
+  // A name by itself isn't enough, and a space isn't an address.
+  await page.getByRole('button', { name: 'New invoice' }).first().click();
+  await details.getByLabel('Business name').fill('Robin’s Shelves');
+  await details.getByLabel('Address').fill(' ');
+  await details.getByRole('button', { name: 'Save' }).click();
+  await expect(details.getByRole('alert')).toHaveText('Add your business name and address.');
+  await details.getByLabel('Address').fill('1 Test Street, Exampleton');
+  await details.getByRole('button', { name: 'Save' }).click();
+
+  // Then it carries on where they were.
   await draft.getByLabel('Description').fill('Shelves');
   await draft.getByLabel('Unit price').fill('69');
   await draft.getByRole('button', { name: 'Save draft' }).click();
   await page.getByRole('button', { name: 'Issue Pat Example' }).click();
-  await expect(page.getByText('Add your business name and bank details first: they go on the invoice.')).toBeVisible();
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '3.png') });
-  expect((await rows(page, 'invoices')).map((i) => [i.status, i.number || ''])).toEqual([['draft', '']]);
+  await expect(page.getByText(/^Issued INV-/)).toBeVisible();
+  await tab(page, 'Quotes').click();
+  await page.getByRole('combobox', { name: 'Customer', exact: true }).selectOption({ label: 'Pat Example' });
+  await page.getByRole('button', { name: 'New quote' }).click();
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeVisible();
+  await expect(details).toHaveCount(0);
+  expect(faults).toEqual([]);
 });

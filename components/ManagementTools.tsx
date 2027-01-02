@@ -58,6 +58,8 @@ const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', curre
 export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void; support?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('team');
   useOpenRecord('approval', () => setTab('approvals'));
+  // From the menu. Only a director has that tab.
+  useOpenRecord('setup', () => { if (isDirector) setTab('setup'); });
   const [roster, setRoster] = useState<EmployeeProfile[]>([]);
   const [rows, setRows] = useState<TeamRow[]>([]);
   const [ones, setOnes] = useState<OneToOne[]>([]);

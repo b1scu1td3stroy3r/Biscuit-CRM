@@ -63,15 +63,15 @@ export async function moveTo(p: { sku: string; from: Pick<Held, 'place' | 'batch
   });
 }
 
-/** Counts one shelf, or one batch on it. The difference goes on or off the total. */
+/** Counts one shelf, or one batch on it. With neither, it counts what isn't put away. The difference goes on or off the total. */
 export async function countAt(p: { sku: string; at: Pick<Held, 'place' | 'batch'>; counted: number; reason: string; by?: string }): Promise<number> {
   if (!Number.isInteger(p.counted) || p.counted < 0) throw new Error('Count in whole numbers, from 0.');
   return db.transaction('rw', db.inventory, db.stockMovements, async () => {
-    const { item, held } = await itemAnd(p.sku);
-    const delta = p.counted - heldAt(held, p.at);
+    const { item, held, spare } = await itemAnd(p.sku), somewhere = !!(p.at.place || p.at.batch);
+    const delta = p.counted - (somewhere ? heldAt(held, p.at) : spare);
     if (!delta) return 0;
     if (item.onHand + delta < item.reserved) throw new Error(`${item.reserved} are reserved for orders, and this would leave ${item.onHand + delta}. Release some first, or count again.`);
-    await moveStock({ sku: item.sku, type: 'adjust', onHandDelta: delta, reservedDelta: 0, parts: [{ place: p.at.place, batch: p.at.batch, qty: delta }], note: p.reason, by: p.by });
+    await moveStock({ sku: item.sku, type: 'adjust', onHandDelta: delta, reservedDelta: 0, ...(somewhere ? { parts: [{ place: p.at.place, batch: p.at.batch, qty: delta }] } : {}), note: p.reason, by: p.by });
     return delta;
   });
 }

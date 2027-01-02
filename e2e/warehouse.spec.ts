@@ -90,6 +90,18 @@ test('the first thing scanned can be added as an item, and is found the next tim
   await expect(desk.getByText('Added Ginger nuts. Scanning it finds this from now on.')).toBeVisible();
   expect((await rows(page, 'inventory')).map((i) => [i.name, i.barcode, i.onHand])).toEqual([['Ginger nuts', code, 6]]);
 
+  // None, and then counted from there.
+  await desk.getByRole('button', { name: 'Count', exact: true }).click();
+  await desk.getByLabel('How many are there').fill('0');
+  await desk.getByRole('button', { name: 'Save the count' }).click();
+  await expect(desk.getByText('None in stock.')).toBeVisible();
+  await desk.getByRole('button', { name: 'Count', exact: true }).click();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '4.png') });
+  await desk.getByLabel('How many are there').fill('9');
+  await desk.getByRole('button', { name: 'Save the count' }).click();
+  await expect(desk.getByText('9 in stock')).toBeVisible();
+  expect((await rows(page, 'inventory')).map((i) => i.onHand)).toEqual([9]);
+
   // Scanned again, and then something else, which can still be either.
   await box.fill(code);
   await box.press('Enter');

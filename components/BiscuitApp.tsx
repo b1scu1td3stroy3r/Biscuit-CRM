@@ -1281,7 +1281,7 @@ function Dashboard() {
       more('Forms', 'forms', 'Checks, requests and reports your team fills in'),
       more('Documents', 'documents', 'Insurance, certificates and forms, before they run out'),
       more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
-      ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
+      ...(canAccessManagerHub(currentProfile) ? [{ ...more('Business set-up', 'management', 'Quote rules and kinds of order'), onPick: () => { openRecord('setup', ''); setFinanceTab(undefined); goTo('management'); } }] : []),
       more('Add your team', 'roster', 'When you take someone on'),
       more('Rota, leave, handbook and training', 'hub'),
       ...(isSample() ? [] : [{ label: 'Your companies', text: 'Run more than one, kept completely apart', onPick: () => setShowCompanies(true) }]),

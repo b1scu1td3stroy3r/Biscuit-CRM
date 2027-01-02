@@ -59,3 +59,16 @@ test('one company’s set-up starts another, in that one’s name', async ({ pag
   await expect(page.getByText('Oak Plumbing')).toHaveCount(0);
   expect(faults.filter((f) => !f.includes('about:srcdoc'))).toEqual([]);
 });
+
+test('Business set-up in the menu opens the set-up', async ({ page }) => {
+  const faults = watch(page);
+  await ownBusiness(page);
+  for (let i = 0; i < 2; i++) {
+    await tab(page, 'More').click();
+    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /^Business set-up/ }).click();
+    await expect(page.getByRole('tab', { name: 'Business set-up' })).toHaveAttribute('aria-selected', 'true');
+    // And again with the screen already open on something else.
+    await page.getByRole('tab', { name: 'Team overview' }).click();
+  }
+  expect(faults).toEqual([]);
+});

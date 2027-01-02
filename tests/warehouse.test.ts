@@ -29,6 +29,18 @@ describe('where things are', () => {
     expect(await countAt({ sku: 'SAW', at: { place: A }, counted: 3, reason: 'Damaged' })).toBe(-1);
     expect(await state('SAW')).toMatchObject({ on: 9, loose: 4, held: { [A]: 3, [B]: 2 } });
   });
+  it('counts what isn’t on a shelf, from none or from some', async () => {
+    await item('SAW');
+    expect(await countAt({ sku: 'SAW', at: {}, counted: 9, reason: 'Stock count' })).toBe(9);
+    await moveTo({ sku: 'SAW', from: 'loose', to: A, qty: 4 });
+    expect(await countAt({ sku: 'SAW', at: {}, counted: 5, reason: 'Stock count' })).toBe(0);
+    expect(await countAt({ sku: 'SAW', at: {}, counted: 2, reason: 'Damaged' })).toBe(-3);
+    expect(await state('SAW')).toMatchObject({ on: 6, loose: 2, held: { [A]: 4 } });
+    // Straight onto an empty shelf.
+    await item('AXE');
+    await countAt({ sku: 'AXE', at: { place: B }, counted: 3, reason: 'Stock count' });
+    expect(await state('AXE')).toMatchObject({ on: 3, loose: 0, held: { [B]: 3 } });
+  });
   it('a shelf count can’t leave orders short', async () => {
     await item('SAW', {}, 5); await moveTo({ sku: 'SAW', from: 'loose', to: A, qty: 5 }); await order('SAW', 4);
     await expect(countAt({ sku: 'SAW', at: { place: A }, counted: 3, reason: 'x' })).rejects.toThrow(/reserved/);

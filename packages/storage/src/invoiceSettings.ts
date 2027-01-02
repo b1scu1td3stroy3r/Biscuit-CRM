@@ -31,6 +31,9 @@ export const BUSINESS_DETAILS_EVENT = 'biscuit:business-details';
 /** "gb 123 4567 89" and "123456789" are the same VAT number. */
 export const plainVatNumber = (n?: string) => (n || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^GB/, '');
 
+/** Enough for a customer to see who a quote or invoice is from. */
+export const hasDetails = (c?: Pick<CompanyDetails, 'name' | 'address'>): boolean => !!(c?.name?.trim() && c.address?.trim());
+
 const KEY = 'biscuit_invoice_settings';
 
 export async function loadInvoiceSettings(): Promise<InvoiceSettings> {

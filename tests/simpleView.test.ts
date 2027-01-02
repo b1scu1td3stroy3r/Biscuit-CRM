@@ -37,6 +37,15 @@ describe('customers', () => {
     expect(names('', 'customers')).toEqual(['Zed', 'Amy Ltd']);
     expect(names('', 'owing')).toEqual(['Zed', 'Amy Ltd']);
   });
+  it('somebody who’s been invoiced has bought something, whatever their stage says', () => {
+    const lead = (i: any) => customerRows([contact(3, 'Lee', { stage: 'Lead' })], [i], '2026-12-26')[0].lead;
+    const sent = invoice(3, 69, '2026-12-20');
+    expect(lead(sent)).toBe(false);
+    expect(lead({ ...sent, status: 'paid' })).toBe(false);
+    expect(lead({ ...sent, status: 'draft' })).toBe(true);
+    expect(lead({ ...sent, status: 'void' })).toBe(true);
+    expect(lead(invoice(1, 69, '2026-12-20'))).toBe(true); // somebody else's
+  });
 });
 
 describe('money', () => {

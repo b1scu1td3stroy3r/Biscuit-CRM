@@ -92,7 +92,7 @@ const words = (s: string) => esc(s).split(/\n{2,}/).map((p) => `<p>${p.replace(/
 
 export function memberHome(courses: { id: string; title: string; business: string; lessons: Listed[]; done: string[]; until: number | null; place: Place }[], signOut: string, orders = ''): string {
   const day = (ms: number, place: Place) => { const s = sayer(place); return s.date(s.day(ms)); };
-  const list = courses.map((c) => `<section><h2><a href="/c/${c.id}">${esc(c.title)}</a></h2><p>From ${esc(c.business)}. ${doneOf(c, c.done)} of ${c.lessons.length} ${c.lessons.length === 1 ? 'lesson' : 'lessons'} done.${c.until === null ? '' : ` You can open it until ${day(c.until, c.place)}.`}</p></section>`).join('');
+  const list = courses.map((c) => `<section><h2><a href="/c/${c.id}">${esc(c.title)}</a></h2><p>From ${esc(c.business)}. ${doneOf(c, c.done)} of ${c.lessons.length} ${c.lessons.length === 1 ? 'lesson' : 'lessons'} done.${c.until === null ? '' : ` You can open it until ${day(c.until - 1, c.place)}.`}</p></section>`).join('');
   return `${list || (orders ? '' : '<p>There’s nothing for you to open at the moment. If you were expecting something, please contact the business.</p>')}${orders}<p>The business can see which lessons you’ve finished, but not when you read them or for how long.</p>${signOut}`;
 }
 export function courseHtml(id: string, c: { about: string; inOrder: boolean; lessons: Listed[]; certificate?: true }, done: string[]): string {
