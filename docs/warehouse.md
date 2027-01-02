@@ -14,7 +14,7 @@ You don't have to use it. Stock works as before until you add a shelf or turn on
 - **USB or Bluetooth scanner:** click in the box and scan. Any scanner that types like a keyboard works.
 - **By hand:** type a barcode, SKU or shelf.
 
-Scan a product Biscuit CRM doesn't know and it asks which item it is, then remembers. Suppliers' longer barcodes (GS1) can fill in the batch number and expiry date too. If one looks as if two numbers have run together, Biscuit CRM asks you to check it.
+Scan a product Biscuit CRM doesn't know and you can add it as a new item, with the barcode filled in, or say which of your items it is. It remembers either way. Suppliers' longer barcodes (GS1) can fill in the batch number and expiry date too. If one looks as if two numbers have run together, Biscuit CRM asks you to check it.
 
 ## Batches, expiry dates and serial numbers
 

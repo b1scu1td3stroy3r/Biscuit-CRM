@@ -7,6 +7,10 @@
 - After a week without a new one, it goes amber again and says **Backups: out of date**.
 - Backups, screen lock and working offline say "this device" instead of "this computer", now that Biscuit CRM can be installed on a phone.
 
+**Warehouse and invoices** (2 January 2027)
+- **Scanning something new:** you can add it as a new item there and then, with the barcode filled in. With no stock yet, there was nothing to choose and no way on. ([guide](docs/warehouse.md#scanning))
+- **Issue** asks for your business name first, as **Send** always has. An invoice could go out from "Your business".
+
 **Customer portal** (1 January 2027)
 - It's been run and attacked on a real Cloudflare account, with ordering and signing. Nothing got through, and nothing needed fixing. It stays experimental until somebody outside the project has tried. ([what was checked](README.md#capability-register))
 
